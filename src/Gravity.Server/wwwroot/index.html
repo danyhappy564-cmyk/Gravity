@@ -1577,7 +1577,7 @@ const QUICK=[
   {id:'boss',icon:'★',label:T('보스 빈도','Boss frequency'),desc:T('보스마다 등장 확률에 배율을 곱합니다. 기본 100%인 보스는 그대로입니다.','Multiplies each boss’s chance. Bosses at 100% by default stay as they are.'),
    levels:[[T('드물게','Rare'),qBoss(.5)],[T('보통','Normal'),qBoss(1)],[T('자주','Often'),qBoss(1.5)],[T('매우 자주','Very often'),qBoss(2)]]},
   {id:'cap',icon:'⚙︎',label:T('동시 봇 상한','Bot cap'),desc:T('모든 맵 동시 봇 상한입니다. 자동은 봇 인원 설정에 맞춰 맵마다 상한을 정하되 맵 게임 기본값보다 낮추지 않습니다. 누르면 맵마다 따로 정한 상한을 덮어씁니다(그 뒤 맵 탭에서 고치면 그 맵만 바뀝니다).','Bot cap for every map. Auto sizes each map’s cap to your bot-count settings, never below the map’s game default. Picking a step overwrites per-map caps (changing a map tab afterwards changes only that map).'),
-   levels:[[T('성능','Performance'),qCap('fixed',18,false)],[T('균형','Balanced'),qCap('fixed',24,false)],[T('맵 기본','Map default'),qCap('fixed',null,null)],[T('인원에 맞춰 자동','Auto (fit bot count)'),qCap('auto',null,null,0)],[T('넉넉하게','Roomy'),qCap('auto',null,null,25)]]}
+   levels:[[T('성능','Performance'),qCap('fixed',18,false)],[T('균형','Balanced'),qCap('fixed',24,false)],[T('맵 기본','Map default'),qCap('fixed',null,null)],[T('자동','Auto'),qCap('auto',null,null,0)],[T('넉넉하게','Roomy'),qCap('auto',null,null,25)]]}
 ];
 const quickDef=id=>QUICK.find(q=>q.id===id);
 /** 1.1.6 프리셋 선택칸 옵션(위쪽 막대·빠른 설정). sel이 있으면 그 항목을 고른 상태로. */
