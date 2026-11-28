@@ -29,6 +29,10 @@ namespace Gravity.Shared
             return hour > 21 || hour < 5;
         }
 
+        /// <summary>봇이 나오는 순간 야투경을 뺄지. 표가 없거나 모르는 봇(플레이어 포함)이면 빼지 않는다(안전 쪽).</summary>
+        public static bool ShouldStrip(System.Collections.Generic.IReadOnlyDictionary<string, string>? flags, string? botId, bool night) =>
+            flags != null && botId != null && flags.TryGetValue(botId, out var f) && !Keep(f, night);
+
         /// <summary>지금 쪽에서 야투경을 남길지. 표시를 모르면(null) 남긴다.</summary>
         public static bool Keep(string? flag, bool night) =>
             flag == null || flag == "dn" || (night ? flag == "n" : flag == "d");

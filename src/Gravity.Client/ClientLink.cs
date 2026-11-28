@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Gravity.Shared;
 using Newtonsoft.Json;
@@ -17,6 +18,7 @@ namespace Gravity.Client
         public const string RaidPath = "/gravity-client/raid";
         public const string ReportPath = "/gravity-client/report";
         public const string PollPath = "/gravity-client/poll";
+        public const string NvgPath = "/gravity-client/nvg";
 
         /// <summary>1.1.0 '지금 넣어 보기' 명령 묻기(옛 서버는 경로가 없어 실패 → 경고 없이 null).</summary>
         public static async Task<DevPollResponse?> PollAsync(string mapId)
@@ -81,6 +83,22 @@ namespace Gravity.Client
         }
 
         internal static string Serialize<T>(T value) => JsonConvert.SerializeObject(value, Wire);
+
+        /// <summary>1.1.7 #108: 이번 레이드 봇 야투경 유지 표시(봇 id → "d"·"n"·"dn"). 실패하면 null(빼지 않음).</summary>
+        public static Dictionary<string, string>? NvgFlags()
+        {
+            try
+            {
+                var json = RequestHandler.PostJson(NvgPath, "{}");
+                if (string.IsNullOrWhiteSpace(json)) return null;
+                var o = Newtonsoft.Json.Linq.JObject.Parse(json)["flags"] as Newtonsoft.Json.Linq.JObject;
+                if (o == null) return null;
+                var d = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var kv in o) if (kv.Value?.Type == Newtonsoft.Json.Linq.JTokenType.String) d[kv.Key] = (string)kv.Value!;
+                return d;
+            }
+            catch (Exception ex) { Log.InfoOnce("nvgflags", "야투경 표 받기 실패: " + ex.Message); return null; }
+        }
 
         internal static T? Deserialize<T>(string json) where T : class => JsonConvert.DeserializeObject<T>(json, Wire);
 

@@ -56,6 +56,7 @@ namespace Gravity.Client
             if (FikaPresent) Enable(new FikaHostCreatePatch());
             Enable(new GameStartedPatch());
             Enable(new GameWorldDisposePatch());
+            Enable(new NvgPhasePatch()); // 1.1.7 #108: 스폰 잠금·ABPS와 무관(장비 쪽), 인사 판 호환일 때만 동작
 
             if (AbpsPresent)
             {
