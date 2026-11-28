@@ -17,9 +17,9 @@
 
 ## Changelog
 
-The full changelog (79 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-008.md`](changelog/CHANGELOG-008.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (85 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-009.md`](changelog/CHANGELOG-009.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 1.1.6
+# Gravity 1.1.7
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
@@ -63,6 +63,8 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
 Use **1.0.3 or later within the 1.0.x series** for both server and client. Mixing with 1.0.2 or older is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**1.1.7:** Quick setup gains a **Bot cap** step (Performance · Balanced · Map default · Auto · Roomy): raising bot counts also raises map caps to match, with a performance warning above the map default. Weapon build gains a **day-raid night-vision** chance, and when night falls or day breaks mid-raid, bots that appear afterwards get night vision at that time’s chance (bots already out keep theirs). PMCs no longer double up with the 1.3 Customs backport (FumsCustoms).
 
 **1.1.6:** Tools for loadout preset makers. When an item-tier change means bots of that tier cannot fit a scope (through its mounts), matching ammo or a required part on a gun, a **Move together / Only this item / Cancel** window appears, and **Check preset** finds every such case in your setup with a fix button. Also new: ✔/⚠ per weapon row, **part bundles** that move a gun's compatible parts by kind in one go, a candidates-per-tier warning, a **change list** against automatic tiers or your presets, **example bots** the server really generates for a tier and role, and author / version / required mods in loadout preset files (missing items and mods are reported on import). The check also reads **per-bot tables**, judging a gun put in a table with that table tier's parts (**Add to table** fixes it inside that table only). A fully empty equipment slot in a per-bot table, or one whose items all became unusable, now follows item tiers instead of leaving bots without that gear. The settings page was polished too (user feedback): presets apply from Quick setup with **bars** for expected bots per map, flow and difficulty, a "With these settings" card, a per-bot **tier range** (e.g. Killa T2–T4) with a notice for PMCs and scavs, a **Make tiers strict** button in Weapon build, a folded Preset check, a mod picker filter, a level → tier bar, **Ctrl+wheel zoom at the cursor** on the spawn timeline, a Halloween **Zombie Tagilla** field and "ABPS in use → Gravity spawns off" on the Overview. Infected (zombies) are no longer re-dressed. Goons and cultists are set per member for gear and spawns, mod items missing from tables are filled in by item tier (can be turned off), and the page is animated (✦ Motion to turn off).
 
