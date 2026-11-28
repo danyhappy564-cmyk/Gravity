@@ -420,8 +420,8 @@ public class GearBotPatch : AbstractPatch
         var pick = ctx?.Pick;
         ApplyStats(botGenerationDetails, __result, pick?.Tier);
         // 1.1.7 #108: 큰 쪽 확률로 만든 봇이면 야투경 유지 표시(클라가 나오는 순간 지금 시각에 맞게 뺌).
-        if (ctx is { NvgFollow: true } && __result?.Inventory?.Items != null)
-            try { GearNvg.Record(__result.Id.ToString(), ctx.NvgDay, ctx.NvgNight, __result.Inventory.Items, Random.Shared.NextDouble()); }
+        if (ctx is { NvgFollow: true } && __result?.Inventory?.Items != null && __result.Id?.ToString() is { Length: > 0 } nvgBotId)
+            try { GearNvg.Record(nvgBotId, ctx.NvgDay, ctx.NvgNight, __result.Inventory.Items, Random.Shared.NextDouble()); }
             catch (Exception ex) { GearRuntime.LastError = ex.Message; }
         if (pick == null || __result?.Inventory?.Items == null) return;
         try
