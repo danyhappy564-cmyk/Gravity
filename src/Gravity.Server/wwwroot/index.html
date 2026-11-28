@@ -827,7 +827,7 @@ function makeDefaults(){
   const tiers=[[1,10,20,15,2,3,2,60,85,2,20,1,1,5,0],[11,20,28,22,3,3,2,65,90,3,30,2,1,8,1],[21,30,35,28,3,4,3,70,95,3,40,2,2,12,2],[31,40,42,35,4,5,3,75,100,4,50,3,2,16,4],[41,50,50,42,4,5,4,80,100,4,60,3,3,20,6],[51,65,58,50,5,6,4,85,100,5,70,4,3,25,8],[66,100,65,58,5,6,5,90,100,5,80,4,4,30,12]]
     .map(([min,max,pen,spare,fMin,fMax,side,dMin,dMax,mags,longScope,meds,nades,valuables,keycard])=>({min,max,pen,spare,fMin,fMax,sMin:Math.max(1,side-2),side,aMin:dMin,aMax:dMax,wMin:dMin-5,wMax:dMax,mags,longScope,helmetAcc:Math.min(90,longScope+10),meds,nades,valuables,keycard}));
   return {preset:'default',modules:{spawn:true,gear:true},
-    spawn:{botCap:0,capAutoExtra:0,totalCap:0,placement:'mixed',wavePoints:'pmc',hotspotShare:60,hotspotBoost:false,startPmcPct:35,startMode:'pct',startPmcMin:8,startPmcMax:12,startPlayerOnly:false,startGroup:{chance:60,maxSize:4,maxCount:4},firstDelay:120,interval:6,randomPct:30,minGap:60,dist:{wave:0,bots:0,smooth:true},waveMin:2,waveMax:4,
+    spawn:{botCap:0,capAutoExtra:0,capAutoFloor:false,totalCap:0,placement:'mixed',wavePoints:'pmc',hotspotShare:60,hotspotBoost:false,startPmcPct:35,startMode:'pct',startPmcMin:8,startPmcMax:12,startPlayerOnly:false,startGroup:{chance:60,maxSize:4,maxCount:4},firstDelay:120,interval:6,randomPct:30,minGap:60,dist:{wave:0,bots:0,smooth:true},waveMin:2,waveMax:4,
       stopBeforeEnd:10,hardStop:{mode:'percent',pmcPct:15,scavPct:5},maxRespawn:{pmc:0,scav:0},ignoreCap:{start:false,waves:false},allowPmcLabyrinth:false,allowScavLab:false,
       raid:{mode:'detect'},intensity:{early:1.2,mid:1,late:.6},protect:{on:true,sec:90,radius:120},spacing:{player:80,bots:25},
       usecPct:50,squad:{s1:40,s2:30,s3:20,s4:10,s5:0},caps:{pmcReserve:0,pmcGroups:0,boss:{mode:'separate',max:0},special:{mode:'separate',max:0},faction:{mode:'separate',max:0},event:{mode:'separate',max:0}},groupCap:{on:false,scope:'raid',over:'split',rules:[{size:5,cmp:'eq',count:1},{size:3,cmp:'eq',count:1}]},diff:{easy:10,normal:50,hard:30,imp:10},diffPerMember:false,levelMode:'relative',lvRelMin:-10,lvRelMax:15,lvFixMin:15,lvFixMax:45,
@@ -961,8 +961,8 @@ const pill=(t,cls='')=>`<span class="pill ${cls}">${t}</span>`;
 
 /* ================= spawn model ================= */
 /** 이 맵에 실제로 쓰는 동시 봇 상한: 이 맵만 따로 정했으면 그 값, 아니면 공통 값, 공통이 0이면 맵 기본값. */
-/** 1.1.7 #108 자동 상한(맵 설정에 맞춘 값) × (1 + 여유 %), 최대 60. */
-const autoCapOf=m=>Math.min(60,Math.round(capNeed(m).auto*(1+((state.spawn.capAutoExtra||0)/100))));
+/** 1.1.7 #108 자동 상한(맵 설정에 맞춘 값, 빠른 설정 자동이면 맵 게임 기본 이상) × (1 + 여유 %), 최대 60. */
+const autoCapOf=m=>Math.min(60,Math.round(Math.max(capNeed(m).auto,state.spawn.capAutoFloor?DEFAULTS.maps[m.id].cap:0)*(1+((state.spawn.capAutoExtra||0)/100))));
 const capOf=mid=>{const o=state.maps[mid];if(o.capAuto)return autoCapOf(mapById(mid));return o.capOn?o.cap:state.spawn.botCap>0?state.spawn.botCap:DEFAULTS.maps[mid].cap;};
 const raidOf=m=>state.spawn.raid.mode==='detect'?m.det:state.maps[m.id].raidSet;
 const CARD_FIELDS={
@@ -1561,9 +1561,9 @@ const qGear=m=>d=>{const o={},n=d.gear.tiers.length;let prev=0;
 const qBoss=m=>d=>Object.fromEntries(Object.entries(d.bosses).filter(([,b])=>typeof b.chance==='number'&&b.chance<100).map(([id,b])=>['bosses.'+id+'.chance',qClamp(Math.round(b.chance*m),0,100)]));
 /** 1.1.7 #108 동시 봇 상한 단계. mode: 'fixed'(공통 상한 cap, 맵 자동·따로 끔) | 'auto'(모든 맵 자동, 여유 extra %). */
 const qCap=(mode,cap,near,extra)=>d=>{const o={};
-  if(mode==='fixed'){o['spawn.botCap']=cap==null?d.spawn.botCap:cap;o['near.on']=near==null?d.near.on:near;o['spawn.capAutoExtra']=0;
+  if(mode==='fixed'){o['spawn.botCap']=cap==null?d.spawn.botCap:cap;o['near.on']=near==null?d.near.on:near;o['spawn.capAutoExtra']=0;o['spawn.capAutoFloor']=false;
     MAPS.forEach(m=>{o['maps.'+m.id+'.capAuto']=false;o['maps.'+m.id+'.capOn']=false;});}
-  else{o['spawn.capAutoExtra']=extra;MAPS.forEach(m=>{o['maps.'+m.id+'.capAuto']=true;});}
+  else{o['spawn.capAutoExtra']=extra;o['spawn.capAutoFloor']=true;MAPS.forEach(m=>{o['maps.'+m.id+'.capAuto']=true;});}
   return o;};
 const QUICK=[
   {id:'bots',icon:'☻',label:T('봇 인원','Bot count'),desc:T('스캐브 동시 수(소프트 캡)·웨이브 인원·시작 PMC 비율을 함께 늘리고 줄입니다.','Scales the scav soft cap, wave size and starting PMC share together.'),
@@ -1576,7 +1576,7 @@ const QUICK=[
    levels:[[T('낮게','Low'),qGear(1.4)],[T('약간 낮게','Slightly low'),qGear(1.2)],[T('보통','Normal'),qGear(1)],[T('좋게','Good'),qGear(.8)],[T('매우 좋게','Very good'),qGear(.6)]]},
   {id:'boss',icon:'★',label:T('보스 빈도','Boss frequency'),desc:T('보스마다 등장 확률에 배율을 곱합니다. 기본 100%인 보스는 그대로입니다.','Multiplies each boss’s chance. Bosses at 100% by default stay as they are.'),
    levels:[[T('드물게','Rare'),qBoss(.5)],[T('보통','Normal'),qBoss(1)],[T('자주','Often'),qBoss(1.5)],[T('매우 자주','Very often'),qBoss(2)]]},
-  {id:'cap',icon:'⚙︎',label:T('동시 봇 상한','Bot cap'),desc:T('모든 맵 동시 봇 상한입니다. 자동은 봇 인원 설정에 맞춰 맵마다 상한을 정합니다. 누르면 맵마다 따로 정한 상한을 덮어씁니다(그 뒤 맵 탭에서 고치면 그 맵만 바뀝니다).','Bot cap for every map. Auto sizes each map’s cap to your bot-count settings. Picking a step overwrites per-map caps (changing a map tab afterwards changes only that map).'),
+  {id:'cap',icon:'⚙︎',label:T('동시 봇 상한','Bot cap'),desc:T('모든 맵 동시 봇 상한입니다. 자동은 봇 인원 설정에 맞춰 맵마다 상한을 정하되 맵 게임 기본값보다 낮추지 않습니다. 누르면 맵마다 따로 정한 상한을 덮어씁니다(그 뒤 맵 탭에서 고치면 그 맵만 바뀝니다).','Bot cap for every map. Auto sizes each map’s cap to your bot-count settings, never below the map’s game default. Picking a step overwrites per-map caps (changing a map tab afterwards changes only that map).'),
    levels:[[T('성능','Performance'),qCap('fixed',18,false)],[T('균형','Balanced'),qCap('fixed',24,false)],[T('맵 기본','Map default'),qCap('fixed',null,null)],[T('인원에 맞춰 자동','Auto (fit bot count)'),qCap('auto',null,null,0)],[T('넉넉하게','Roomy'),qCap('auto',null,null,25)]]}
 ];
 const quickDef=id=>QUICK.find(q=>q.id===id);
