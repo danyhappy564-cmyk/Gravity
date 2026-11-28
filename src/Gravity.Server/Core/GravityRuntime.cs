@@ -38,6 +38,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         var first = !Sessions.HasClient(sessionId);
         Sessions.Hello(sessionId, r);
         var ok = GravityVersion.Compatible(r.ClientVersion, GravityVersion.Current);
+        if (ok) Gravity.Gear.GearRuntime.ClientNvg = true;
         var locked = Detect.SpawnLocked || r.AbpsClient;
         if (first)
         {

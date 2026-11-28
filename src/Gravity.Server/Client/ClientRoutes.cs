@@ -49,6 +49,8 @@ public class ClientRoutes : StaticRouter
     public const string RaidPath = "/gravity-client/raid";
     public const string ReportPath = "/gravity-client/report";
     public const string PollPath = "/gravity-client/poll";
+    /// <summary>1.1.7 #108: 이번 레이드 봇 야투경 유지 표시 전체(봇 프로필 id → "d"·"n"·"dn").</summary>
+    public const string NvgPath = "/gravity-client/nvg";
 
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web);
 
@@ -77,6 +79,12 @@ public class ClientRoutes : StaticRouter
             var rt = GravityRuntime.Instance;
             var cmds = rt is null ? [] : DevCommands.Drain(info.MapId, rt.CurrentBase?.Invoke(info.MapId), rt.Store.Current, rt.Detect.Ruaf, rt.Note);
             return ValueTask.FromResult(http.NoBody(ToWire(new DevPollResponse(cmds))));
+        }),
+        new RouteAction<RaidRequestData>(NvgPath, (url, info, sessionId, output, token) =>
+        {
+            var flags = new JsonObject();
+            foreach (var (id, f) in Gravity.Gear.NvgPhaseStore.Snapshot()) flags[id] = f;
+            return ValueTask.FromResult(http.NoBody(new JsonObject { ["flags"] = flags }));
         }),
         new RouteAction<ReportRequestData>(ReportPath, (url, info, sessionId, output, token) =>
         {

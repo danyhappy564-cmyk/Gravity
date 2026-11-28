@@ -22,6 +22,10 @@ public sealed class GearContext
     /// <summary>1.1.0: 이번 레이드 맵 id(소문자, 모르면 null)와 밤 여부. 맵별 무기 성향·밤 손전등에 쓴다.</summary>
     public string? Map { get; init; }
     public bool Night { get; init; }
+    /// <summary>1.1.7 #108: 이 봇의 야투경 칸 확률(낮·밤)과, 레이드 중 낮밤 전환으로 큰 쪽으로 만들었는지(뒤에서 유지 표시를 남김).</summary>
+    public double NvgDay { get; set; }
+    public double NvgNight { get; set; }
+    public bool NvgFollow { get; set; }
     public RoleGear Role => Settings.RoleFor(Pick.RoleId);
     /// <summary>1.1.5 이 봇의 장비 고르는 범위(봇별 설정이 global이면 전체 설정).</summary>
     public string TierRange => Role.TierRange is "exact" or "near" or "all" or "down" ? Role.TierRange : Settings.TierRange;
@@ -331,7 +335,7 @@ public static class GearApply
         (c.BeltManaged, c.Belts) = GearBelts.Decide(c, table, rnd);
         if (c.Belts != null && inv?.Equipment != null) inv.Equipment.TryAdd(EquipmentSlots.ArmBand, new());
 
-        ApplyChances(bot, g, caps, c.Role, table, night);
+        (c.NvgDay, c.NvgNight, c.NvgFollow) = ApplyChances(bot, g, caps, c.Role, table, night);
         if (bot.BotChances?.EquipmentChances != null)
             foreach(var slot in emptySlots)bot.BotChances.EquipmentChances[slot]=0;
         ApplyGeneration(bot, caps, c.Role, table, c);
@@ -574,10 +578,12 @@ public static class GearApply
         return (day, g.NightNvg);
     }
 
-    private static void ApplyChances(BotType bot, GearSettings g, TierCaps caps, RoleGear role, GearTable table, bool night)
+    private static (double Day, double Night, bool Follow) ApplyChances(BotType bot, GearSettings g, TierCaps caps, RoleGear role, GearTable table, bool night)
     {
         var ch = bot.BotChances;
-        if (ch == null) return;
+        if (ch == null) return (0, 0, false);
+        double dayNvg = 0, nightNvg = 0;
+        bool follow = false;
         if(ch.EquipmentChances != null)
             foreach(var(k,v) in table.SlotChances)ch.EquipmentChances[k]=v;
         if (ch.EquipmentChances != null)
@@ -590,11 +596,13 @@ public static class GearApply
             em["front_plate"] = em["back_plate"] = role.FrontPlate;
             em["left_side_plate"] = em["right_side_plate"] = role.SidePlate;
             foreach (var k in new[] { "mod_equipment_000", "mod_equipment_001", "mod_equipment_002" }) em[k] = caps.HelmetAcc;
-            var (dayNvg, nightNvg) = NvgChances(bot, g, table);
+            (dayNvg, nightNvg) = NvgChances(bot, g, table);
             foreach(var(k,v) in table.PartChances)
                 if(k.Contains("plate",StringComparison.OrdinalIgnoreCase) || k is "mod_equipment" or "mod_equipment_000" or "mod_equipment_001" or "mod_equipment_002")em[k]=v;
             // 1.1.7 #108: 낮 = 표 → 낮 칸 → SPT 값, 밤 = 밤 칸(표보다 우선).
-            em["mod_nvg"] = night ? nightNvg : dayNvg;
+            // 레이드 중 낮밤 전환(클라 1.1.7+가 연결됐을 때만): 큰 쪽으로 만들고 클라가 나오는 순간 지금 쪽에 맞게 뺀다.
+            follow = g.FollowClock && GearRuntime.ClientNvg;
+            em["mod_nvg"] = follow ? Math.Max(dayNvg, nightNvg) : night ? nightNvg : dayNvg;
         }
         var wm = ch.WeaponModsChances;
         if (wm != null)
@@ -622,6 +630,7 @@ public static class GearApply
             foreach(var(k,v) in table.PartChances)
                 if(k.StartsWith("mod_")&&!rules.Any(r=>k.StartsWith(r.Prefix,StringComparison.OrdinalIgnoreCase))&&!(g.ForceDust&&k=="mod_reciever"))wm[k]=v;
         }
+        return (dayNvg, nightNvg, follow);
     }
 
     /// <summary>개수 표 → SPT 개수 무게(최소~최대 고르게). 티어 상한이 최대를 자른다(판정 44).</summary>

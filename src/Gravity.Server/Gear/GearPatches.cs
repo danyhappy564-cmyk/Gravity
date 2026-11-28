@@ -16,6 +16,8 @@ namespace Gravity.Gear;
 /// <summary>장비 모듈이 공유하는 상태(로더가 채움). 하모니 패치는 정적이라 여기로 접근한다.</summary>
 public static class GearRuntime
 {
+    /// <summary>1.1.7 #108: 야투경 낮밤 전환을 처리하는 클라 플러그인(1.1.7+, 판 호환)이 인사했는지. 없으면 서버는 시작 판정 그대로.</summary>
+    public static volatile bool ClientNvg;
     public static GearItems Items { get; set; } = GearItems.Empty;
     /// <summary>SPT 아이템 템플릿(충돌 확인용, 로더가 채움). 없으면 대체 부품 고르기를 건너뛴다.</summary>
     public static IReadOnlyDictionary<MongoId, TemplateItem>? Templates { get; set; }
@@ -92,6 +94,7 @@ public static class GearRuntime
 
     public static void NewRaid(GearSettings g, int seed)
     {
+        NvgPhaseStore.Clear();
         Raid = GearRaid.Pick(Items, g.ModSubset, g.ModWeapons, g.ModEquipment, g.ModAttachments, g.ModOther, g.ModClothing, seed);
         Stats.Clear();
         Dressed = 0;
@@ -416,6 +419,10 @@ public class GearBotPatch : AbstractPatch
         GearRuntime.PmcLevel = null;
         var pick = ctx?.Pick;
         ApplyStats(botGenerationDetails, __result, pick?.Tier);
+        // 1.1.7 #108: 큰 쪽 확률로 만든 봇이면 야투경 유지 표시(클라가 나오는 순간 지금 시각에 맞게 뺌).
+        if (ctx is { NvgFollow: true } && __result?.Inventory?.Items != null)
+            try { GearNvg.Record(__result.Id.ToString(), ctx.NvgDay, ctx.NvgNight, __result.Inventory.Items, Random.Shared.NextDouble()); }
+            catch (Exception ex) { GearRuntime.LastError = ex.Message; }
         if (pick == null || __result?.Inventory?.Items == null) return;
         try
         {
