@@ -81,6 +81,10 @@ public sealed record GearSettings(
     IReadOnlyDictionary<string, GearTable[]> Tables)
 {
     public IReadOnlyDictionary<string, int> ItemTier { get; init; } = new Dictionary<string, int>();
+    /// <summary>1.1.7 #108: 낮 레이드 야투경 칸 확률. null = 게임 값(SPT 레벨별 값) 따름.</summary>
+    public double? DayNvg { get; init; }
+    /// <summary>1.1.7 #108: 레이드 중 밤·낮이 바뀌면 그 뒤 나오는 봇의 야투경이 그 시각 확률을 따른다.</summary>
+    public bool FollowClock { get; init; } = true;
     public IReadOnlySet<string> ThermalAdd { get; init; } = new HashSet<string>();
     public IReadOnlySet<string> ThermalRemove { get; init; } = new HashSet<string>();
     public IReadOnlySet<string> DisabledSources { get; init; } = new HashSet<string>();
@@ -378,7 +382,7 @@ public static partial class ConfigModel
             r.Bool("mods.subset", true), (int)r.Num("mods.weapons", 30, 0, 1000), (int)r.Num("mods.attachments", 150, 0, 5000),
             (int)r.Num("mods.equipment", 30, 0, 1000), r.Num("mods.mult", 100, 0, 200), r.Bool("mods.pmcOnly", true),
             bl, r.Num("blacklist.scavPenCap", 40, 1, 100), r.Bool("blacklist.blockQuest", true), tables)
-        { ItemTier = itemTier, ThermalAdd = Ids(g + "thermalAdd"), ThermalRemove = Ids(g + "thermalRemove"), DisabledSources = r.StringList("mods.disabledSources").ToHashSet(StringComparer.Ordinal),
+        { ItemTier = itemTier, DayNvg = r.Node("weapons.day.nvg") is System.Text.Json.Nodes.JsonValue ? r.Num("weapons.day.nvg", 0, 0, 100) : null, FollowClock = r.Bool("weapons.night.followClock", true), ThermalAdd = Ids(g + "thermalAdd"), ThermalRemove = Ids(g + "thermalRemove"), DisabledSources = r.StringList("mods.disabledSources").ToHashSet(StringComparer.Ordinal),
             DisabledBy = r.Node("mods.disabledBy") is JsonObject ? GearSettings.ModTabs.ToDictionary(t => t, t => (IReadOnlySet<string>)r.StringList("mods.disabledBy." + t).ToHashSet(StringComparer.Ordinal)) : null, ModsOn = r.Bool("mods.on", true), ModAutoFill = r.Bool("mods.autoFill", true),
             ModOther = (int)r.Num("mods.other", 0, 0, 1000), ModClothing = (int)r.Num("mods.clothingCount", -1, -1, 500),
             ClothingOn = r.Node("mods.clothingOn") is System.Text.Json.Nodes.JsonArray ? r.StringList("mods.clothingOn").ToHashSet(StringComparer.Ordinal) : null, PartTiers = r.Bool("weapons.partTiers", true),

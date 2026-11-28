@@ -562,6 +562,18 @@ public static class GearApply
         }
     }
 
+    /// <summary>
+    /// 1.1.7 #108: 이 봇의 야투경 칸 확률(낮, 밤). 낮 = 봇별 표 partChances.mod_nvg → weapons.day.nvg → 지금 값(SPT 레벨별),
+    /// 밤 = weapons.night.nvg(표보다 우선). ApplyChances가 mod_nvg를 쓰기 전에 부른다.
+    /// </summary>
+    public static (double Day, double Night) NvgChances(BotType bot, GearSettings g, GearTable table)
+    {
+        var em = bot.BotChances?.EquipmentModsChances;
+        double day = table.PartChances.TryGetValue("mod_nvg", out var t) ? t
+            : g.DayNvg ?? (em != null && em.TryGetValue("mod_nvg", out var cur) ? cur : 0);
+        return (day, g.NightNvg);
+    }
+
     private static void ApplyChances(BotType bot, GearSettings g, TierCaps caps, RoleGear role, GearTable table, bool night)
     {
         var ch = bot.BotChances;
@@ -578,9 +590,11 @@ public static class GearApply
             em["front_plate"] = em["back_plate"] = role.FrontPlate;
             em["left_side_plate"] = em["right_side_plate"] = role.SidePlate;
             foreach (var k in new[] { "mod_equipment_000", "mod_equipment_001", "mod_equipment_002" }) em[k] = caps.HelmetAcc;
-            if (night) em["mod_nvg"] = g.NightNvg;
+            var (dayNvg, nightNvg) = NvgChances(bot, g, table);
             foreach(var(k,v) in table.PartChances)
-                if(k.Contains("plate",StringComparison.OrdinalIgnoreCase) || k is "mod_nvg" or "mod_equipment" or "mod_equipment_000" or "mod_equipment_001" or "mod_equipment_002")em[k]=v;
+                if(k.Contains("plate",StringComparison.OrdinalIgnoreCase) || k is "mod_equipment" or "mod_equipment_000" or "mod_equipment_001" or "mod_equipment_002")em[k]=v;
+            // 1.1.7 #108: 낮 = 표 → 낮 칸 → SPT 값, 밤 = 밤 칸(표보다 우선).
+            em["mod_nvg"] = night ? nightNvg : dayNvg;
         }
         var wm = ch.WeaponModsChances;
         if (wm != null)
