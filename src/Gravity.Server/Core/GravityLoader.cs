@@ -213,6 +213,7 @@ public class GravityLoader(
         if (detect.Blackout) found.Add("Blackout");
         if (detect.PackNStrap) found.Add(detect.GearLocked ? "PackNStrap" : L.T("PackNStrap(봇 벨트 연동)", "PackNStrap (bot belts)"));
         if (detect.MapVariants) found.Add("MapVariants");
+        if (detect.Fums) found.Add(L.T("FumsCustoms(1.3 세관, PMC 표 정리)", "FumsCustoms (1.3 Customs, PMC table handled)"));
         if (detect.VariantMaps.Count > 0) found.Add(L.T("변형 맵 ", "map variants ") + string.Join(", ", detect.VariantMaps.Select(kv => $"{kv.Key}({string.Join("·", kv.Value)})")));
         if (found.Count > 0) { logger.Info($"{GravityInfo.Tag} {L.T("감지", "Detected")}: {string.Join(", ", found)}"); DiagLog.Remember("INFO", L.T("감지: ", "Detected: ") + string.Join(", ", found)); }
         if (detect.Ruaf || detect.BlackDiv)

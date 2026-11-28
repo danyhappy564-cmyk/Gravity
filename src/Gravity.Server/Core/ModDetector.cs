@@ -14,6 +14,8 @@ public sealed record DetectResult(
     /// <summary>ORBIT 서버 모드 폴더 이름(설정 읽기용, 0.6). 없으면 null.</summary>
     public string? OrbitFolder { get; init; }
     public bool MapVariants { get; init; }
+    /// <summary>1.1.7 #109 fumscustoms(1.3 세관 백포트).</summary>
+    public bool Fums { get; init; }
     public bool Blackout { get; init; }
     /// <summary>SPT-Realism(체력·스킬을 스스로 바꿈, 1.0.6 봇 체력·스킬 안내용).</summary>
     public bool Realism { get; init; }
@@ -52,7 +54,7 @@ public static class ModDetector
             LockWithQuestingBots = compat?.LockWithQuestingBots ?? false,
             OrbitFolder = folders.FirstOrDefault(f => f.Equals("ORBIT", StringComparison.OrdinalIgnoreCase))
                 ?? folders.FirstOrDefault(f => f.Contains("orbit", StringComparison.OrdinalIgnoreCase)),
-            MapVariants = Has("mapvariants"), Blackout = Has("blackout"), Realism = Has("realism"), Isb = Has("isbspecialforces"),
+            MapVariants = Has("mapvariants"), Fums = Has("fumscustoms"), Blackout = Has("blackout"), Realism = Has("realism"), Isb = Has("isbspecialforces"),
             PackNStrap = Has("packnstrap", "wtt-packnstrapserver"),
             VariantMaps = variants.ToDictionary(kv => kv.Key, kv => kv.Value.Distinct().ToArray())
         };

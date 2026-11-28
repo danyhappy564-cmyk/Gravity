@@ -182,6 +182,15 @@ public sealed class FactionData
             }
         }
 
+        // 1.1.7 #109 fumscustoms(1.3 세관 백포트): Gravity가 그 모드의 스폰 모드 목록에 없어 세관에 1.x 보스·PMC 표를 넣는다.
+        // 그 PMC 줄도 원본 PMC로 알아봐야 Gravity PMC와 겹치지 않는다(다른 모드 PMC로 남기지 않음).
+        if (Folder("fumscustoms") is { } fumsDir && Read(modsDir, fumsDir, "db", "raid_1x.json") is { } fumsRaid
+            && Try("FumsCustoms raid_1x.json", () => JsonNode.Parse(fumsRaid)?["BossLocationSpawn"]) is { } fumsBoss)
+        {
+            if (!sptPmc.TryGetValue("bigmap", out var bag)) sptPmc["bigmap"] = bag = new Dictionary<string, int>();
+            AddPmcSigs(bag, fumsBoss);
+        }
+
         return new FactionData
         {
             Ruaf = ruaf ?? new Dictionary<string, RuafMap>(), Untar = untar, BlackDivMaps = bd ?? [], BlackoutChance = boChance,
