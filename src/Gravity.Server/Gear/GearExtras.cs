@@ -167,9 +167,7 @@ public static class GearExtras
     public static int TrimSpareMags(List<Item> items, string? equipmentId, int cap, Func<string, bool> isMag, Func<MongoId, TemplateItem?> tpl)
     {
         if (string.IsNullOrEmpty(equipmentId) || cap < 0) return 0;
-        var sc = items.FirstOrDefault(i => i.ParentId == equipmentId && i.SlotId == "SecuredContainer");
-        var hidden = sc == null ? new HashSet<string>() : Subtree(items, sc.Id.ToString());
-        var spare = items.Where(i => i.SlotId != "mod_magazine" && !hidden.Contains(i.Id.ToString()) && isMag(i.Template.ToString())).ToList();
+        var spare = SpareMags(items, equipmentId, isMag);
         if (spare.Count <= cap) return 0;
         var primary = items.FirstOrDefault(i => i.ParentId == equipmentId && i.SlotId == "FirstPrimaryWeapon");
         var fits = new HashSet<MongoId>();
@@ -179,6 +177,15 @@ public static class GearExtras
         var drop = spare.OrderBy(m => fits.Contains(m.Template) ? 1 : 0).Take(spare.Count - cap).ToList();
         foreach (var m in drop) { var ids = Subtree(items, m.Id.ToString()); items.RemoveAll(i => ids.Contains(i.Id.ToString())); }
         return drop.Count;
+    }
+
+    /// <summary>예비 탄창: 총에 꽂힌 탄창(mod_magazine)·보안 컨테이너 안을 뺀 탄창. 여분 탄창 최소 1개와 상한 자르기가 같은 기준을 쓴다.</summary>
+    public static List<Item> SpareMags(List<Item> items, string? equipmentId, Func<string, bool> isMag)
+    {
+        if (string.IsNullOrEmpty(equipmentId)) return [];
+        var sc = items.FirstOrDefault(i => i.ParentId == equipmentId && i.SlotId == "SecuredContainer");
+        var hidden = sc == null ? new HashSet<string>() : Subtree(items, sc.Id.ToString());
+        return items.Where(i => i.SlotId != "mod_magazine" && !hidden.Contains(i.Id.ToString()) && isMag(i.Template.ToString())).ToList();
     }
 
     private static readonly string[] HeadTargets = ["Earpiece", "Eyewear", "FaceCover"];

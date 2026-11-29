@@ -71,7 +71,7 @@ public class GearLightPatch : AbstractPatch
 
 /// <summary>
 /// 1.1.0(#66) 여분 탄창·낱개 탄약. 앞: 대용량 탄창(60발 이상)이면 여분 수를 최대치로 줄인다(스위치 켰을 때).
-/// 뒤: 주무기 탄을 낱개 묶음으로 조끼·주머니·가방에 넣는다(확률·최대 묶음). 자리가 없으면 넣지 않는다.
+/// 뒤: 여분 탄창 최소 1개(스위치 켰을 때), 주무기 탄을 낱개 묶음으로 조끼·주머니·가방에 넣는다(확률·최대 묶음). 자리가 없으면 넣지 않는다.
 /// </summary>
 public class GearMagPatch : AbstractPatch
 {
@@ -79,7 +79,10 @@ public class GearMagPatch : AbstractPatch
 
     /// <summary>봇 아이템 넣기(로더가 채움). 없으면 낱개 탄약을 건너뛴다.</summary>
     public static BotGeneratorHelper? Helper { get; set; }
+    /// <summary>탄을 채운 탄창 만들기(로더가 채움). 없으면 여분 탄창 최소 1개를 건너뛴다.</summary>
+    public static BotWeaponGeneratorHelper? MagHelper { get; set; }
     public static int LooseAdded;
+    public static int SpareMagAdded;
 
     [PatchPrefix]
     public static void Prefix(ref GenerateWeaponResult generatedWeaponResult, ref GenerationData magWeights)
@@ -111,6 +114,8 @@ public class GearMagPatch : AbstractPatch
             var w = ctx?.Settings.Weapons;
             var helper = Helper;
             if (ctx == null || w == null || helper == null || inventory?.Items == null || generatedWeaponResult?.Weapon == null) return;
+            // 여분 탄창 최소 1개: 총마다(주무기 → 보조무기 → 권총 순서) 불리므로, 앞 총에서 못 넣었으면 다음 탄창식 총 차례에 넣는다.
+            if (w.SpareMagOn && MagHelper is { } magHelper) EnsureSpareMag(helper, magHelper, botId, generatedWeaponResult, inventory, ctx);
             if (generatedWeaponResult.Weapon.FirstOrDefault()?.SlotId != "FirstPrimaryWeapon") return;
             // 1.1.0 상탄 따로 넣기: 총·여분 탄창 위쪽 일부를 더 좋은 탄으로(주무기 차례에 한 번).
             GearExtras.TopLoad(inventory.Items, ctx, Random.Shared);
@@ -146,5 +151,52 @@ public class GearMagPatch : AbstractPatch
         var r = helper.AddItemWithChildrenToEquipmentSlot(botId, [EquipmentSlots.Backpack, EquipmentSlots.Pockets, EquipmentSlots.TacticalVest], id, tpl,
             [new Item { Id = id, Template = tpl, Upd = new Upd { StackObjectsCount = 1 } }], inventory);
         if (r == ItemAddedResult.SUCCESS) Interlocked.Increment(ref ExtrasAdded);
+    }
+
+    /// <summary>
+    /// 여분 탄창 최소 1개: 이 총이 탈착식 탄창을 쓰는데 봇(보안 컨테이너 밖)에 예비 탄창이 하나도 없으면, 예비 탄(상탄/하탄 분리 반영)을 채운 탄창 하나를
+    /// 조끼·주머니·가방 빈자리에 넣는다. SPT는 예비 탄창을 조끼·주머니에만 넣고 수 가중치에 0개가 있을 수 있다(티어 탄창 상한 0·대용량 탄창 최대 0 포함).
+    /// 탄창 후보: 꽂힌 탄창 → 총 기본 탄창 → 맞는 다른 탈착식 탄창(작은 칸부터, 막힌 아이템 제외). 어디에도 안 들어가면 넣지 않는다.
+    /// </summary>
+    private static void EnsureSpareMag(BotGeneratorHelper helper, BotWeaponGeneratorHelper magHelper, MongoId botId, GenerateWeaponResult result, BotBaseInventory inventory, GearContext c)
+    {
+        var tpls = GearRuntime.Templates;
+        if (tpls == null || result.Weapon is not { } weapon || weapon.FirstOrDefault() is not { } root || result.WeaponTemplate == null || inventory.Items is not { } items) return;
+        var loaded = weapon.FirstOrDefault(i => i.SlotId == "mod_magazine" && i.ParentId == root.Id.ToString());
+        if (loaded == null || tpls.GetValueOrDefault(loaded.Template) is not { } loadedTpl || !Detachable(loadedTpl)) return;
+        if (GearExtras.SpareMags(items, inventory.Equipment?.ToString(), IsMag).Count > 0) return;
+        foreach (var mag in SpareMagCandidates(result.WeaponTemplate, loadedTpl, tpls, c))
+        {
+            var withAmmo = magHelper.CreateMagazineWithAmmo(mag.Id, result.ChosenAmmoTemplate, mag);
+            var r = helper.AddItemWithChildrenToEquipmentSlot(botId, [EquipmentSlots.TacticalVest, EquipmentSlots.Pockets, EquipmentSlots.Backpack],
+                withAmmo[0].Id, mag.Id, withAmmo, inventory);
+            if (r == ItemAddedResult.SUCCESS) { Interlocked.Increment(ref SpareMagAdded); return; }
+            if (r == ItemAddedResult.NO_CONTAINERS) return;
+        }
+    }
+
+    /// <summary>탈착식 탄창(내장 탄창·총열 장전이 아님). 탈착식인데 내부 장전도 되는 탄창 포함.</summary>
+    private static bool Detachable(TemplateItem mag) =>
+        mag.Properties?.ReloadMagType is ReloadMode.ExternalMagazine or ReloadMode.ExternalMagazineWithInternalReloadSupport;
+
+    /// <summary>예비 탄창 상한 자르기(<see cref="GearExtras.TrimSpareMags"/>)와 같은 탄창 판정.</summary>
+    internal static bool IsMag(string id) => GearRuntime.Items.Info.GetValueOrDefault(id) is { Section: "parts", Slot: "magazine" };
+
+    /// <summary>넣어 볼 탄창 순서: 꽂힌 탄창, 총 기본 탄창, 총에 맞는 나머지 탄창(칸 넓이 작은 순). 꽂힌 탄창 말고는 이 봇에 막힌 아이템을 뺀다.</summary>
+    private static List<TemplateItem> SpareMagCandidates(TemplateItem weapon, TemplateItem loaded, IReadOnlyDictionary<MongoId, TemplateItem> tpls, GearContext c)
+    {
+        var o = new List<TemplateItem> { loaded };
+        void Add(MongoId id)
+        {
+            if (tpls.GetValueOrDefault(id) is { } t && Detachable(t) && !o.Contains(t) && !c.Blocked(id.ToString())) o.Add(t);
+        }
+        if (weapon.Properties?.DefMagType is { } def) Add(def);
+        var fits = new List<MongoId>();
+        foreach (var sl in weapon.Properties?.Slots ?? [])
+            if (sl.Name == "mod_magazine")
+                foreach (var f in sl.Properties?.Filters ?? []) fits.AddRange(f.Filter ?? []);
+        foreach (var id in fits.OrderBy(m => tpls.GetValueOrDefault(m)?.Properties is { } p ? (p.Width ?? 1) * (p.Height ?? 1) : int.MaxValue))
+            Add(id);
+        return o;
     }
 }
