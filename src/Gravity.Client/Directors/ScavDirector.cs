@@ -12,7 +12,7 @@ namespace Gravity.Client.Directors
     /// F6·F7: 바닐라 웨이브 밖 자동 스폰(NonWavesSpawnScenario.Update) 대신 스캐브를 넣고, 무한 보충 맵이면 PMC 분대도 같은 루프에서 넣는다.
     /// NonWavesPatch가 매 프레임 부르지만 일은 레이드 시간 2초에 한 번만 한다(Ruling 9). 봇은 지우지 않는다(ORBIT 호환).
     /// - 넣을 수: ScavSchedule.Tick(경과 초, BotsController._maxCount, AliveLoadingDelayedBotsCount, 살아 있는 스캐브(assault) 수,
-    ///   SpawnDelaysService.WaitCount, 이 레이드에서 넣은 스캐브 ÷ 사람 수, 사람 수). 스캐브 빈자리 = min(cap - 살아 있는+로딩+대기 봇,
+    ///   대기열 인원(SpawnQueue.ScavPending: 생성이 멈춘 자료·PMC 항목 제외), 이 레이드에서 넣은 스캐브 ÷ 사람 수, 사람 수). 스캐브 빈자리 = min(cap - 살아 있는+로딩+대기 봇,
     ///   softCap - 살아 있는 스캐브)(웹 "이 수를 넘으면 보충 멈춤", 컨트롤러 결정 10). PMC 차례는 맵 상한만 보고, 휴식 창·스캐브 하드 스톱·
     ///   대기 수·플레이어당 한도·softCap은 스캐브에만 걸린다(결정 10·13).
     /// - 스캐브: 저격 구역이 아닌 구역(BotSpawner.SpawnZones(false), BotSpawner.cs:655) 중 그 구역의 지점(BotZone.SpawnPoints) 하나라도
@@ -98,6 +98,7 @@ namespace Gravity.Client.Directors
             if (bc == null && Singleton<IBotGame>.Instantiated) bc = Singleton<IBotGame>.Instance.BotsController;
             var spawner = bc?.BotSpawner;
             if (bc == null || spawner == null || !bc._canSpawn) return;
+            PruneQueue(c, spawner);
 
             st.Priority.BeginTick();
             if (RetryPending(c, st, bc, spawner, now)) return;
@@ -113,7 +114,7 @@ namespace Gravity.Client.Directors
             }
             // 맵 상한 판정용 점유: 게임 집계(생존·로딩·대기) − 상한 제외 팩션 + 아직 집계에 안 잡힌 Gravity 예약(Codex 검토 1번).
             int alive = Math.Max(0, RaidContext.Occupied(spawner) - excluded) + c.Ledger.Held(Time.time);
-            int pending = spawner.SpawnDelaysService?.WaitCount ?? 0;
+            int pending = SpawnQueue.ScavPending(spawner);
 
             // 상한 표 PMC 예약 자리(1.0): 스캐브는 아직 PMC가 안 채운 예약 몫만큼 덜 쓴다(PMC 차례 판정은 전체 상한 그대로).
             int n = st.Schedule.Tick(now, bc._maxCount, alive, aliveScavs, pending, aliveScavs / players, players, out bool pmcTurn, c.PmcReserveLeft());
@@ -209,6 +210,7 @@ namespace Gravity.Client.Directors
             if (bc == null && Singleton<IBotGame>.Instantiated) bc = Singleton<IBotGame>.Instance.BotsController;
             var spawner = bc?.BotSpawner;
             if (bc == null || spawner == null || !bc._canSpawn) return;
+            PruneQueue(c, spawner);
 
             st.Priority.BeginTick();
             if (RetryPending(c, st, bc, spawner, now)) return;
@@ -428,6 +430,13 @@ namespace Gravity.Client.Directors
             if (c.S.RespawnScavLeft >= 0) c.RespawnScavUsed += done;
             c.Spawned["assault"] += done;
             return done;
+        }
+
+        /// <summary>생성이 멈춘 자료의 항목을 게임 대기열에서 지운다(게임은 레이드 끝까지 남겨 대기 수·점유를 부풀렸다, SpawnQueue).</summary>
+        private static void PruneQueue(RaidContext c, BotSpawner spawner)
+        {
+            int n = SpawnQueue.Prune(spawner);
+            if (n > 0) Log.Info($"{c.S.MapId} 생성이 멈춘 대기열 항목 {n}명을 게임 대기열에서 지움(경과 {c.Elapsed:0}초)");
         }
 
         private static void MarkCap(RaidContext c, State st)

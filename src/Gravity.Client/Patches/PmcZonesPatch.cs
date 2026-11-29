@@ -63,13 +63,17 @@ namespace Gravity.Client.Patches
                 id++;
                 c.PointById[id] = p;
                 var cand = new Candidate(id, V(p.Position), player);
-                if (wantSpread && !zone.SnipeZone)
+                // 저격 자리는 지점 자기 구역으로 본다(ISpawnPoint.IsSnipeZone): GetClosestZone은 저격 구역 순찰점을 보지 않아(BotSpawner._zonesPatrols)
+                // 저격 지점도 늘 가까운 일반 구역으로 매겨지므로 그 구역의 SnipeZone으로는 하나도 걸러지지 않았다.
+                bool snipe = p.IsSnipeZone;
+                if (wantSpread && !snipe)
                 {
                     if (!c.SpreadPoints.TryGetValue(zone, out var sl)) c.SpreadPoints[zone] = sl = new List<Candidate>();
                     sl.Add(cand);
                     spread++;
                 }
                 if (!player && !pmc) continue; // 스캐브 전용 지점은 맵 전체 배치 후보에만
+                if (snipe) continue; // 저격 자리의 플레이어 지점(해안선)도 PMC 후보에서 뺀다
                 if (!c.ZonePoints.TryGetValue(zone, out var list)) c.ZonePoints[zone] = list = new List<Candidate>();
                 list.Add(cand);
                 if (player) players++; else bots++;

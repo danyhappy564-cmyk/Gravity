@@ -397,9 +397,13 @@ namespace Gravity.Client
         /// <summary>"레이드 전체" 그룹 제한 장부(1.0, Codex 검토 2번): 서버 계획 분대(S.PlannedGroups)로 시작해 클라 보충 분대를 더한다.</summary>
         internal readonly RaidGroupLedger Groups;
 
-        /// <summary>게임이 세는 점유: 생존·생성 중·로딩·대기열·프로필 받는 중. 두 집계가 겹칠 수 있어 큰 쪽을 쓴다.</summary>
-        internal static int Occupied(EFT.BotSpawner sp) =>
-            Math.Max(sp.AllBotsWithDelayed, sp.AllBotsWithLoaded + (sp.SpawnDelaysService?.WaitCount ?? 0));
+        /// <summary>게임이 세는 점유: 생존·생성 중·로딩·대기열·프로필 받는 중. 두 집계가 겹칠 수 있어 큰 쪽을 쓴다.
+        /// 대기열은 생성이 멈춘 자료의 항목을 뺀 인원(SpawnQueue.Live): 게임은 그 항목을 레이드 끝까지 남긴다.</summary>
+        internal static int Occupied(EFT.BotSpawner sp)
+        {
+            int queued = Directors.SpawnQueue.Live(sp);
+            return Math.Max(sp.AliveAndLoadingBotsCount + queued + BotCreationData.ProfilesLoadingProcess, sp.AllBotsWithLoaded + queued);
+        }
 
         /// <summary>맵 상한 빈자리 = 상한 − (점유 − 상한 제외 팩션) − 예약. 상한이 없으면 int.MaxValue.</summary>
         internal int Room(EFT.BotsController bc) =>
