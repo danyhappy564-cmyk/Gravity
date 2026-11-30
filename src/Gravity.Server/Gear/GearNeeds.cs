@@ -85,11 +85,26 @@ public static class GearNeeds
     {
         var after = new Dictionary<string, int>(itemTier);
         foreach (var (id, n) in change) { if (n is >= 1 and <= 7) after[id] = n; else after.Remove(id); }
-        var before = Check(g, items, itemTier);
-        var now = Check(g, items, after);
+        var before = Cached(g, items, itemTier);
+        var now = Cached(g, items, after);
         var bk = before.Select(n => n.Key).ToHashSet();
         var ak = now.Select(n => n.Key).ToHashSet();
-        return (now.Where(n => !bk.Contains(n.Key)).ToList(), before.Where(n => !ak.Contains(n.Key)).ToList());
+        // 1.1.8: 새로 생긴 줄끼리만 겹침을 뺀다(이미 있던 총 조준경 줄이 새 마운트 줄을 삼키면 묻기 창이 안 뜸 — 실서버 M21).
+        return (Dedupe(now.Where(n => !bk.Contains(n.Key)).ToList(), _ => true), Dedupe(before.Where(n => !ak.Contains(n.Key)).ToList(), _ => true));
+    }
+
+    /// <summary>1.1.8: 최근 판정 4개(설정·아이템 자료 객체와 티어 맵이 같으면 다시 계산하지 않음). 연달아 바꿀 때 직전 '바꾼 뒤'가 다음 '바꾸기 전'이 된다.</summary>
+    private static readonly List<(GearSettings G, GearItems I, string Sig, IReadOnlyList<Need> R)> Recent = [];
+
+    private static IReadOnlyList<Need> Cached(GearSettings g, GearItems items, IReadOnlyDictionary<string, int> tiers)
+    {
+        var sig = string.Join(",", tiers.Where(kv => kv.Value is >= 1 and <= 7).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value));
+        lock (Recent)
+            foreach (var r in Recent)
+                if (ReferenceEquals(r.G, g) && ReferenceEquals(r.I, items) && r.Sig == sig) return r.R;
+        var res = Check(g, items, tiers, false);
+        lock (Recent) { Recent.Add((g, items, sig, res)); if (Recent.Count > 4) Recent.RemoveAt(0); }
+        return res;
     }
 
     private static readonly Regex IdRx = new("^[0-9a-f]{24}$", RegexOptions.Compiled);
@@ -138,7 +153,25 @@ public static class GearNeeds
     /// 같은 표·같은 막힘 규칙은 한 번만 계산하고, 같은 줄(종류·아이템·칸·티어)은 봇 표 키를 합친다.
     /// 정렬: 직접 정한 것(직접 티어·표에 넣음) 먼저 → 티어 → 종류 → id.
     /// </summary>
-    public static IReadOnlyList<Need> Check(GearSettings g, GearItems items, IReadOnlyDictionary<string, int> itemTier)
+    public static IReadOnlyList<Need> Check(GearSettings g, GearItems items, IReadOnlyDictionary<string, int> itemTier) =>
+        Check(g, items, itemTier, true);
+
+    /// <summary>
+    /// 1.1.8 겹치는 줄 빼기: 마운트 줄은 같은 티어 조준경 줄(cover가 참인 것)이 같은 부품을 모두 옮기자고 하면,
+    /// 선택 칸 줄은 같은 총·티어 조준경 줄이 같은 부품을 옮기자고 하면 뺀다(조준경 마운트 칸이 선택 칸인 경우).
+    /// </summary>
+    private static List<Need> Dedupe(List<Need> list, Func<Need, bool> cover)
+    {
+        var scopes = list.Where(n => n.Kind == "scope" && cover(n)).ToList();
+        return list.Where(n => n.Kind switch
+        {
+            "mount" => !scopes.Any(s => s.Tier == n.Tier && n.Suggest.All(f => s.Suggest.Any(x => x.Id == f.Id))),
+            "optional" => !list.Any(s => s.Kind == "scope" && s.ItemId == n.ItemId && s.Tier == n.Tier && n.Suggest.All(f => s.Suggest.Any(x => x.Id == f.Id))),
+            _ => true
+        }).ToList();
+    }
+
+    private static IReadOnlyList<Need> Check(GearSettings g, GearItems items, IReadOnlyDictionary<string, int> itemTier, bool dedupe)
     {
         var cand = items.Info.Where(kv => (kv.Value.Section == "weapons" && kv.Value.Slot != "scabbard") || kv.Value.RequiredSlots is { Count: > 0 })
             .OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
@@ -171,6 +204,7 @@ public static class GearNeeds
                 if (!ctxs.TryGetValue(rules, out var ctx))
                     ctxs[rules] = ctx = new Ctx(g, items, itemTier, black, table, table.Only, questOff, modOff, scav);
                 ctx.SetTable(table);
+                ctx.UseReach = parts.Count > 64;
                 var found = new List<(Need N, bool Use)>();
                 foreach (var (id, info) in cand)
                 {
@@ -192,13 +226,10 @@ public static class GearNeeds
                 }
             }
         }
-        // 1.1.8: 같은 티어의 총 조준경 줄이 이미 같은 부품을 옮기자고 하면 마운트 줄은 겹치므로 뺀다.
-        var scopeFix = res.Values.Where(n => n.Kind == "scope").GroupBy(n => n.Tier)
-            .ToDictionary(gr => gr.Key, gr => gr.Select(n => n.Suggest.Select(f => f.Id).ToHashSet()).ToList());
-        foreach (var n in res.Values.Where(n => n.Kind == "mount").ToList())
-            if (scopeFix.TryGetValue(n.Tier, out var sets) && sets.Any(s => n.Suggest.All(f => s.Contains(f.Id)))) res.Remove(n.Key);
-        return res.Values.Select(n => n with { Bots = bots[n.Key].ToList() })
-            .OrderByDescending(n => n.Manual).ThenBy(n => n.Tier).ThenBy(n => n.Kind, StringComparer.Ordinal)
+        var outList = res.Values.Select(n => n with { Bots = bots[n.Key].ToList() }).ToList();
+        // 점검 목록: 마운트 줄은 직접 정한 총의 조준경 줄(같은 위 목록에 보이는 것)과 겹칠 때만 뺀다 — 자동 티어 총 줄은 접힌 칸이라 삼키면 안 보임.
+        if (dedupe) outList = Dedupe(outList, n => n.Manual);
+        return outList.OrderByDescending(n => n.Manual).ThenBy(n => n.Tier).ThenBy(n => n.Kind, StringComparer.Ordinal)
             .ThenBy(n => n.ItemId, StringComparer.Ordinal).ThenBy(n => n.Slot, StringComparer.Ordinal).ToList();
     }
 
@@ -253,6 +284,8 @@ public static class GearNeeds
         }
 
         private readonly Dictionary<(GearTable?, int), HashSet<string>> _reach = [];
+        /// <summary>1.1.8: 직접 티어 부착물이 많을 때만 티어별 도달 집합으로 먼저 거른다(적을 때는 집합 만들기가 더 느림 — 실서버 묻기 0.3초 넘음).</summary>
+        public bool UseReach { get; set; }
 
         /// <summary>1.1.8: 티어 t 봇의 장비에서 티어 안 부품만 따라 닿는 부품 전부(장비 표·티어마다 한 번). 마운트 판정을 빨리 거르는 데 쓴다.</summary>
         private HashSet<string> Reach(int t)
@@ -261,7 +294,7 @@ public static class GearNeeds
             set = [];
             var q = new Queue<(string Id, int Depth)>();
             foreach (var (id, info) in items.Info)
-                if (info.Section != "parts" && items.CompatibleMods.ContainsKey(id) && UsedAt(id, info, t)) q.Enqueue((id, 0));
+                if (Root(info) && items.CompatibleMods.ContainsKey(id) && UsedAt(id, info, t)) q.Enqueue((id, 0));
             while (q.Count > 0)
             {
                 var (cur, depth) = q.Dequeue();
@@ -273,6 +306,9 @@ public static class GearNeeds
             }
             return _reach[(_equip, t)] = set;
         }
+
+        /// <summary>1.1.8 실서버: 봇이 몸에 다는 장비(총·방어구 칸이 있는 것)만 부착물 길의 출발점. 보관함 같은 loot 아이템도 부착물을 받는 칸이 있어 '달 곳 있음'으로 잘못 끝났다(M21).</summary>
+        private static bool Root(ItemInfo info) => info.Section is "weapons" or "armor" && info.EquipmentSlots.Any();
 
         /// <summary>표 무게로 본 장비 사용: Pos = 표에 무게 &gt; 0으로 넣음, Auto = 표가 그 칸을 정하지 않음(아이템 티어를 따름).</summary>
         private (bool Pos, bool Auto) Weigh(string id, ItemInfo info)
@@ -301,7 +337,7 @@ public static class GearNeeds
         /// </summary>
         public Need? MountNeed(string id, int t)
         {
-            if (!g.PartTiers || Reach(t).Contains(id)) return null;
+            if (!g.PartTiers || (UseReach && Reach(t).Contains(id))) return null;
             var parents = ParentsOf(items);
             var best = new Dictionary<string, (int C, int T, double P)>();
             var prev = new Dictionary<string, string>();
@@ -314,13 +350,13 @@ public static class GearNeeds
             while (pq.TryDequeue(out var cur, out var cost))
             {
                 if (best[cur.Id] != cost) continue;
-                if (cur.Id != id && (!items.Info.TryGetValue(cur.Id, out var ci) || ci.Section != "parts")) { end = cur.Id; break; } // 장비에 닿음
+                if (cur.Id != id && (!items.Info.TryGetValue(cur.Id, out var ci) || ci.Section != "parts")) { end = cur.Id; break; } // 장비에 닿음(Root만 넣음)
                 if (++visits > MaxVisitUp || cur.Depth >= MaxDepth || !parents.TryGetValue(cur.Id, out var ps)) continue;
                 foreach (var p in ps)
                 {
                     if (p == id || !items.Info.TryGetValue(p, out var pi)) continue;
                     bool part = pi.Section == "parts";
-                    if (part ? !Ok(p) : !UsedAt(p, pi, t)) continue;
+                    if (part ? !Ok(p) : !Root(pi) || !UsedAt(p, pi, t)) continue;
                     bool up = part && !TierPass(p, t);
                     var nc = up ? (cost.C + 1, cost.T + Tier(p), cost.P + Price(p)) : cost;
                     if (best.TryGetValue(p, out var old) && cmp.Compare(old, nc) <= 0) continue;
@@ -328,10 +364,28 @@ public static class GearNeeds
                     pq.Enqueue((p, cur.Depth + 1), nc);
                 }
             }
-            if (end == null) return null;
+            if (end == null) return null; // 그 티어 장비 중 달 곳이 아예 없음 = 장비와 함께 위 티어에서 나옴(문제 아님)
             var lift = new List<string>();
             for (var x = prev[end]; x != id; x = prev[x]) if (!TierPass(x, t)) lift.Add(x);
             return lift.Count == 0 ? null : Make("mount", id, t, null, lift, null);
+        }
+
+        /// <summary>
+        /// 1.1.8 선택 칸: 총에 바로 달린 선택 칸(필수·조준경·야투경·방탄판 칸 제외)의 부품 후보가 모두 티어 t 위.
+        /// 서버는 이때 가장 낮은 티어 부품을 되살려 달아 주므로(봇은 정상) 티어가 엄격히 지켜지지 않는다는 참고다.
+        /// 자동 티어끼리는 수백 줄이 되므로 총이나 후보 중 하나라도 직접 티어를 정했을 때만 알린다.
+        /// </summary>
+        public IEnumerable<Need> OptionalNeeds(string id, ItemInfo info, int t)
+        {
+            if (!g.PartTiers || !items.CompatibleMods.TryGetValue(id, out var slots)) yield break;
+            foreach (var (slot, raw) in slots.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                var s = slot.ToLowerInvariant();
+                if (PlateSlots.Contains(s) || info.RequiredSlots?.Contains(s) == true || s.StartsWith("mod_scope") || s.StartsWith("mod_nvg")) continue;
+                var cand = raw.Where(c => Ok(c) && items.Info.TryGetValue(c, out var ci) && ci.Section == "parts").ToList();
+                if (cand.Count == 0 || cand.Any(c => TierPass(c, t)) || !(Manual(id) || cand.Any(Manual))) continue;
+                yield return Make("optional", id, t, slot, [Lowest(cand)], null);
+            }
         }
 
         /// <summary>아이템 하나를 티어 t에서 판정(조준경·탄약·필수 칸). 같은 규칙 안에서는 한 번만 계산한다.</summary>
@@ -344,6 +398,7 @@ public static class GearNeeds
             if (gun && info.Slot != "holster" && ScopeNeed(id, t) is { } sc) l.Add(sc);
             if (gun && AmmoNeed(id, info, t) is { } a) l.Add(a);
             if (info.RequiredSlots is { Count: > 0 }) l.AddRange(RequiredNeeds(id, info, t));
+            if (gun && info.Slot != "holster") l.AddRange(OptionalNeeds(id, info, t)); // 권총은 조준경 판정과 같은 이유로 뺌
             return _memo[(id, t)] = l;
         }
         public int Tier(string id) => Tier0(items, itemTier, id);

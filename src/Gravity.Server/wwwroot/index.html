@@ -2413,12 +2413,12 @@ const poolAuto=(b,t,sec,slot)=>!(state.tierData[b][t].only&&!onlyExempt(sec,slot
 /** 자동 칸을 처음 고칠 때 화면에 보이던 자동 목록을 직접 지정 표로 복사한다(나머지 아이템이 빠지지 않게). */
 function materialize(b,t,sec,slot){const D=state.tierData[b][t];D[sec]||={};if(poolAuto(b,t,sec,slot))D[sec][slot]=clone(poolView(b,t,sec,slot));return D[sec][slot];}
 /* ===== 1.1.6 티어를 바꿀 때 필요한 부품 같이 옮기기(서버 판정 api/gear/needs) ===== */
-const NEEDS_WAIT_MS=300;
+const NEEDS_WAIT_MS=1000; // 1.1.8: 기본 표·모드 켬 설정에서 서버 판정이 0.2~0.35초라 0.3초면 창이 건너뛰어졌다
 let needsAsk=null;
 /** 시험이 바꿀 수 있게 따로 둔 대기 함수. */
 let needsTimer=ms=>new Promise(r=>setTimeout(r,ms));
 const canAskNeeds=()=>!DEMO&&!!serverMeta&&typeof fetch==='function'&&!!GEAR_CATALOG;
-const NEED_KIND={scope:T('조준경 경로','Scope path'),ammo:T('탄약','Ammo'),required:T('필수 부품','Required part'),mount:T('달 자리(마운트)','Mount')};
+const NEED_KIND={scope:T('조준경 경로','Scope path'),ammo:T('탄약','Ammo'),required:T('필수 부품','Required part'),mount:T('달 자리(마운트)','Mount'),optional:T('선택 부품','Optional part')};
 /** 한국어 조사: 받침 있으면 a(을), 없으면 b(를). 한글이 아니면 a(b). */
 function josa(w,a,b){const c=String(w).trim().slice(-1).charCodeAt(0);if(c>=0xAC00&&c<=0xD7A3)return (c-0xAC00)%28?a:b;return a+'('+b+')';}
 /** 아이템 티어 저장(0 = 자동으로 되돌림). */
@@ -2472,14 +2472,14 @@ let needsAutoOf=null,needsTimerId=0;
 function needsAuto(){if(!canAskNeeds()||needsAutoOf===GEAR_CATALOG)return;needsAutoOf=GEAR_CATALOG;Promise.resolve().then(runNeedsCheck);}
 /** 티어를 바꾼 뒤 0.8초 모아서 다시 점검(점검 결과가 있을 때만). */
 function needsRecheck(){if(!canAskNeeds()||!needsCheck)return;clearTimeout(needsTimerId);needsTimerId=setTimeout(runNeedsCheck,800);}
-const NEED_WHY={table:T('봇별 표에서 0%로 막아 이 총에 맞는 것이 없습니다','Blocked at 0% in the per-bot table, nothing fits this gun'),scope:T('조준경: 이 티어 안에서 조준경까지 닿는 부품 경로가 없습니다','Scope: no part path to a scope within this tier'),ammo:T('탄약: 이 티어에 맞는 탄이 없습니다','Ammo: no matching ammo at this tier'),required:T('필수 부품({slot}): 이 티어 후보가 없습니다','Required part ({slot}): no candidate at this tier'),mount:T('달 자리: 이 부착물을 받는 마운트 등이 위 티어에만 있습니다','Mount: what holds this attachment is only in a higher tier')};
+const NEED_WHY={table:T('봇별 표에서 0%로 막아 이 총에 맞는 것이 없습니다','Blocked at 0% in the per-bot table, nothing fits this gun'),scope:T('조준경: 이 티어 안에서 조준경까지 닿는 부품 경로가 없습니다','Scope: no part path to a scope within this tier'),ammo:T('탄약: 이 티어에 맞는 탄이 없습니다','Ammo: no matching ammo at this tier'),required:T('필수 부품({slot}): 이 티어 후보가 없습니다','Required part ({slot}): no candidate at this tier'),mount:T('달 자리: 이 부착물을 받는 마운트 등이 위 티어에만 있습니다','Mount: what holds this attachment is only in a higher tier'),optional:T('선택 부품({slot}): 이 티어 후보가 없어 위 티어 부품이 달립니다','Optional part ({slot}): nothing at this tier, an above-tier part is fitted')};
 /** 판정 줄이 이 봇별 표(키 b)·티어(t, 1~7)의 문제인지. bots가 없는 옛 결과는 티어만 본다. */
 function needIn(n,b,t){return n.tier===t&&(!n.bots||!n.bots.length||n.bots.includes(b));}
 function needBots(n){return (n.bots||[]).map(k=>{try{return tableName(k);}catch(_){return k;}}).join(', ');}
 function needMark(x,ctx){
   if(!x||x.section!=='weapons'||x.slot==='scabbard'||!needsCheck||!needsCheck.needs)return '';
-  const all=needsCheck.needs.filter(n=>n.itemId===x.id&&(!ctx||needIn(n,ctx.b,ctx.t))),l=all.filter(n=>n.kind!=='required'),rq=all.length-l.length;
-  if(!l.length&&rq)return ` <span class="needinfo" title="${esc(fmt(tr(T('참고: 필수 부품 {n}개가 위 티어 부품으로 채워집니다(봇은 정상, 프리셋 점검 맨 아래)','For reference: {n} required parts are filled from above the tier (bots are fine; see the bottom of Preset check)')),{n:rq}))}">ⓘ</span>`;
+  const all=needsCheck.needs.filter(n=>n.itemId===x.id&&(!ctx||needIn(n,ctx.b,ctx.t))),l=all.filter(n=>!NEED_REF.has(n.kind)),rq=all.length-l.length;
+  if(!l.length&&rq)return ` <span class="needinfo" title="${esc(fmt(tr(T('참고: 필수·선택 부품 {n}개가 위 티어 부품으로 채워집니다(봇은 정상, 프리셋 점검 맨 아래)','For reference: {n} required/optional parts are filled from above the tier (bots are fine; see the bottom of Preset check)')),{n:rq}))}">ⓘ</span>`;
   if(!l.length)return ` <span class="needok" title="${esc(tr(ctx?T('이 표·티어에서 조준경·탄약·필수 부품 문제 없음','No scope, ammo or required-part problem in this table and tier'):T('이 티어에서 조준경·탄약·필수 부품 문제 없음','No scope, ammo or required-part problem at this tier')))}">✔︎</span>`;
   const ci=catIndex(),why=l.map(n=>(n.note==='table'?tr(NEED_WHY.table)+' ('+tr(NEED_WHY[n.kind]||T('문제','Problem')).split(':')[0]+')':fmt(tr(NEED_WHY[n.kind]||T('문제','Problem')),{slot:n.slot||''}))+((n.suggest||[]).length?' → '+n.suggest.map(f=>(ci[f.id]?itemNm(ci[f.id]):f.id)+' T'+f.from).join(', '):'')).join(' / ');
   const where=[...new Set(l.map(n=>'T'+n.tier+((n.bots||[]).length&&!ctx?' '+needBots(n):'')))].join(', ');
@@ -2640,9 +2640,11 @@ function tableCheckNote(){
 }
 /* ===== 1.1.6 프리셋 점검(서버 판정 api/gear/check) ===== */
 let needsCheck=null;
+/** 참고 묶음(봇은 정상, 위 티어 부품이 달릴 뿐): 필수 칸·선택 칸. */
+const NEED_REF=new Set(['required','optional']);
 /** 1.1.6 #106 프리셋 점검 접기·종류·검색·필터(화면 상태만, 저장 안 함). */
 let needsOpen=false,needsKind='all',needsQ='',needsOnlyMine=false,needsOnlyFix=false;
-const NEED_KINDS=[['scope',T('조준경','Scopes')],['ammo',T('탄약','Ammo')],['mount',T('부착물 달 자리','Mounts')],['required',T('필수 부품','Required parts')]];
+const NEED_KINDS=[['scope',T('조준경','Scopes')],['ammo',T('탄약','Ammo')],['mount',T('부착물 달 자리','Mounts')],['required',T('필수 부품','Required parts')],['optional',T('선택 부품','Optional parts')]];
 function runNeedsCheck(){
   clearTimeout(needsTimerId);if(!canAskNeeds())return;needsAutoOf=GEAR_CATALOG;needsStale=false;needsCheck={loading:true};rerender();
   return Promise.resolve().then(()=>fetch('api/gear/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemTier:state.gear.itemTier||{}})}))
@@ -2655,6 +2657,7 @@ function needLine(x,i,nm){
     :x.kind==='scope'?tr(T('이 티어에서 조준경을 달 수 없습니다','Cannot mount a scope at this tier'))
     :x.kind==='mount'?tr(T('이 티어 총·장비에 이 부착물을 달 자리(마운트 등)가 위 티어에만 있습니다','At this tier, the mount (or other part) that holds this attachment is only in a higher tier'))
     :x.kind==='ammo'?(pen?fmt(tr(T('이 티어 관통 상한 {n} 아래 탄이 없습니다(티어로는 못 고침)','No ammo under this tier\'s pen cap {n} (tiers cannot fix it)')),{n:esc(pen[1])}):tr(T('이 티어에 맞는 탄약이 없습니다','No matching ammo at this tier')))
+    :x.kind==='optional'?fmt(tr(T('선택 부품({slot})이 이 티어에 없어 서버가 위 티어 부품을 달아 줍니다','Optional part ({slot}) has nothing at this tier, so the server fits an above-tier part')),{slot:esc(x.slot||'')})
     :fmt(tr(T('필수 부품({slot})이 이 티어에 없습니다','Required part ({slot}) missing at this tier')),{slot:esc(x.slot||'')});
   const sug=(x.suggest||[]).map(f=>`${nm(f.id)} T${f.from}→T${f.to}`).join(', ');
   const gx=catIndex()[x.itemId],auto=gx?itEff(gx):null;
@@ -2665,7 +2668,7 @@ function needLine(x,i,nm){
 function needsCheckHtml(){
   if(!canAskNeeds())return '';
   const c=needsCheck,ci=catIndex(),nm=id=>ci[id]?esc(itemNm(ci[id])):id;
-  const man=c&&c.needs?c.needs.filter(x=>x.manual&&x.kind!=='required').length:null;
+  const man=c&&c.needs?c.needs.filter(x=>x.manual&&!NEED_REF.has(x.kind)).length:null;
   const right=`${c&&c.needs?`<button class="mini-btn" data-act="needsToggle" aria-expanded="${needsOpen}">${needsOpen?'▴':'▾'} ${tr(T('프리셋 점검','Preset check'))}</button>`:''}<button class="mini-btn" data-act="needsCheck">${tr(c&&c.needs?T('다시 점검','Check again'):T('프리셋 점검','Check preset'))}</button>${man==null?'':man?`<span class="badge warn">${man}</span>`:'<span class="badge">✓</span>'}`;
   const why=`<p class="small muted needwhy">${tr(T('필수 부품·조준경 문제는 봇이 빈손이 되지 않고 위 티어 부품을 다는 것뿐입니다 — 티어를 엄격히 원할 때만 고치십시오.','Required-part and scope problems never leave bots empty-handed — they just fit an above-tier part. Fix them only if you want strict tiers.'))}</p>`;
   let body;
@@ -2673,18 +2676,18 @@ function needsCheckHtml(){
   else if(c.loading)body=`<p class="muted small">${tr(T('점검 중…','Checking…'))}</p>`;
   else if(c.error)body=`<p class="muted small">${tr(T('점검하지 못했습니다. 서버 연결을 확인하세요.','Check failed. Check the server connection.'))}</p>`;
   else if(!needsOpen){const n=k=>c.needs.filter(x=>x.kind===k).length;
-    body=`<p class="small"><b>${fmt(tr(T('문제 {n}개','{n} problems')),{n:c.needs.length})}</b> <span class="muted">${NEED_KINDS.filter(([k])=>k!=='mount'||n(k)).map(([k,l])=>tr(l)+' '+n(k)).join(' · ')}</span></p>${why}`;}
+    body=`<p class="small"><b>${fmt(tr(T('문제 {n}개','{n} problems')),{n:c.needs.length})}</b> <span class="muted">${NEED_KINDS.filter(([k])=>!['mount','optional'].includes(k)||n(k)).map(([k,l])=>tr(l)+' '+n(k)).join(' · ')}</span></p>${why}`;}
   else{
     const q=needsQ.trim().toLowerCase(),hit=x=>!q||String(x.itemId).toLowerCase().includes(q)||(ci[x.itemId]&&String(itemNm(ci[x.itemId])).toLowerCase().includes(q));
     const pass=x=>(needsKind==='all'||x.kind===needsKind)&&hit(x)&&(!needsOnlyMine||x.manual)&&(!needsOnlyFix||(x.suggest||[]).length);
     const kc=k=>c.needs.filter(x=>x.kind===k).length;
-    const ctl=`${why}<div class="chips needctl">${[['all',T('전체','All'),c.needs.length],...NEED_KINDS.filter(([k])=>k!=='mount'||kc(k)).map(([k,l])=>[k,l,kc(k)])].map(([k,l,n])=>`<button class="mini-btn${needsKind===k?' on':''}" data-needkind="${k}">${tr(l)} ${n}</button>`).join('')}</div>
+    const ctl=`${why}<div class="chips needctl">${[['all',T('전체','All'),c.needs.length],...NEED_KINDS.filter(([k])=>!['mount','optional'].includes(k)||kc(k)).map(([k,l])=>[k,l,kc(k)])].map(([k,l,n])=>`<button class="mini-btn${needsKind===k?' on':''}" data-needkind="${k}">${tr(l)} ${n}</button>`).join('')}</div>
       <div class="sw-row needctl"><input id="needsQ" type="search" value="${esc(needsQ)}" placeholder="${esc(tr(T('아이템 이름·ID 검색','Search item name or ID')))}"><label class="small"><input type="checkbox" id="needsOnlyMine" ${needsOnlyMine?'checked':''}> ${tr(T('내가 정한 것만','Only mine'))}</label><label class="small"><input type="checkbox" id="needsOnlyFix" ${needsOnlyFix?'checked':''}> ${tr(T('고칠 수 있는 것만','Only fixable'))}</label></div>`;
-    const order={scope:0,ammo:1,mount:2,required:3},idx=c.needs.map((x,i)=>[x,i]).filter(([x])=>pass(x)).sort((a,b)=>(order[a[0].kind]-order[b[0].kind])||(a[0].tier-b[0].tier));
-    const isReq=x=>x.kind==='required',mine=idx.filter(([x])=>x.manual&&!isReq(x)),auto=idx.filter(([x])=>!x.manual&&!isReq(x)),req=idx.filter(([x])=>isReq(x)),fixable=mine.filter(([x])=>(x.suggest||[]).length).length;
+    const order={scope:0,ammo:1,mount:2,required:3,optional:4},idx=c.needs.map((x,i)=>[x,i]).filter(([x])=>pass(x)).sort((a,b)=>(order[a[0].kind]-order[b[0].kind])||(a[0].tier-b[0].tier));
+    const isReq=x=>NEED_REF.has(x.kind),mine=idx.filter(([x])=>x.manual&&!isReq(x)),auto=idx.filter(([x])=>!x.manual&&!isReq(x)),req=idx.filter(([x])=>isReq(x)),fixable=mine.filter(([x])=>(x.suggest||[]).length).length;
     body=ctl+(mine.length?mine.map(([x,i])=>needLine(x,i,nm)).join(''):`<p class="muted small">${tr(T('직접 정한 티어에는 문제가 없습니다.','No problems among the tiers you set.'))}</p>`)
       +(fixable?`<div class="sw-row"><span class="sp"></span><button class="btn" data-act="needsFixAll">${fmt(tr(T('모두 고치기 ({c})','Fix all ({c})')),{c:fixable})}</button></div>`:'')
-      +(auto.length?`<details class="needauto"><summary>${fmt(tr(T('자동 티어끼리 생긴 문제 {n}개','{n} problems among automatic tiers')),{n:auto.length})}</summary><p class="muted small">${tr(T('둘 다 자동 티어라 지금은 서버가 위 티어 부품을 되살려 달아 줍니다. 고치면 제안한 부품을 총의 티어로 직접 정하므로, 그 티어 봇이 더 좋은 부품을 쓸 수 있게 되고(낮은 티어가 조금 강해짐), 그 부품은 이후 자동 티어 재계산을 따르지 않습니다(아이템 티어에서 자동으로 되돌릴 수 있음).','Both are automatic, so the server currently restores the above-tier part. Fixing sets the suggested parts to the gun\'s tier: bots of that tier can use better parts (lower tiers get a bit stronger), and those parts stop following automatic tiers (you can reset them in Item tiers).'))}</p>${auto.some(([x])=>(x.suggest||[]).length)?`<div class="sw-row"><span class="sp"></span><button class="btn" data-act="needsFixAuto">${fmt(tr(T('자동 티어 문제 모두 고치기 ({c})','Fix all automatic ({c})')),{c:auto.filter(([x])=>(x.suggest||[]).length).length})}</button></div>`:''}${auto.map(([x,i])=>needLine(x,i,nm)).join('')}</details>`:'')+(req.length?`<details class="needauto"><summary>${fmt(tr(T('참고: 필수 부품 {n}개','For reference: {n} required parts')),{n:req.length})}</summary><p class="muted small">${tr(T('총·방어구의 필수 칸(손잡이·가스튜브 등)은 서버가 비우지 않고 위 티어 부품을 달아 주므로 봇이 빈손이 되지는 않습니다. 낮은 티어 봇이 조금 좋은 부품을 다는 정도라, 티어를 엄격히 지키고 싶을 때만 고치면 됩니다.','Required slots (grips, gas tubes…) are never left empty: the server fits an above-tier part, so bots are never broken. Lower-tier bots just get slightly better parts — fix these only if you want strict tiers.'))}</p>${req.some(([x])=>(x.suggest||[]).length)?`<div class="sw-row"><span class="sp"></span><button class="btn" data-act="needsFixReq">${fmt(tr(T('필수 부품 모두 고치기 ({c})','Fix all required ({c})')),{c:req.filter(([x])=>(x.suggest||[]).length).length})}</button></div>`:''}${req.map(([x,i])=>needLine(x,i,nm)).join('')}</details>`:'');
+      +(auto.length?`<details class="needauto"><summary>${fmt(tr(T('자동 티어끼리 생긴 문제 {n}개','{n} problems among automatic tiers')),{n:auto.length})}</summary><p class="muted small">${tr(T('둘 다 자동 티어라 지금은 서버가 위 티어 부품을 되살려 달아 줍니다. 고치면 제안한 부품을 총의 티어로 직접 정하므로, 그 티어 봇이 더 좋은 부품을 쓸 수 있게 되고(낮은 티어가 조금 강해짐), 그 부품은 이후 자동 티어 재계산을 따르지 않습니다(아이템 티어에서 자동으로 되돌릴 수 있음).','Both are automatic, so the server currently restores the above-tier part. Fixing sets the suggested parts to the gun\'s tier: bots of that tier can use better parts (lower tiers get a bit stronger), and those parts stop following automatic tiers (you can reset them in Item tiers).'))}</p>${auto.some(([x])=>(x.suggest||[]).length)?`<div class="sw-row"><span class="sp"></span><button class="btn" data-act="needsFixAuto">${fmt(tr(T('자동 티어 문제 모두 고치기 ({c})','Fix all automatic ({c})')),{c:auto.filter(([x])=>(x.suggest||[]).length).length})}</button></div>`:''}${auto.map(([x,i])=>needLine(x,i,nm)).join('')}</details>`:'')+(req.length?`<details class="needauto"><summary>${fmt(tr(T('참고: 필수·선택 부품 {n}개','For reference: {n} required/optional parts')),{n:req.length})}</summary><p class="muted small">${tr(T('총·방어구의 필수 칸(손잡이·가스튜브 등)과 총의 선택 칸(소염기·손잡이 등, 직접 티어를 정한 경우만 표시)은 티어 안 후보가 없어도 서버가 비우지 않고 위 티어 부품을 달아 주므로 봇이 빈손이 되지는 않습니다. 낮은 티어 봇이 조금 좋은 부품을 다는 정도라, 티어를 엄격히 지키고 싶을 때만 고치면 됩니다.','Required slots (grips, gas tubes…) and a gun\'s optional slots (muzzles, grips…, shown only where you set a tier) with nothing in the tier get an above-tier part from the server, so bots are never broken. Lower-tier bots just get slightly better parts — fix these only if you want strict tiers.'))}</p>${req.some(([x])=>(x.suggest||[]).length)?`<div class="sw-row"><span class="sp"></span><button class="btn" data-act="needsFixReq">${fmt(tr(T('필수·선택 부품 모두 고치기 ({c})','Fix all required/optional ({c})')),{c:req.filter(([x])=>(x.suggest||[]).length).length})}</button></div>`:''}${req.map(([x,i])=>needLine(x,i,nm)).join('')}</details>`:'');
   }
   return card(T('프리셋 점검','Preset check'),body,{icon:'✓',right});
 }
