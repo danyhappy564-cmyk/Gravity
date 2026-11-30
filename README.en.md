@@ -17,9 +17,9 @@
 
 ## Changelog
 
-The full changelog (87 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-009.md`](changelog/CHANGELOG-009.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (88 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-009.md`](changelog/CHANGELOG-009.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 1.1.7
+# Gravity 1.1.8
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
@@ -63,6 +63,8 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
 Use **1.0.3 or later within the 1.0.x series** for both server and client. Mixing with 1.0.2 or older is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**1.1.8:** The item-tier check now looks at **where an attachment mounts**. Move a sight to a lower tier while its only mount sits higher, and changing the tier asks whether to move the mount too (moving the mount up warns as well); Preset check lists it. A gun's optional slots (muzzle, grip…) that have nothing at that tier, so an above-tier part gets fitted, are shown for reference. Fixed the ask window being skipped on setups with many mod items.
 
 **1.1.7:** Quick setup gains a **Bot cap** step (Performance · Balanced · Map default · Auto · Roomy): raising bot counts also raises map caps to match, with a performance warning above the map default. Weapon build gains a **day-raid night-vision** chance, and when night falls or day breaks mid-raid, bots that appear afterwards get night vision at that time’s chance (bots already out keep theirs). PMCs no longer double up with the 1.3 Customs backport (FumsCustoms).
 
