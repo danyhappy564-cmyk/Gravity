@@ -291,7 +291,7 @@ public class GravityWeb : IHttpListener
         {
             needs,
             counts = new { scope = needs.Count(n => n.Kind == "scope"), ammo = needs.Count(n => n.Kind == "ammo"),
-                required = needs.Count(n => n.Kind == "required"), manual = needs.Count(n => n.Manual) }
+                required = needs.Count(n => n.Kind == "required"), mount = needs.Count(n => n.Kind == "mount"), manual = needs.Count(n => n.Manual) }
         });
     }
 

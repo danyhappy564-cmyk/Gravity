@@ -60,6 +60,24 @@ public static class GearNeeds
 
     /// <summary>탐색 상한(GearCompatibility와 같은 값).</summary>
     private const int MaxDepth = 12, MaxVisit = 512;
+    /// <summary>1.1.8 마운트 판정(거꾸로 따라가기)은 흔한 레일이 받는 부품이 많아 더 넓게 본다.</summary>
+    private const int MaxVisitUp = 4096;
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GearItems, Dictionary<string, List<string>>> Parents = new();
+
+    /// <summary>호환 부품 표를 거꾸로 뒤집은 것: 부품 → 그 부품을 받는 아이템들(GearItems마다 한 번 만든다).</summary>
+    private static Dictionary<string, List<string>> ParentsOf(GearItems items) => Parents.GetValue(items, it =>
+    {
+        var res = new Dictionary<string, List<string>>();
+        foreach (var (parent, slots) in it.CompatibleMods.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            foreach (var list in slots.Values)
+                foreach (var m in list)
+                {
+                    if (!res.TryGetValue(m, out var l)) res[m] = l = [];
+                    if (!l.Contains(parent)) l.Add(parent);
+                }
+        return res;
+    });
 
     /// <summary>티어 변경(change, 0 = 자동으로) 전후 판정 비교. Added = 바꾼 뒤에만 있는 문제, Fixed = 바꾸기 전에만 있던 문제.</summary>
     public static (IReadOnlyList<Need> Added, IReadOnlyList<Need> Fixed) Diff(GearSettings g, GearItems items,
@@ -124,6 +142,9 @@ public static class GearNeeds
     {
         var cand = items.Info.Where(kv => (kv.Value.Section == "weapons" && kv.Value.Slot != "scabbard") || kv.Value.RequiredSlots is { Count: > 0 })
             .OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList();
+        // 1.1.8 마운트 판정 대상: 직접 티어를 정한 부착물(자동 티어끼리는 수백 줄이 되므로 보지 않는다).
+        var parts = items.Info.Where(kv => kv.Value.Section == "parts" && itemTier.TryGetValue(kv.Key, out var pt) && pt is >= 1 and <= 7)
+            .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList();
         var ctxs = new Dictionary<string, Ctx>();
         var sigs = new Dictionary<GearTable, string>(ReferenceEqualityComparer.Instance);
         var done = new HashSet<string>();
@@ -150,23 +171,32 @@ public static class GearNeeds
                 if (!ctxs.TryGetValue(rules, out var ctx))
                     ctxs[rules] = ctx = new Ctx(g, items, itemTier, black, table, table.Only, questOff, modOff, scav);
                 ctx.SetTable(table);
+                var found = new List<(Need N, bool Use)>();
                 foreach (var (id, info) in cand)
                 {
                     if (!ctx.Ok(id)) continue;
                     var use = ctx.Use(id, info, t);
                     if (use == null) continue;
-                    foreach (var n in ctx.Judge(id, info, t))
-                    {
-                        var n2 = use.Value ? n with { Manual = true, Table = true } : n;
-                        if (res.TryGetValue(n2.Key, out var old))
-                            res[n2.Key] = old with { Manual = old.Manual || n2.Manual, Table = old.Table || n2.Table };
-                        else res[n2.Key] = n2;
-                        if (!bots.TryGetValue(n2.Key, out var bs)) bots[n2.Key] = bs = new SortedSet<string>(StringComparer.Ordinal);
-                        bs.Add(key);
-                    }
+                    foreach (var n in ctx.Judge(id, info, t)) found.Add((n, use.Value));
+                }
+                foreach (var id in parts)
+                    if (ctx.Tier(id) == t && ctx.Ok(id) && ctx.MountNeed(id, t) is { } mn) found.Add((mn, false));
+                foreach (var (n, used) in found)
+                {
+                    var n2 = used ? n with { Manual = true, Table = true } : n;
+                    if (res.TryGetValue(n2.Key, out var old))
+                        res[n2.Key] = old with { Manual = old.Manual || n2.Manual, Table = old.Table || n2.Table };
+                    else res[n2.Key] = n2;
+                    if (!bots.TryGetValue(n2.Key, out var bs)) bots[n2.Key] = bs = new SortedSet<string>(StringComparer.Ordinal);
+                    bs.Add(key);
                 }
             }
         }
+        // 1.1.8: 같은 티어의 총 조준경 줄이 이미 같은 부품을 옮기자고 하면 마운트 줄은 겹치므로 뺀다.
+        var scopeFix = res.Values.Where(n => n.Kind == "scope").GroupBy(n => n.Tier)
+            .ToDictionary(gr => gr.Key, gr => gr.Select(n => n.Suggest.Select(f => f.Id).ToHashSet()).ToList());
+        foreach (var n in res.Values.Where(n => n.Kind == "mount").ToList())
+            if (scopeFix.TryGetValue(n.Tier, out var sets) && sets.Any(s => n.Suggest.All(f => s.Contains(f.Id)))) res.Remove(n.Key);
         return res.Values.Select(n => n with { Bots = bots[n.Key].ToList() })
             .OrderByDescending(n => n.Manual).ThenBy(n => n.Tier).ThenBy(n => n.Kind, StringComparer.Ordinal)
             .ThenBy(n => n.ItemId, StringComparer.Ordinal).ThenBy(n => n.Slot, StringComparer.Ordinal).ToList();
@@ -208,6 +238,45 @@ public static class GearNeeds
         /// <summary>티어 t 봇이 이 아이템을 쓰는지: true = 표에 넣어서(그 티어에서), false = 자동(자기 티어일 때만 판정), null = 안 씀.</summary>
         public bool? Use(string id, ItemInfo info, int t)
         {
+            var (pos, auto) = Weigh(id, info);
+            if (pos) return Manual(id) && Tier(id) > t ? null : true;
+            return auto && Tier(id) == t ? false : null;
+        }
+
+        /// <summary>1.1.8: 티어 t 봇이 이 장비(총·헬멧 등)를 쓸 수 있는지 — 표에 넣었거나(직접 티어가 t보다 높으면 서버가 뺌), 표가 안 정하면 티어 ≤ t.</summary>
+        private bool UsedAt(string id, ItemInfo info, int t)
+        {
+            if (!Ok(id)) return false;
+            var (pos, auto) = Weigh(id, info);
+            if (pos) return !(Manual(id) && Tier(id) > t);
+            return auto && Tier(id) <= t;
+        }
+
+        private readonly Dictionary<(GearTable?, int), HashSet<string>> _reach = [];
+
+        /// <summary>1.1.8: 티어 t 봇의 장비에서 티어 안 부품만 따라 닿는 부품 전부(장비 표·티어마다 한 번). 마운트 판정을 빨리 거르는 데 쓴다.</summary>
+        private HashSet<string> Reach(int t)
+        {
+            if (_reach.TryGetValue((_equip, t), out var set)) return set;
+            set = [];
+            var q = new Queue<(string Id, int Depth)>();
+            foreach (var (id, info) in items.Info)
+                if (info.Section != "parts" && items.CompatibleMods.ContainsKey(id) && UsedAt(id, info, t)) q.Enqueue((id, 0));
+            while (q.Count > 0)
+            {
+                var (cur, depth) = q.Dequeue();
+                if (depth >= MaxDepth || !items.CompatibleMods.TryGetValue(cur, out var slots)) continue;
+                foreach (var list in slots.Values)
+                    foreach (var m in list)
+                        if (!set.Contains(m) && items.Info.TryGetValue(m, out var mi) && mi.Section == "parts" && Ok(m) && TierPass(m, t))
+                        { set.Add(m); q.Enqueue((m, depth + 1)); }
+            }
+            return _reach[(_equip, t)] = set;
+        }
+
+        /// <summary>표 무게로 본 장비 사용: Pos = 표에 무게 &gt; 0으로 넣음, Auto = 표가 그 칸을 정하지 않음(아이템 티어를 따름).</summary>
+        private (bool Pos, bool Auto) Weigh(string id, ItemInfo info)
+        {
             bool pos = false, auto = false;
             if ((_equip ?? rulesTable) is { } table)
             {
@@ -221,8 +290,48 @@ public static class GearNeeds
                 }
             }
             else auto = true;
-            if (pos) return Manual(id) && Tier(id) > t ? null : true;
-            return auto && Tier(id) == t ? false : null;
+            return (pos, auto);
+        }
+
+        /// <summary>
+        /// 1.1.8 마운트 판정(외부 제보 11-30: 조준경을 T3에 넣었는데 그 조준경을 다는 마운트가 T5라 묻지 않음).
+        /// 직접 티어 t를 정한 부착물이 티어 t 봇의 장비(총·헬멧 등)에 실제로 달릴 수 있는지 거꾸로 따라간다:
+        /// 부착물 → 그것을 받는 부품(마운트·레일…) → … → 티어 t에서 쓰는 장비. 위 티어 중간 부품 수가 가장 적은 길을 찾고,
+        /// 그 부품들을 t로 옮기자고 제안한다. 장비 자체는 옮기자고 하지 않는다(그 티어 장비 중 달 곳이 아예 없으면 문제로 보지 않음).
+        /// </summary>
+        public Need? MountNeed(string id, int t)
+        {
+            if (!g.PartTiers || Reach(t).Contains(id)) return null;
+            var parents = ParentsOf(items);
+            var best = new Dictionary<string, (int C, int T, double P)>();
+            var prev = new Dictionary<string, string>();
+            var cmp = Comparer<(int C, int T, double P)>.Create((a, b) => a.C != b.C ? a.C.CompareTo(b.C) : a.T != b.T ? a.T.CompareTo(b.T) : a.P.CompareTo(b.P));
+            var pq = new PriorityQueue<(string Id, int Depth), (int C, int T, double P)>(cmp);
+            best[id] = (0, 0, 0);
+            pq.Enqueue((id, 0), (0, 0, 0));
+            int visits = 0;
+            string? end = null;
+            while (pq.TryDequeue(out var cur, out var cost))
+            {
+                if (best[cur.Id] != cost) continue;
+                if (cur.Id != id && (!items.Info.TryGetValue(cur.Id, out var ci) || ci.Section != "parts")) { end = cur.Id; break; } // 장비에 닿음
+                if (++visits > MaxVisitUp || cur.Depth >= MaxDepth || !parents.TryGetValue(cur.Id, out var ps)) continue;
+                foreach (var p in ps)
+                {
+                    if (p == id || !items.Info.TryGetValue(p, out var pi)) continue;
+                    bool part = pi.Section == "parts";
+                    if (part ? !Ok(p) : !UsedAt(p, pi, t)) continue;
+                    bool up = part && !TierPass(p, t);
+                    var nc = up ? (cost.C + 1, cost.T + Tier(p), cost.P + Price(p)) : cost;
+                    if (best.TryGetValue(p, out var old) && cmp.Compare(old, nc) <= 0) continue;
+                    best[p] = nc; prev[p] = cur.Id;
+                    pq.Enqueue((p, cur.Depth + 1), nc);
+                }
+            }
+            if (end == null) return null;
+            var lift = new List<string>();
+            for (var x = prev[end]; x != id; x = prev[x]) if (!TierPass(x, t)) lift.Add(x);
+            return lift.Count == 0 ? null : Make("mount", id, t, null, lift, null);
         }
 
         /// <summary>아이템 하나를 티어 t에서 판정(조준경·탄약·필수 칸). 같은 규칙 안에서는 한 번만 계산한다.</summary>
