@@ -440,8 +440,9 @@ public class GearBotPatch : AbstractPatch
                 (double Lo, double Hi)? range = info.Weapon ? w : info.ArmorClass > 0 || info.Plate ? a : null;
                 if (range is not { } r) continue;
                 double pct = r.Lo + rnd.NextDouble() * (r.Hi - r.Lo);
-                rep.MaxDurability = info.MaxDurability;
-                rep.Durability = Math.Round(info.MaxDurability * pct / 100.0, 1);
+                var (max, cur) = GearApply.WeaponWear(info.MaxDurability, pct, info.Weapon ? role.WMaxMin : 100, info.Weapon ? role.WMaxMax : 100, rnd.NextDouble());
+                rep.MaxDurability = max;
+                rep.Durability = cur;
             }
             // 1.1.0: 의료품·음식 남은 양 무작위를 끈 봇은 가득 채운다.
             if (!role.Meds && GearRuntime.Templates is { } tpls) GearExtras.FillConsumables(__result.Inventory.Items, t => tpls.GetValueOrDefault(t));

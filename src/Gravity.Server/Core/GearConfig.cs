@@ -47,6 +47,9 @@ public sealed record RoleGear(bool On, string Mode, int Tier, int Offset, double
     public bool TopOn { get; init; }
     public double TopChance { get; init; }
     public double TopPct { get; init; } = 30;
+    /// <summary>1.1.9 무기 최대 내구도(검사 창의 빨간 값) 범위: 아이템 원래 최대치의 %. 100–100 = 예전처럼 깎지 않음(수리로 새것처럼). 무기 내구도(WDur)는 이 최대 기준 비율.</summary>
+    public double WMaxMin { get; init; } = 100;
+    public double WMaxMax { get; init; } = 100;
 }
 // 1.0.6 Spread = 티어 분포(mode "spread"): T1~T7 비중 7칸. 합이 0이면 null(고정 티어로).
 
@@ -317,6 +320,8 @@ public static partial class ConfigModel
                 Keys = !v110 || r.Bool(p + "keys", id == "scav"), Quest = !v110 || r.Bool(p + "quest", d.On),
                 Meds = r.Bool(p + "meds", true), Reroll = v110 ? r.Num(p + "reroll", d.On ? 20 : 0, 0, 100) : 0,
                 TopOn = v110 && r.Bool(p + "topload.on", d.On || id.StartsWith("boss_") || id.StartsWith("f_")),
+                WMaxMin = r.Num(p + "wMaxMin", 100, 1, 100),
+                WMaxMax = Math.Max(r.Num(p + "wMaxMin", 100, 1, 100), r.Num(p + "wMaxMax", 100, 1, 100)),
                 TopChance = r.Num(p + "topload.chance", d.On ? 40 : 30, 0, 100), TopPct = r.Num(p + "topload.pct", 30, 1, 100),
                 TierRange = r.Str(p + "tierRange", "global", "global", "exact", "near", "all", "down"),
                 TierDown = (int)r.Num(p + "tierDown", 2, 2, 6),

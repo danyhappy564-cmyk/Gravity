@@ -146,6 +146,35 @@ public static class GearNeeds
         return res;
     }
 
+    /// <summary>1.1.9 #10 부착물 한 줄: 부품 id, 총의 어느 칸(Root, 예: mod_pistol_grip)을 거쳐 닿는지, 총에서 몇 단계(Depth, 0 = 총에 바로).</summary>
+    public sealed record CompatPart(string Id, string Root, int Depth);
+
+    /// <summary>
+    /// 1.1.9 #10 아이템 티어 → 부착물 "이 총에 맞는 것만" 보기. 설정(블랙리스트·꺼진 모드·장비 모듈 켬)과 상관없이
+    /// 아이템 자료의 칸 필터(CompatibleMods)만 따라간다 — 화면에서 출처·꺼진 모드 필터를 따로 걸 수 있게. 읽기 전용.
+    /// 같은 부품이 여러 칸으로 닿으면 처음(가장 얕은) 경로만 남긴다.
+    /// </summary>
+    public static IReadOnlyList<CompatPart> Compat(GearItems items, string gunId, int max = 4000)
+    {
+        var seen = new HashSet<string> { gunId };
+        var res = new List<CompatPart>();
+        var q = new Queue<(string Id, string Root, int Depth)>();
+        if (!items.CompatibleMods.TryGetValue(gunId, out var top)) return res;
+        foreach (var (slot, list) in top)
+            foreach (var m in list)
+                if (seen.Add(m)) q.Enqueue((m, slot, 0));
+        while (q.Count > 0 && res.Count < max)
+        {
+            var (cur, root, depth) = q.Dequeue();
+            if (items.Info.TryGetValue(cur, out var i) && i.Section == "parts") res.Add(new CompatPart(cur, root, depth));
+            if (depth + 1 >= MaxDepth || !items.CompatibleMods.TryGetValue(cur, out var slots)) continue;
+            foreach (var list in slots.Values)
+                foreach (var m in list)
+                    if (seen.Add(m)) q.Enqueue((m, root, depth + 1));
+        }
+        return res;
+    }
+
     /// <summary>
     /// 프리셋 전체 판정(1.1.6 #105: 봇별 표 포함). Gravity가 입히는 봇마다 티어 t의 표(TableFor)로 서버와 같은 규칙을 쓴다:
     /// 표에 무게를 넣은 총은 자동 티어가 높아도 그 표 티어에서 쓰이므로 t에서 판정(직접 티어가 t보다 높으면 서버가 빼므로 건너뜀),

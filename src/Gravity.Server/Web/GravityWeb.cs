@@ -194,6 +194,14 @@ public class GravityWeb : IHttpListener
                         await Send(res, 200, new { parts = Gravity.Gear.GearNeeds.Parts(g, Gravity.Gear.GearRuntime.Items, pid) });
                         return;
                     }
+                    case ("gear/compat", "GET"):
+                    {
+                        // 1.1.9 #10: 아이템 티어 → 부착물에서 "이 총에 맞는 것만". 장비 모듈이 꺼져 있어도 아이템 자료만으로 답한다.
+                        var cid = req.Query["id"].ToString().ToLowerInvariant();
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(cid, "^[0-9a-f]{24}$")) { await Send(res, 400, new { error = "id 형식 오류 / Bad id" }); return; }
+                        await Send(res, 200, new { parts = Gravity.Gear.GearNeeds.Compat(Gravity.Gear.GearRuntime.Items, cid).Select(p => new { id = p.Id, root = p.Root, d = p.Depth }) });
+                        return;
+                    }
                     case ("gear/sample", "POST"):
                     {
                         JsonNode? sb;

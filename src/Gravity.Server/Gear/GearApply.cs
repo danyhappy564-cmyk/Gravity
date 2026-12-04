@@ -699,6 +699,19 @@ public static class GearApply
         Set(items.SpecialItems, "-");
     }
 
+    /// <summary>
+    /// 1.1.9 최대 내구도·현재 내구도(검사 창의 빨간 값·흰 값). 최대 = 원래 최대치 × (maxLo~maxHi 중 roll 위치)%,
+    /// 현재 = 그 최대 × pct%(내구도 칸은 최대 내구도 기준 비율 — 최대 100%면 예전과 같음). 둘 다 소수 첫째 자리.
+    /// 원래 최대치 기준으로 자르면 최대를 낮췄을 때 거의 모든 총이 '최대까지 수리된' 상태로 몰려서(시험 12-04) 비율로 바꿈.
+    /// </summary>
+    public static (double Max, double Cur) WeaponWear(double full, double pct, double maxLo, double maxHi, double roll)
+    {
+        double lo = Math.Clamp(Math.Min(maxLo, maxHi), 1, 100), hi = Math.Clamp(Math.Max(maxLo, maxHi), 1, 100);
+        double max = Math.Round(full * (lo + roll * (hi - lo)) / 100.0, 1);
+        double cur = Math.Min(Math.Round(max * Math.Clamp(pct, 0, 100) / 100.0, 1), max);
+        return (max, cur);
+    }
+
     /// <summary>내구도 범위(%): 티어 범위와 봇 범위가 겹치는 구간, 안 겹치면 티어 범위(판정 45).</summary>
     public static (double Lo, double Hi) Durability(double tLo, double tHi, double rLo, double rHi)
     {
