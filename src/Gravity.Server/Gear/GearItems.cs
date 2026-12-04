@@ -13,6 +13,8 @@ public sealed record ItemInfo(double Price, int ArmorClass, double Pen, bool Que
     public string? Name { get; init; }
     public bool Available { get; init; } = true;
     public string Caliber { get; init; } = "";
+    /// <summary>1.1.9: 이 아이템을 파는 상인의 가장 낮은 충성도 레벨(1~4). 0 = 상인이 안 판다(모드 상인 포함, Fence 제외).</summary>
+    public int TraderLevel { get; init; }
 }
 
 /// <summary>
@@ -61,10 +63,7 @@ public sealed class GearItems
         var ranks = new Dictionary<string, Dictionary<string, (int, int)>>();
         foreach (var (slot, ids) in bySlot)
         {
-            var sorted = ids.OrderBy(id => info[id].Price).ThenBy(id => id, StringComparer.Ordinal).ToList();
-            var d = new Dictionary<string, int>();
-            var r = new Dictionary<string, (int, int)>();
-            for (int i = 0; i < sorted.Count; i++) { d[sorted[i]] = Math.Min(6, i * 7 / Math.Max(1, sorted.Count)); r[sorted[i]] = (i, sorted.Count); }
+            var (d, r) = RankGroup(slot, ids, info);
             tiers[slot] = d; ranks[slot] = r;
         }
         SlotTier = tiers; SlotRank = ranks;
@@ -76,6 +75,62 @@ public sealed class GearItems
             .Where(id => info[id].Slot != "belt").Distinct().Order(StringComparer.Ordinal).ToArray();
         ModAttachments = Mods(s => s == "mods").Concat(info.Where(kv=>kv.Value.Available&&kv.Value.Mod&&kv.Value.Section is "parts" or "plates").Select(kv=>kv.Key)).Distinct().Order(StringComparer.Ordinal).ToArray();
         ModOther = info.Where(kv => kv.Value.Mod && kv.Value.Available && kv.Value.Section is "meds" or "loot").Select(kv => kv.Key).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>1.1.9 자동 티어 구간(0부터): 상인 최저 충성도 레벨 → (낮은 티어, 높은 티어). 상인이 안 파는 아이템은 0~6 전체.
+    /// Relaxed Leveling 프리셋(직접 티어 1,024개)과 비교해 순위 상관 0.37 → 0.52, 평균 오차 2.22 → 1.57티어(fxh3d 제안).</summary>
+    public static (int Lo, int Hi) Band(int traderLevel) => traderLevel switch
+    {
+        1 => (0, 1), 2 => (1, 3), 3 => (2, 4), >= 4 => (3, 5), _ => (0, 6)
+    };
+
+    /// <summary>가격을 믿을 수 있는가: 0 이하나 99999·999999처럼 9로만 된 자리표시 값은 모르는 가격으로 본다.</summary>
+    public static bool PriceKnown(double price)
+    {
+        if (price <= 0) return false;
+        if (price < 99999) return true;
+        var s = Math.Round(price).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return s.Any(ch => ch != '9');
+    }
+
+    /// <summary>자동 티어 근거 종류: pen(탄, 관통력순) · noprice(가격 모름, 가운데) · trader(상인 레벨 구간 안 가격순) · price(가격순 7등분).
+    /// 벨트는 따로 다루지 않는다: GearBelts가 "봇 티어 이하, 가까울수록 자주"로 티어를 쓰므로 다른 장비와 같은 규칙.</summary>
+    public static string WhyOf(string group, ItemInfo i) =>
+        group.StartsWith("ammo/", StringComparison.Ordinal) ? "pen"
+        : !PriceKnown(i.Price) ? "noprice" : i.TraderLevel > 0 ? "trader" : "price";
+
+    /// <summary>1.1.9 부착물 티어 보정(웹 gear.partsShift, −3~+3): 직접 티어가 없는 부착물의 자동 티어만 옮긴다.</summary>
+    public static int Shifted(int tier, ItemInfo? i, int shift) =>
+        shift != 0 && i is { Section: "parts" } ? Math.Clamp(tier + shift, 0, 6) : tier;
+
+    /// <summary>한 비교 묶음의 자동 티어와 순위.
+    /// 탄은 관통력 → 가격순(가격이 비싸도 관통이 낮으면 아래로).
+    /// 나머지는 가격을 아는 것만 가격순으로 줄 세우고, 상인이 파는 아이템은 그 상인 레벨 구간 안에서만 움직인다.
+    /// 가격을 모르는 아이템은 줄에서 빼고 구간 가운데(상인 미판매면 T4).</summary>
+    public static (Dictionary<string, int> Tier, Dictionary<string, (int Rank, int Size)> Rank) RankGroup(string group, IReadOnlyList<string> ids, IReadOnlyDictionary<string, ItemInfo> info)
+    {
+        var d = new Dictionary<string, int>();
+        var r = new Dictionary<string, (int, int)>();
+        bool ammo = group.StartsWith("ammo/", StringComparison.Ordinal);
+        var sorted = (ammo
+                ? ids.OrderBy(id => info[id].Pen).ThenBy(id => PriceKnown(info[id].Price) ? info[id].Price : 0)
+                : ids.Where(id => PriceKnown(info[id].Price)).OrderBy(id => info[id].Price))
+            .ThenBy(id => id, StringComparer.Ordinal).ToList();
+        int n = Math.Max(1, sorted.Count);
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            var (lo, hi) = ammo ? (0, 6) : Band(info[sorted[i]].TraderLevel);
+            d[sorted[i]] = lo + Math.Min(hi - lo, i * (hi - lo + 1) / n);
+            r[sorted[i]] = (i, sorted.Count);
+        }
+        foreach (var id in ids)
+        {
+            if (d.ContainsKey(id)) continue;
+            var (lo, hi) = Band(info[id].TraderLevel);
+            d[id] = (lo + hi) / 2;
+            r[id] = (-1, sorted.Count);
+        }
+        return (d, r);
     }
 
     /// <summary>TierOf가 실제로 쓴 비교 묶음과 그 안의 가격 순위. 없으면 null.</summary>

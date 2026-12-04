@@ -139,7 +139,8 @@ public class GravityLoader(
             var suitPrices = Gravity.Gear.GearItemsBuilder.VanillaSuitPrices(sptData);
             Gravity.Gear.GearRuntime.Builder = () => Gravity.Gear.GearItemsBuilder.Build(templates, bots, vanilla, GravityBoot.ModsDir,
                 globals.ItemPresets.Values.Where(x => x.Encyclopedia.HasValue && x.Items != null).Select(x => (x.Encyclopedia!.Value.ToString(), x.Items!.Select(i => i.Template.ToString()))),
-                vanillaCustom, suitLevels, Gravity.Gear.GearItemsBuilder.SuitOffers(traders.Values, templates), suitPrices);
+                vanillaCustom, suitLevels, Gravity.Gear.GearItemsBuilder.SuitOffers(traders.Values, templates), suitPrices,
+                Gravity.Gear.GearItemsBuilder.TraderLevels(traders.Values));
             Gravity.Gear.GearRuntime.Items = Gravity.Gear.GearRuntime.Builder();
             Gravity.Gear.GearRuntime.ExpTable = Gravity.Gear.GearItemsBuilder.ExpTable(globals);
             try { Gravity.Gear.GearRuntime.BotBase = Gravity.Gear.BotBaseCatalog.Build(bots.Types.Select(kv => new KeyValuePair<string, SPTarkov.Server.Core.Models.Eft.Common.Tables.BotType?>(kv.Key.ToString(), kv.Value))); }

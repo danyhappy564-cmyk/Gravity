@@ -6,7 +6,7 @@ namespace Gravity.Gear;
 public sealed record GearCatalogEntry(string Id, string Ko, string En, string Cat, string Section, string Slot,
     string GunKind, string[] EquipmentSlots, string Source, bool Mod, int AutoTier, int? ManualTier,
     int ArmorClass, string[] PlateSlots, double Pen, bool Thermal, double Price,
-    string TierGroup = "", int TierRank = 0, int TierSize = 0);
+    string TierGroup = "", int TierRank = 0, int TierSize = 0, int TraderLevel = 0, string TierWhy = "");
 
 public static class GearCatalog
 {
@@ -74,6 +74,7 @@ public static class GearCatalog
                 i.Section == "weapons" ? i.Slot : "", i.EquipmentSlots, i.Source, i.Mod,
                 items.TierOf(slotKey, id) + 1,
                 null, i.ArmorClass, i.PlatePositions, i.Pen, i.Thermal, i.Price,
-                basis?.Group ?? "", (basis?.Rank ?? 0) + 1, basis?.Size ?? 0);
+                basis?.Group ?? "", (basis?.Rank ?? 0) + 1, basis?.Size ?? 0, i.TraderLevel,
+                basis is { } bs ? GearItems.WhyOf(bs.Group, i) : "");
         }).ToArray();
 }

@@ -4,13 +4,13 @@
 
 - 원작: **APBS Realistic and Extended PMC Loadouts Preset** — 제작 **mip01** (mip01님의 허락을 받아 차용)
 - 바탕: **Acid's Progressive Bot System (APBS)** — 제작 **acidphantasm**
-- 1.0.4부터 **Realistic Live-like 1.0.2** 기준 구성을 씁니다. 7티어·33개 장비 표와 봇별 역할·무기·모드 설정을 함께 옮겼고, 기존 카드 이름과 프리셋 ID는 유지합니다. 직접 옮기지 못한 기능은 프리셋의 `conversion.approximations`에 적었습니다.
+- 1.0.4부터 **Realistic Live-like** 기준 구성을 씁니다. 7티어·33개 장비 표와 봇별 역할·무기·모드 설정을 함께 옮겼고, 기존 카드 이름과 프리셋 ID는 유지합니다. 직접 옮기지 못한 기능은 프리셋의 `conversion.approximations`에 적었습니다.
 
 좋은 프리셋을 만들고 사용을 허락해 주신 mip01님께 감사드립니다.
 
 - Original: **APBS Realistic and Extended PMC Loadouts Preset** by **mip01** (borrowed with mip01’s permission)
 - Based on: **Acid's Progressive Bot System (APBS)** by **acidphantasm**
-- From 1.0.4 the preset follows **Realistic Live-like 1.0.2**: 7 tiers, 33 tables, and role, weapon and mod settings. The card name and preset ID are unchanged. Conversion limits are listed in `conversion.approximations`.
+- From 1.0.4 the preset follows **Realistic Live-like**: 7 tiers, 33 tables, and role, weapon and mod settings. The card name and preset ID are unchanged. Conversion limits are listed in `conversion.approximations`.
 
 Thank you, mip01, for the great preset and for allowing its use.
 

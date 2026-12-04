@@ -30,11 +30,11 @@ public static class GearNeeds
     private static readonly HashSet<string> PlateSlots = ["front_plate", "back_plate", "left_side_plate", "right_side_plate"];
 
     /// <summary>아이템의 티어(0~6): 직접 티어(1~7)가 있으면 그것, 없으면 자동 티어. 칸 키는 GearCatalog.Build와 같다.</summary>
-    public static int Tier0(GearItems items, IReadOnlyDictionary<string, int> itemTier, string id)
+    public static int Tier0(GearItems items, IReadOnlyDictionary<string, int> itemTier, string id, int partsShift = 0)
     {
         if (itemTier.TryGetValue(id, out var t) && t is >= 1 and <= 7) return t - 1;
         if (!items.Info.TryGetValue(id, out var i)) return 0;
-        return items.TierOf(i.EquipmentSlots.FirstOrDefault() ?? i.Section + "/" + i.Slot, id);
+        return GearItems.Shifted(items.TierOf(i.EquipmentSlots.FirstOrDefault() ?? i.Section + "/" + i.Slot, id), i, partsShift);
     }
 
     /// <summary>봇·판과 무관하게 막힌 아이템이 아닌지(전체 대상 블랙리스트·없는 아이템·퀘스트 템 막기·모드 꺼짐).</summary>
@@ -430,7 +430,7 @@ public static class GearNeeds
             if (gun && info.Slot != "holster") l.AddRange(OptionalNeeds(id, info, t)); // 권총은 조준경 판정과 같은 이유로 뺌
             return _memo[(id, t)] = l;
         }
-        public int Tier(string id) => Tier0(items, itemTier, id);
+        public int Tier(string id) => Tier0(items, itemTier, id, g.PartsShift);
         private bool Manual(string id) => itemTier.TryGetValue(id, out var t) && t is >= 1 and <= 7;
         private double Price(string id) => items.Info.TryGetValue(id, out var i) ? i.Price : 0;
         private TierCaps Caps(int t) => g.Tiers[Math.Clamp(t, 0, g.Tiers.Count - 1)];

@@ -48,7 +48,7 @@ public sealed class GearContext
         parentId != null && Items.Info.TryGetValue(parentId, out var p) && p.RequiredSlots?.Contains(slotName.ToLowerInvariant()) == true;
 
     public int TierOf(string slot, string id) => Settings.ItemTier.TryGetValue(id, out var tier) && tier is >= 1 and <= 7
-        ? tier - 1 : Items.TierOf(slot, id);
+        ? tier - 1 : GearItems.Shifted(Items.TierOf(slot, id), Items.Info.GetValueOrDefault(id), Settings.PartsShift);
 
     /// <summary>1.1.0 전리품 목록용: 막힌 것 + 열쇠 넣기를 끈 봇의 열쇠·키카드.</summary>
     public bool LootBlocked(string id) => Blocked(id) || (!Role.Keys && Items.Info.TryGetValue(id, out var x) && x.Cat == "key");

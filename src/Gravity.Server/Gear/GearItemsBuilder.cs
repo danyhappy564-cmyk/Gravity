@@ -127,6 +127,24 @@ public static class GearItemsBuilder
     public const string Rouble = "5449016a4bdc2d6f028b456f";
 
     /// <summary>1.1.5: 지금 서버 DB(모드가 넣은 것 포함) 상인 의상 판매 → 판정용 줄. 값은 루블(다른 화폐·아이템은 핸드북 값으로 환산).</summary>
+    /// <summary>1.1.9 자동 티어: 아이템 id → 그 아이템을 파는 상인의 가장 낮은 충성도 레벨(물물교환 포함, 모드 상인 포함).
+    /// Fence는 레벨이 의미 없어 뺀다. 판매 목록 맨 위 물건(parentId = hideout)만 본다(총 프리셋은 몸통 id).</summary>
+    public static Dictionary<string, int> TraderLevels(IEnumerable<Trader> traders)
+    {
+        var res = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var t in traders)
+        {
+            if (t?.Assort is not { } a || a.Items == null || a.LoyalLevelItems == null) continue;
+            if (t.Base?.Id.ToString() == FenceId) continue;
+            var top = a.Items.Where(i => i.ParentId == "hideout").GroupBy(i => i.Id.ToString()).ToDictionary(g => g.Key, g => g.First().Template.ToString());
+            foreach (var (offer, lv) in a.LoyalLevelItems)
+                if (lv >= 1 && top.TryGetValue(offer.ToString(), out var tpl))
+                    res[tpl] = res.TryGetValue(tpl, out var old) ? Math.Min(old, lv) : lv;
+        }
+        return res;
+    }
+    public const string FenceId = "579dc571d53a0658a154fbec";
+
     public static List<SuitOffer> SuitOffers(IEnumerable<Trader> traders, TemplateTable templates)
     {
         var hb = templates.Handbook.Items.Where(h => h.Price.HasValue).GroupBy(h => h.Id.ToString()).ToDictionary(g => g.Key, g => g.First().Price!.Value);
@@ -196,7 +214,8 @@ public static class GearItemsBuilder
 
     public static GearItems Build(TemplateTable templates, BotTable bots, HashSet<string>? vanilla, string? modsDir = null,
         IEnumerable<(string Item, IEnumerable<string> Parts)>? defaultPresets = null, HashSet<string>? vanillaCustomization = null,
-        IReadOnlyDictionary<string, int>? suitLevels = null, IEnumerable<SuitOffer>? suitOffers = null, IReadOnlyList<(double Rub, int Level)>? vanillaSuitPrices = null)
+        IReadOnlyDictionary<string, int>? suitLevels = null, IEnumerable<SuitOffer>? suitOffers = null, IReadOnlyList<(double Rub, int Level)>? vanillaSuitPrices = null,
+        IReadOnlyDictionary<string, int>? traderLevels = null)
     {
         var tpls = templates.Items;
         var prices = templates.Prices;
@@ -262,6 +281,7 @@ public static class GearItemsBuilder
                 PlatePositions = positions.TryGetValue(id,out var pos) ? pos.Order(StringComparer.Ordinal).ToArray() : [],
                 Source = GearItemSource.Resolve(id,vanilla,sources), Name = t.Name,
                 Caliber = pr?.Caliber ?? pr?.AmmoCaliber ?? "",
+                TraderLevel = traderLevels?.GetValueOrDefault(id) ?? 0,
                 // 1.1.5(1차 하네스): 수류탄·지뢰 파편 템플릿(shrapnel_F1 등)은 구경이 9x18PM인 '탄'이라 저티어 9x18 탄으로 뽑혔다. 실제 탄이 아니므로 뺀다.
                 // KS-23 Shrapnel-10/25(patron_23x75_shrapnel_*)는 진짜 탄이라 이름이 shrapnel로 '시작'하는 것만 뺀다.
                 Available = string.Equals(t.Type, "Item", StringComparison.OrdinalIgnoreCase)
