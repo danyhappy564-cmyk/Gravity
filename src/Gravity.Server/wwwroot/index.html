@@ -842,6 +842,18 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 
 /* 모드 켜기 목록: 빈자리 칸(선만 그림) */
 .modlist>.gpad{pointer-events:none;min-height:1px}
+
+/* 맵별 상한·거리 같은 숫자 표(.ntab): 글자 키움, 맵 칸 가운데, 칸마다 세로 구분선(12-05) */
+.ntab thead th{font-size:13px;font-weight:600;color:#c3cfdf;padding:11px 10px;text-align:center}
+.ntab td{padding:10px;font-size:14px;border-top:1px solid var(--line-2)}
+.ntab tbody tr:first-child td{border-top:0}
+.ntab th+th,.ntab td+td{border-left:1px solid var(--line-2)}
+.ntab td:first-child,.ntab th:first-child{text-align:center;min-width:150px}
+.ntab .mapname b{font-size:15px}
+.ntab .mapname small{font-size:12px}
+.ntab input[type=number]{width:76px;padding:6px 8px;font-size:14px;text-align:center}
+.ntab tbody tr:hover td{background:#ffffff05}
+.ntab tbody tr:hover td:first-child{background:#141a24}
 </style>
 </head>
 <body class="easy">
