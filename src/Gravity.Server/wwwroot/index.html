@@ -1046,6 +1046,37 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 #nav .nav-faq{background:linear-gradient(100deg,#e8b04b38,#e8b04b0d 70%,#e8b04b05)}
 #nav .nav-faq:hover{background:linear-gradient(100deg,#e8b04b4a,#e8b04b16 70%,#e8b04b08)}
 #nav .nav-faq.on{background:linear-gradient(100deg,#e8b04b55,#e8b04b1c 70%,#e8b04b0a)}
+/* 즐겨찾기: 메뉴 묶음 + 제목 옆 별 */
+.nav-fav-cap{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-size:13px;font-weight:700;color:#ffd98a}
+.nav-fav-cap>span:first-child{color:var(--gold)}
+.nav-fav-cap .adv-n{margin-right:0;color:var(--gold)}
+.nav-fav-empty{margin:0 12px 6px;font-size:11.5px;line-height:1.5;color:var(--dim)}
+.nav-fav-cap{list-style:none;cursor:pointer;border-radius:8px}.nav-fav-cap::-webkit-details-marker{display:none}
+.nav-fav-cap:hover{background:#e8b04b12}
+.nav-fav-cap .car{display:inline-block;width:10px;font-size:10px;color:var(--gold);transition:transform .15s}
+#navFavs[open]>.nav-fav-cap .car{transform:rotate(90deg)}
+.nav-fav-cap .fav-ic{color:var(--gold)}
+.nav-favs .nav-btn .grip{margin-left:auto;color:var(--dim);opacity:0;cursor:grab;transition:opacity .15s}
+.nav-favs .nav-btn:hover .grip{opacity:1}
+.nav-favs .nav-btn.fav-dragging{opacity:.45}
+.nav-favs .nav-btn.fav-over-a{box-shadow:inset 0 2px 0 var(--gold)}
+.nav-favs .nav-btn.fav-over-b{box-shadow:inset 0 -2px 0 var(--gold)}
+/* 왼쪽 메뉴 펼치기·닫기 화살표 키움(사용자 12-06 "아이콘 너무 작음"): 묶음·고급 설정·즐겨찾기 모두 같은 크기 */
+.nav-group>summary::before{content:"▸";display:inline-block;font-size:17px;line-height:1;width:18px;text-align:center;flex:none;transition:transform .15s}
+.nav-group[open]>summary::before{content:"▸";transform:rotate(90deg)}
+.nav-fav-cap .car{font-size:17px;line-height:1;width:18px;text-align:center;flex:none}
+/* 열린 접기 칸 내용이 화면을 다시 그릴 때마다 투명→보임으로 깜박이던 효과(gvSettle)는 끈다 — 펼침은 navSlide 미끄러짐이 맡음 */
+details[open]>:not(summary){animation:none}
+.head h1{display:flex;align-items:center;gap:10px}
+.favstar{background:none;border:0;padding:0 4px;font-size:24px;line-height:1;color:var(--dim);cursor:pointer;transition:color .15s,transform .15s}
+.favstar:hover{color:var(--gold);transform:scale(1.12)}
+.favstar.on{color:var(--gold);text-shadow:0 0 12px #e8b04b66}
+.favstar:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+/* 메뉴 상자 셋: 그라데이션을 넣었으니 테두리는 안 보이게(크기는 그대로, 사용자 12-06) */
+#nav .nav-btn[data-nav="quick"],#navAdv>summary.nav-cap,#nav .nav-faq{border-color:transparent}
+/* 원작·감사: 제목 한 줄 + 문장마다 가운데 점 줄 */
+.credit{white-space:normal;margin-top:6px}.credit>b{display:block;margin-bottom:3px;color:#f0a7b8;font-weight:600}
+.credit-l{padding-left:.9em;text-indent:-.9em;line-height:1.55}
 @media(max-width:700px){.sumrow>summary,.sumrow.head{grid-template-columns:minmax(0,1fr) 104px 44px}.sumrow .c4{grid-column:1/-1;border-top:1px solid var(--line);padding-left:28px}.sumrow.head .c4{display:none}}
 /* 시작하기 카드 안 구분선(사용자 12-06): 막대 줄 사이, 요약 숫자·막대 묶음 사이, "이 버튼이 바꾸는 값" 위 */
 .qbars,.qflow{gap:0}
@@ -2185,6 +2216,34 @@ function dashMapCards(est){const detect=state.spawn.raid.mode==='detect',
   return `<div class="tw maptw"><table class="maptable"><thead><tr>${th(T('맵','Map'))}${th(T('스폰 방식','Spawn style'))}${th('PMC',T('한 판 예상','per raid'),'num')}${th(T('스캐브','Scavs'),T('한 판 예상','per raid'),'num')}${th(T('레이드 시간','Raid time'),'','num')}${th(T('보스 · 등장 확률','Bosses · chance'))}</tr></thead><tbody>${rows}</tbody></table></div>`;}
 /* ===== 1.2.0 쉬움 메뉴: 쉬움 모드에서만 위에 5개(시작하기·한눈에·레이드·장비·저장 · 백업), 나머지 15화면은 '고급 설정' 접기 안(위와 겹치는 빠른 설정·한눈에는 뺌, 사용자 12-05) ===== */
 const NAV_EASY_IC={start:'<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>',overview:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',raid:'<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',gear:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>',save:'<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>'};
+/* 즐겨찾기(사용자 12-06): 화면 제목 옆 ☆을 누르면 ★로 채워지고 왼쪽 메뉴 '자주 묻는 질문' 아래 즐겨찾기 묶음에 들어간다. 다시 누르면 빠짐. 이 브라우저에만 저장. */
+const FAV_KEY='gravity.favs';
+/** 즐겨찾기 묶음에서 눌러 간 화면 id(그때만 즐겨찾기 칸에 선택 표시, 위 메뉴는 표시 안 함). 다른 곳에서 가면 ''. */
+let favFrom='';
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-nav]');if(b)favFrom=b.closest('.nav-favs')?b.dataset.nav:'';},true);
+let favs=(()=>{try{const a=JSON.parse(readLocal(FAV_KEY,'[]'));return Array.isArray(a)?a.filter(x=>typeof x==='string'):[];}catch(_){return [];}})();
+function favToggle(id){favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];writeLocal(FAV_KEY,JSON.stringify(favs));}
+/** 즐겨찾기 메뉴 칸의 아이콘: 위 메뉴는 그 SVG, 고급 메뉴는 그 글자, 자주 묻는 질문은 ? */
+function favIc(id){const e=navEasyList().find(x=>x[0]===id);if(e)return `<span class="ic ic-svg" aria-hidden="true">${e[2]}</span>`;if(id===NAV_FAQ[0])return `<span class="ic">${NAV_FAQ[1]}</span>`;
+  for(const [,items] of NAV)for(const [i,ic] of items)if(i===id)return `<span class="ic">${ic}</span>`;return '<span class="ic">★</span>';}
+function favNav(){const list=favs.filter(id=>navTitle(id)),open=readLocal('gravity.nav.favs','1')!=='0';
+  return `<hr class="nav-sep"><details class="nav-favs" id="navFavs"${open?' open':''}><summary class="nav-fav-cap"><span class="car">▸</span><span class="fav-ic" aria-hidden="true">★</span>${tr(T('즐겨찾기','Favorites'))}<span class="adv-n">${list.length||''}</span></summary>`
+    +(list.length?list.map(id=>`<button class="nav-btn ${page===id&&favFrom===page?'on':''}" data-nav="${id}" draggable="true" data-favdrag="${id}" title="${esc(tr(T('끌어서 순서를 바꿉니다','Drag to reorder')))}">${favIc(id)}${tr(navTitle(id))}<span class="grip" aria-hidden="true">⠿</span></button>`).join('')
+      :`<p class="nav-fav-empty">${tr(T('화면 제목 옆 ☆을 누르면 여기에 모입니다.','Click ☆ next to a page title to pin it here.'))}</p>`)+`</details>`;}
+/* 즐겨찾기 끌어 옮기기: 놓을 칸의 위·아래 절반에 금색 선, 놓으면 그 앞·뒤로 */
+let favDrag=null;
+const favClear=()=>document.querySelectorAll('.fav-dragging,.fav-over-a,.fav-over-b').forEach(x=>x.classList.remove('fav-dragging','fav-over-a','fav-over-b'));
+const favAfter=(b,e)=>{const r=b.getBoundingClientRect();return e.clientY>r.top+r.height/2;};
+document.addEventListener('dragstart',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-favdrag]');if(!b)return;favDrag=b.dataset.favdrag;try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',favDrag);}catch(_){}b.classList.add('fav-dragging');});
+document.addEventListener('dragover',e=>{if(!favDrag)return;const b=e.target&&e.target.closest&&e.target.closest('[data-favdrag]');if(!b)return;e.preventDefault();
+  document.querySelectorAll('.fav-over-a,.fav-over-b').forEach(x=>x.classList.remove('fav-over-a','fav-over-b'));if(b.dataset.favdrag!==favDrag)b.classList.add(favAfter(b,e)?'fav-over-b':'fav-over-a');});
+document.addEventListener('drop',e=>{if(!favDrag)return;const b=e.target&&e.target.closest&&e.target.closest('[data-favdrag]');const from=favDrag;favDrag=null;favClear();if(!b)return;e.preventDefault();
+  const to=b.dataset.favdrag;if(to===from)return;const a=favs.filter(x=>x!==from);let i=a.indexOf(to);if(favAfter(b,e))i++;a.splice(i,0,from);favs=a;writeLocal(FAV_KEY,JSON.stringify(favs));renderNav();});
+document.addEventListener('dragend',()=>{favDrag=null;favClear();});
+/** 화면 제목 옆 별: 지정하면 채운 별, 풀면 빈 별 */
+function favStar(id){const on=favs.includes(id),t=tr(on?T('즐겨찾기에서 빼기','Remove from favorites'):T('즐겨찾기에 넣기','Add to favorites'));
+  return `<button type="button" class="favstar${on?' on':''}" data-fav="${id}" aria-pressed="${on}" aria-label="${esc(t)}" title="${esc(t)}">${on?'★':'☆'}</button>`;}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-fav]');if(!b)return;e.preventDefault();favToggle(b.dataset.fav);rerender();});
 /** 쉬움 전용 화면 → 고급 모드에서 갈 원래 화면 */
 const EASY_PAGES={easyRaid:'dashboard',easyGear:'tiers'};
 function navEasyList(){return [['quick',T('시작하기','Start here'),NAV_EASY_IC.start],['dashboard',T('한눈에','Overview'),NAV_EASY_IC.overview],['easyRaid',T('레이드','Raids'),NAV_EASY_IC.raid],['easyGear',T('장비','Gear'),NAV_EASY_IC.gear],['presets',T('저장 · 백업','Save & backup'),NAV_EASY_IC.save]];}
@@ -2194,7 +2253,8 @@ function easyNav(){
   const L=navEasyList(),fi=n.innerHTML.indexOf('<hr class="nav-sep"><button class="nav-btn nav-faq'),adv=fi<0?n.innerHTML:n.innerHTML.slice(0,fi),faq=fi<0?'':n.innerHTML.slice(fi),open=readLocal('gravity.nav.adv','0')==='1'||(!L.some(x=>x[0]===page)&&adv.includes('data-nav="'+page+'"')); // 위 메뉴 5개에 없고 고급 설정 안에만 있는 화면일 때만 펼침(자주 묻는 질문·시작하기·저장 · 백업은 펼치지 않음)
   const cnt=NAV.slice(1).reduce((a,[,l])=>a+l.length,0);
   n.innerHTML=L.map(([id,t,ic])=>`<button class="nav-btn ${page===id?'on':''}" data-nav="${id}"><span class="ic ic-svg" aria-hidden="true">${ic}</span>${tr(t)}</button>`).join('')
-    +`<hr class="nav-sep"><details class="nav-group nav-adv" id="navAdv" ${open?'open':''}><summary class="nav-cap">${tr(T('고급 설정','Advanced settings'))}<span class="adv-n">${cnt}</span></summary><div class="nav-adv-in">${adv.slice(Math.max(0,adv.indexOf('<hr class="nav-sep">')))}</div></details>${faq}`;
+    +`<hr class="nav-sep"><details class="nav-group nav-adv" id="navAdv" ${open?'open':''}><summary class="nav-cap">${tr(T('고급 설정','Advanced settings'))}<span class="adv-n">${cnt}</span></summary><div class="nav-adv-in">${adv.slice(Math.max(0,adv.indexOf('<hr class="nav-sep">')))}</div></details>${faq.split('<hr class="nav-sep"><details class="nav-favs"')[0]}${favNav()}`;
+  if(favFrom&&favFrom===page&&n.querySelectorAll)n.querySelectorAll('.nav-btn.on').forEach(b=>{if(!b.closest||!b.closest('.nav-favs'))b.classList.remove('on');});
 }
 /** 단계 버튼의 지금 단계 이름(직접 고쳤으면 '사용자 지정') */
 function quickLevelName(id){const q=quickDef(id),c=quickLevel(id);return c<0?tr(T('사용자 지정','Custom')):tr(q.levels[c][0]);}
@@ -3164,7 +3224,7 @@ P.gearpresets={desc:T('T1~T7 값, 봇별 아이템 표, 봇별 장비·무기 �
   const kpi=(tiers,mods)=>`<div class="chips">${pill('T1 '+tr(T('관통','pen'))+' '+tiers[0].pen,'gold')}${pill('T7 '+tr(T('관통','pen'))+' '+tiers[6].pen,'gold')}${pill(tr(T('판','Plates'))+' T1 '+tiers[0].fMin+'–'+tiers[0].fMax+' · T7 '+tiers[6].fMin+'–'+tiers[6].fMax)}${pill(tr(T('모드 무기','Mod weapons'))+' '+mods.weapons)}</div>`;
   const base=DEFAULTS.gear.tiers,cur=id=>state.tierPreset===id;
   const builtin=TIER_PRESETS.map(p=>{const mods=clone(DEFAULTS.mods);Object.entries(p.patch||{}).forEach(([k,v])=>{if(k.startsWith('mods.'))mods[k.slice(5)]=v;});const tiers=base.map((t,i,all)=>p.f(clone(t),i,clone(all)));
-    return `<section class="card preset${cur(p.id)?' cur':''}${p.credit?' credited':''}"><div class="card-h"><div><h2>${tr(p.name)}</h2><p>${tr(p.desc)}</p>${p.credit?`<p class="small credit">♥︎ ${tr(p.credit)}</p>`:''}</div>${cur(p.id)?pill(tr(T('사용 중','In use')),'blue'):pill(tr(T('기본 제공','Built-in')))}</div>${p.chips?`<div class="chips">${p.chips.map(c=>pill(tr(c),'gold')).join('')}</div>`:kpi(tiers,mods)}<div class="acts"><button class="btn pri" data-gp="apply|${p.id}">${tr(T('적용','Apply'))}</button><button class="btn" data-gp="dup|${p.id}">${tr(T('복제','Duplicate'))}</button></div></section>`;}).join('');
+    return `<section class="card preset${cur(p.id)?' cur':''}${p.credit?' credited':''}"><div class="card-h"><div><h2>${tr(p.name)}</h2><p>${tr(p.desc)}</p>${p.credit?`<div class="small credit"><b>♥︎ ${tr(T('원작 · 감사','Credits'))}</b>${(tr(p.credit).includes('\n')?tr(p.credit).split('\n'):tipLines(tr(p.credit)).split('\n')).filter(x=>x.trim()).map(x=>`<div class="credit-l">· ${x.replace(/^· /,'')}</div>`).join('')}</div>`:''}</div>${cur(p.id)?pill(tr(T('사용 중','In use')),'blue'):pill(tr(T('기본 제공','Built-in')))}</div>${p.chips?`<div class="chips">${p.chips.map(c=>pill(tr(c),'gold')).join('')}</div>`:kpi(tiers,mods)}<div class="acts"><button class="btn pri" data-gp="apply|${p.id}">${tr(T('적용','Apply'))}</button><button class="btn" data-gp="dup|${p.id}">${tr(T('복제','Duplicate'))}</button></div></section>`;}).join('');
   const custom=customTierPresets.map(p=>`<section class="card preset${cur(p.id)?' cur':''}"><div class="card-h"><div><h2>${esc(showName(p.name))}</h2>${p.info&&(p.info.author||p.info.version||p.info.note)?`<p class="small muted">${esc([p.info.author,p.info.version].filter(Boolean).join(' · '))}${p.info.note?' — '+esc(p.info.note):''}</p>`:''}${p.warn?`<p class="small" style="color:#ffb020">⚠︎ ${esc(p.warn)}</p>`:''}<p>${tr(p.gearSnap?T('내 장비 프리셋','My loadout preset'):T('내 티어 프리셋 (티어·편집기 표만)','My tier preset (tiers and tables only)'))}</p></div>${cur(p.id)?pill(tr(T('사용 중','In use')),'blue'):''}</div>${kpi(p.tiers,(p.gearSnap&&p.gearSnap.mods)||state.mods)}<div class="acts"><button class="btn pri" data-gp="apply|${p.id}">${tr(T('적용','Apply'))}</button><button class="btn" data-gp="rename|${p.id}">${tr(T('이름 바꾸기','Rename'))}</button><button class="btn" data-gp="export|${p.id}">${tr(T('내보내기','Export'))}</button><button class="btn danger" data-gp="del|${p.id}">${tr(T('삭제','Delete'))}</button></div></section>`).join('');
   const ed=state.tierPreset==='edited'?notice(T('지금 장비 설정은 프리셋에서 고친 상태입니다(프리셋으로 저장 안 함). "현재 장비 설정 저장"으로 내 프리셋을 만들 수 있습니다.','Loadout was edited from a preset (not saved as a preset). Use "Save current loadout" to keep it.'),'warn'):'';
   return `<div class="stack">${gearOff()}${notice(T('장비 프리셋은 장비 메뉴(장비 티어·봇 레벨 기준·봇별 아이템 표·봇별 장비·무기 구성·모드 아이템) 값만 바꿉니다. 블랙리스트는 프리셋과 상관없이 그대로 유지됩니다.','Loadout presets only change the Loadout menu. The blacklist always stays as it is.'),'flat')}${ed}${presetDiv(T('기본 제공 프리셋','Built-in presets'))}<div class="grid g3">${builtin}</div>${presetDiv(T('내 프리셋','My presets'),true,(curUnit()==='gearpresets'?customTierPresets:customPresets).length)}<div class="grid g3">${custom}
@@ -4205,7 +4265,7 @@ function render(){
   if(page==='flow'||page==='maps'||page==='near'||PAGE_ALIAS[page])selectPage(page);
   if(SUBS[page]&&!SUBS[page].some(x=>x[0]===subTab))selectPage(page);
   persistNavigation();renderShell();const unit=curUnit(),pg=P[unit],sl=SUBS[page]?subLabel(page,subTab):null;$('#main').classList.toggle('wide',unit==='tieredit');
-  $('#main').innerHTML=shortenDescs(`<div class="crumb">${u('settings')} / ${tr(navTitle(page))}${sl?' › '+tr(sl):''}</div><div class="head"><div><h1>${tr(navTitle(page))}</h1><p>${tr(pg.desc)}</p></div></div>${tabBar(page)}<div id="modeNote"></div>${liveBanner(unit)}${svmNotice(unit)}${pg.render()}<div id="advNote"></div>`);
+  $('#main').innerHTML=shortenDescs(`<div class="crumb">${u('settings')} / ${tr(navTitle(page))}${sl?' › '+tr(sl):''}</div><div class="head"><div><h1>${tr(navTitle(page))}${favStar(page)}</h1><p>${tr(pg.desc)}</p></div></div>${tabBar(page)}<div id="modeNote"></div>${liveBanner(unit)}${svmNotice(unit)}${pg.render()}<div id="advNote"></div>`);
   const n=$('#main').querySelectorAll('.adv').length,easy=mode==='easy';
   try{document.documentElement.style.setProperty('--advtxt',JSON.stringify(tr(T('고급','Advanced'))));}catch(_){}
   $('#modeNote').innerHTML=`<div class="mode-note ${easy?'easy':'adv'}"><b>${tr(easy?T('쉬운 모드','Easy mode'):T('고급 모드','Advanced mode'))}</b><span>${tr(easy?T('자주 쓰는 칸만 보입니다.','Only the common settings are shown.'):T('모든 칸이 보입니다. 보라색 "고급" 표시가 붙은 칸은 쉬운 모드에서 숨겨집니다.','Every setting is shown. Ones marked "Advanced" in purple are hidden in Easy mode.'))}${n?' '+fmt(tr(easy?T('이 페이지에 숨겨진 고급 칸 {n}개.','{n} advanced settings hidden on this page.'):T('이 페이지의 고급 칸 {n}개.','{n} advanced settings on this page.')),{n}):''}</span>${easy?(n?`<button class="mini-btn" data-act="toAdv">${u('showAdv')}</button>`:''):`<button class="mini-btn" data-act="toEasy">${tr(T('쉬운 모드로','Back to Easy'))}</button>`}</div>`;
@@ -4389,7 +4449,8 @@ function navSlide(d){if(!animOn||!d||!d.animate||!d.querySelector)return false;c
   d._na=a;d._naClosing=!opening;
   a.onfinish=()=>{if(d._na!==a)return;d._na=null;d.style.overflow='';if(!opening)d.open=false;};
   a.oncancel=()=>{if(d._na===a){d._na=null;d.style.overflow='';}};return true;}
-document.addEventListener('click',e=>{if(e.button>0)return;const s=e.target&&e.target.closest&&e.target.closest('#nav details>summary,details.sumsec>summary,#main details.card.fold>summary');if(s&&navSlide(s.parentElement))e.preventDefault();},true);
+/* 접기 칸 전부(메뉴·카드·자세히·적용 중 항목 등): 열 때마다 미끄러져 펼쳐지고 닫힐 때 말려 올라감(사용자 12-06 "처음에만 애니메이션"). 요약줄 안 버튼·스위치를 누른 것은 건드리지 않고, 저장 막대 안 접기는 제외. */
+document.addEventListener('click',e=>{if(e.button>0||!e.target||!e.target.closest)return;const s=e.target.closest('details>summary');if(!s||s.closest('#savebar'))return;const ctl=e.target.closest('button,a,input,select,textarea,label');if(ctl&&ctl!==s&&s.contains(ctl))return;if(navSlide(s.parentElement))e.preventDefault();},true);
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-sumall]');if(!b)return;const on=b.dataset.sumall==='1';document.querySelectorAll('details.sumsec').forEach(d=>{sumSecState[d.dataset.sumsec]=on;d.open=on;});});
 let navPrev=null;
 /** 메뉴 칸의 #nav 안 자리(스크롤 포함) */
@@ -4695,7 +4756,7 @@ function padGrid(el){const cols=getComputedStyle(el).gridTemplateColumns.split('
 const padAll=()=>document.querySelectorAll('.modlist:has(>.modsrc)').forEach(padGrid);
 if(typeof MutationObserver==='function')new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('gpad'))))padAll();}).observe(document.documentElement,{childList:true,subtree:true});
 window.addEventListener('resize',padAll);
-document.addEventListener('toggle',e=>{const d=e.target.dataset||{};if(d.sumsec!==undefined)sumSecState[d.sumsec]=e.target.open;if(e.target.id==='navAdv')writeLocal('gravity.nav.adv',e.target.open?'1':'0');if(d.sum!==undefined){e.target.open?sumOpen.add(d.sum):sumOpen.delete(d.sum);}if(d.ithow!==undefined)itHowOpen=e.target.open;if(d.applyInfo)writeLocal('gravity.applyInfo.'+d.applyInfo,e.target.open?'1':'0');if(d.navGroup!==undefined)writeLocal('gravity.nav.'+d.navGroup,e.target.open?'1':'0');if(d.fold)writeLocal('gravity.fold.'+d.fold,e.target.open?'1':'0');},true);
+document.addEventListener('toggle',e=>{const d=e.target.dataset||{};if(d.sumsec!==undefined)sumSecState[d.sumsec]=e.target.open;if(e.target.id==='navAdv')writeLocal('gravity.nav.adv',e.target.open?'1':'0');if(e.target.id==='navFavs')writeLocal('gravity.nav.favs',e.target.open?'1':'0');if(d.sum!==undefined){e.target.open?sumOpen.add(d.sum):sumOpen.delete(d.sum);}if(d.ithow!==undefined)itHowOpen=e.target.open;if(d.applyInfo)writeLocal('gravity.applyInfo.'+d.applyInfo,e.target.open?'1':'0');if(d.navGroup!==undefined)writeLocal('gravity.nav.'+d.navGroup,e.target.open?'1':'0');if(d.fold)writeLocal('gravity.fold.'+d.fold,e.target.open?'1':'0');},true);
 function applyTable(){
   const link=clientLink(),ready=link==='ok',off=spawnLocked()||!state.modules.spawn;
   const ST={on:[T('적용 중','Applied'),'good'],client:ready?[T('적용 중','Applied'),'good']:link==='never'?[T('게임 연결 대기','Waiting for the game'),'warn']:[T('플러그인 판 다름','Plugin version differs'),'bad'],restart:[T('켜고 끄기는 서버 재시작 후','On/off after server restart'),'gold'],off:[T('쓰이지 않음','Not used'),''],todo:[T('아직 없음','Not yet'),'']};
