@@ -170,7 +170,7 @@ main{margin-left:var(--drawer);padding:26px 32px 60px;max-width:1500px}
 .ctl-h{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
 .ctl-h .val{margin-left:auto;font-size:12px;color:#cfe0ff;background:#6ea8ff14;border:1px solid #6ea8ff30;border-radius:6px;padding:1px 8px;white-space:nowrap}
 .tip{position:relative;display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid #3a4558;color:var(--muted);font-size:10px;cursor:help;flex-shrink:0}
-.tip:hover:after,.tip:focus:after{content:attr(data-tip);white-space:pre-line;position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:280px;background:#1b2433;border:1px solid var(--line-2);color:var(--text);font-size:12px;line-height:1.5;padding:8px 10px;border-radius:8px;z-index:60;box-shadow:0 8px 24px #0009;white-space:normal}
+.tip:hover:after,.tip:focus:after{content:attr(data-tip);white-space:pre-line;position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:280px;background:#1b2433;border:1px solid var(--line-2);color:var(--text);font-size:12px;line-height:1.5;padding:8px 10px;border-radius:8px;z-index:60;box-shadow:0 8px 24px #0009;text-align:left}
 .ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);margin-top:2px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0;--p:50%}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--primary) var(--p),#273142 var(--p))}
@@ -996,6 +996,8 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 /* 팝업 스폰 방식 버튼(12-06 "글씨 잘려서 내려간다"): 네 개를 2×2로, 낱말 안에서 끊지 않음 */
 .tp-style .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .tp-style .seg button{margin:0!important;word-break:keep-all}.tp-style .seg button::before{display:none}
+/* 맵 탭: 미리보기 고치기·다시 굴리기를 '여러 맵 동시 설정'과 '미리보기' 사이 가운데로(사용자 12-06 그림) */
+.tl-acts{display:flex;justify-content:center;margin:-4px 0}.tl-acts .sw-row{justify-content:center}
 </style>
 </head>
 <body class="easy">
@@ -1381,7 +1383,10 @@ function labelFor(p){
 }
 
 /* ================= controls ================= */
-const tip=t=>t?`<span class="tip" tabindex="0" data-tip="${esc(tr(t))}">?</span>`:'';
+/** ? 힌트 글: 문장이나 ' · ' 나열이 둘 이상이면 줄마다 '· '로 나눈다(사용자 12-06 "중앙 점 놓고 분간"). */
+function tipLines(x){const t=String(x||'');const parts=t.split(/(?<=[.!?])(?<!e\.g\.)(?<!i\.e\.)(?<!etc\.)\s+/).flatMap(y=>y.split(/\s+·\s+/)).map(y=>y.trim()).filter(Boolean);
+  return parts.length<2?t:parts.map(y=>y.startsWith('· ')?y:'· '+y).join('\n');}
+const tip=t=>t?`<span class="tip" tabindex="0" data-tip="${esc(tipLines(tr(t)))}">?</span>`:'';
 const pctOf=(v,min,max)=>((v-min)/(max-min)*100).toFixed(1)+'%';
 function showVal(v,unit,step){const n=step<1?Number(v).toFixed(step<.1?2:1):v;return unit?`${n}${tr(unit)}`:String(n);}
 const uattr=unit=>esc(JSON.stringify(unit||''));
@@ -1745,7 +1750,7 @@ function dragLabel(kind,arg,raid){const mid=isSpawnMap()?mapSel:flowMap,g=p=>fie
   if(kind==='boss'){const b=state.bosses[arg];return fmt(tr(T('{n}: {a}~{b}분','{n}: {a}–{b} min')),{n:tr(BOSSES.find(x=>x.id===arg).name),a:b.tFrom,b:b.tTo});}
   if(kind==='facA'||kind==='facB'){const F=state.factions[arg],n=tr(FACTIONS.find(x=>x.id===arg).name).replace(/ ·.*/,'');return arg==='blackdiv'?fmt(tr(T('{n}: 레이드 {a}~{b}% 구간','{n}: {a}–{b}% of raid')),{n,a:F.bd.tMin,b:F.bd.tMax}):fmt(tr(T('{n}: {a}~{b}분','{n}: {a}–{b} min')),{n,a:F.patrol.tMin,b:F.patrol.tMax});}
   return '';}
-function tlSvg(){return document.querySelector('[data-live="timeline"] svg');}
+function tlSvg(){return document.querySelector('[data-live="timeline"] svg[data-map]');}
 function tlTime(ev){const svg=tlSvg();if(!svg)return null;const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse()),L=+svg.dataset.l,R=+svg.dataset.r,W=+svg.dataset.w,raid=+svg.dataset.raid;return {t:clampN((q.x-L)/(W-L-R)*raid,0,raid),raid,m:mapById(svg.dataset.map)};}
 function showTip(ev,txt){const t=$('#tltip');t.textContent=txt;t.hidden=false;t.style.left=(ev.clientX+14)+'px';t.style.top=(ev.clientY-34)+'px';}
 function popSpecs(kind,arg,m){const c=cfgFor(m),mid=m.id,raid=Math.round(raidOf(m));
@@ -2580,8 +2585,8 @@ const spawnMap={desc:T('맵마다 웨이브/무한 보충, 레이드 시간, 스
      +(state.spawn.raid.mode==='set'?slider(pre+'raidSet',MAPF.raidSet,'',{min:10,max:240,step:5,unit:UI.min_}):`<div class="ctl"><div class="ctl-h"><span>${tr(MAPF.raidSet)}</span><span class="val">${m.det}${u('min_')}${m.src?' · '+m.src:''}</span></div><p class="muted small">${tr(T('레이드 시간은 감지 모드입니다. 모든 맵(공통) 탭의 "레이드 시간 (공통)" 카드에서 바꿉니다.','Raid time is detected. Change it in the "Raid length (shared)" card on the All maps (shared) tab.'))}</p></div>`),{icon:'∞'}),zones:()=>card(T('스폰 구역','Spawn zones'),zoneLayoutTabs(m.id)+(cfgFor(m).placement==='vanilla'?notice(T('스폰 위치 방식이 "바닐라 지점"이라 가중치는 지금 쓰이지 않습니다.','Placement is "Vanilla" — weights unused.'),'flat'):'')+(()=>{const kinds=view.zones.reduce((a,z)=>{const on=(zoneSettings[z.id]||{}).on!==false;if(z.kind!=='scav'){a.p++;if(on)a.pOn++;}if(z.kind!=='pmc'){a.s++;if(on)a.sOn++;}return a;},{p:0,pOn:0,s:0,sOn:0});const all=(kinds.p&&!kinds.pOn)||(kinds.s&&!kinds.sOn),some=kinds.pOn<kinds.p||kinds.sOn<kinds.s;return all?notice(T('한 종류(PMC 또는 스캐브)의 구역을 전부 끄면 봇이 나올 자리가 없어지므로 Gravity는 그 종류를 "전부 켬"으로 처리합니다.','If every zone of one kind (PMC or scav) is off, there is nowhere to spawn, so Gravity treats that kind as all on.'),'warn'):some?notice(T('끈 구역에서는 나오지 않습니다. 남은 구역의 지점이 막히면 PMC는 잠시 기다렸다가(최대 3분) 버려지니, 너무 적게 남기지 마십시오. 구역 끄기는 게임 플러그인이 있어야 적용됩니다.','Off zones are never used. If the remaining spawn points are blocked, PMCs wait (up to 3 min) and are then dropped, so keep enough zones on. Zone exclusion needs the game plugin.'),'flat'):'';})()+`<div style="margin-top:6px">${zones}</div>`,{desc:T('100% = 이 구역의 보통 비중(합계가 아님)','100% = this zone’s normal weight (not a total).'),right:`<button class="mini-btn" data-act="zonesReset">${tr(T('기본값','Defaults'))}</button>`}),layout:()=>card(T('원본 / 변형 맵 · 거리','Original / variant · distance'),sw(pre+'original',MAPF.original,T('게임 기본 맵 데이터에 Gravity를 적용합니다.','Apply to stock map data.'))+(()=>{const vmods=variantMods(m.id),lay=serverMeta&&serverMeta.layout&&serverMeta.layout[m.id];return `<p class="muted small" style="margin:4px 0 8px">${vmods.length?tr(T('이 맵의 변형 모드','Variant mods for this map'))+': <b>'+esc(vmods.join(' · '))+'</b>'+(lay?' · '+tr(T('지난 판','last raid'))+' '+tr(lay==='variant'?T('변형','variant'):T('원본','original')):''):tr(T('이 맵에는 감지된 변형 모드가 없습니다(늘 원본).','No variant mod detected for this map (always original).'))}</p>`;})()+sw(pre+'variant',MAPF.variant,T('MapVariants·Manimal 등이 바꿔 끼운 맵에도 적용합니다.','Also when another mod swapped the map.'))
      +(!o.original&&!o.variant?notice(T('둘 다 끄면 이 맵은 SPT 기본 스폰을 씁니다.','Both off — SPT default spawns.'),'warn'):''),{icon:'⇄'})};
   if(section)return (mapSections[section]?.()||'')+(section==='style'&&!variantMods(m.id).length?card(T('이 맵 적용','Enable on this map'),sw(pre+'original',T('이 맵에 Gravity 스폰 적용','Use Gravity spawns on this map'),T('끄면 이 맵은 게임 기본 스폰을 사용합니다.','Off uses the game’s default spawns on this map.'))):'');
-  return `<div class="stack">${tabs}
-   ${card(T('미리보기','Preview'),`<div class="tl-split"><div style="min-width:0"><div class="wide-tl" data-live="timeline" data-arg="${m.id}">${timeline(m,true)}</div>${legend()}</div>${rosterBox(m)}</div><div class="tl-stat" data-live="stat" data-arg="${m.id}">${statBox(m)}</div>`,{icon:'▦',desc:T(tr(m.name)+' · '+m.id,tr(m.name)+' · '+m.id),right:`<div class="sw-row"><button class="mini-btn ${tlEdit?'on':''}" data-act="tlEdit">✎ ${tr(T('미리보기에서 고치기','Edit in preview'))}</button><button class="mini-btn" data-act="reroll">↻ ${tr(T('다시 굴리기','Re-roll'))}</button></div>`})}
+  return `<div class="stack">${tabs}<div class="tl-acts"><div class="sw-row"><button class="mini-btn ${tlEdit?'on':''}" data-act="tlEdit">✎ ${tr(T('미리보기에서 고치기','Edit in preview'))}</button><button class="mini-btn" data-act="reroll">↻ ${tr(T('다시 굴리기','Re-roll'))}</button></div></div>
+   ${card(T('미리보기','Preview'),`<div class="tl-split"><div style="min-width:0"><div class="wide-tl" data-live="timeline" data-arg="${m.id}">${timeline(m,true)}</div>${legend()}</div>${rosterBox(m)}</div><div class="tl-stat" data-live="stat" data-arg="${m.id}">${statBox(m)}</div>`,{icon:'▦',desc:T(tr(m.name)+' · '+m.id,tr(m.name)+' · '+m.id)})}
    ${spawnPresetCard('maps')}
    <div class="grid g2">
    ${mapSections.style()}
