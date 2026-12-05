@@ -925,13 +925,6 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .specmap-body{border-top:1px solid var(--line-2);margin-top:4px;padding-top:4px}
 .specmap-hint{text-align:center;color:var(--muted);font-size:13px;margin:14px 0 6px}
 .specmap-names{text-align:center;margin-top:6px}
-#gIntro.gi-gate{cursor:pointer}
-#gIntro .gi-gwrap{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
-#gIntro .gi-gtitle{font-size:34px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
-#gIntro .gi-gsub{margin:0;max-width:44ch;word-break:keep-all;text-wrap:balance;color:var(--muted);font-size:14px;line-height:1.6}
-#gIntro .gi-start{display:block;margin:22px auto 0;font:inherit;font-size:17px;font-weight:700;color:var(--gold);background:#e8b04b14;border:1px solid #e8b04b77;border-radius:12px;padding:12px 26px;cursor:pointer;transition:background .2s,transform .2s}
-#gIntro .gi-start:hover{background:#e8b04b26;transform:translateY(-1px)}
-#gIntro .gi-start:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .blcell{font:inherit;font-size:12.5px;font-weight:600;border-radius:8px;padding:5px 11px;cursor:pointer;white-space:nowrap;display:inline-flex;flex-direction:column;align-items:center;gap:1px;line-height:1.25;transition:filter .15s,box-shadow .15s}
 .blcell small{font-size:10.5px;font-weight:500;opacity:.85}
 .blcell.yes{color:#ff8f8f;background:rgba(255,107,107,.10);border:1px solid rgba(255,107,107,.45)}
@@ -4754,21 +4747,6 @@ function introSvg(){
 }
 /** 낮은 '중력' 소리(파일 없이 Web Audio): 서브 베이스가 부풀고 → 끌려 드는 울림 → 달이 닿을 때(약 2.3초) 쿵 + 잔향 → 낮은 5도 꼬리.
     브라우저가 첫 클릭 전 소리를 막으면 무음으로 움직임만 간다(로고를 눌러 다시 보면 소리 남). */
-function introAudioBlocked(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
-  try{const c=new AC(),b=c.state==='suspended';try{c.close();}catch(_){}return b;}catch(e){return false;}}
-function introGate(){return new Promise(res=>{
-  const el=document.createElement('div');el.id='gIntro';el.className='gi-gate';el.setAttribute('role','dialog');el.setAttribute('aria-label','Gravity');
-  el.innerHTML=`<div class="wrap gi-gwrap"><div class="gi-gtitle">Gravity</div><p class="gi-gsub">${esc(tr(T('브라우저가 첫 클릭 전에는 소리를 막아 둡니다. 누르면 인트로가 소리와 함께 나옵니다.','Your browser blocks sound until the first click. Click to play the intro with sound.')))}</p><button type="button" class="gi-start" data-gi="start">▶ ${esc(tr(T('눌러서 시작 · 소리 켜짐','Click to start · sound on')))}</button></div>`
-    +`<div class="gi-foot" style="opacity:1"><button type="button" data-gi="skip">${esc(tr(T('건너뛰기','Skip')))}</button><button type="button" data-gi="never">${esc(tr(T('다음부터 인트로 안 보기','Don’t show the intro again')))}</button></div>`;
-  document.body.append(el);introBox=el;
-  const close=()=>{document.removeEventListener('keydown',onKey,true);if(introBox===el){introBox=null;introEnd=null;}el.remove();};
-  const onKey=e=>{if(e.key==='Escape'){close();res();}};document.addEventListener('keydown',onKey,true);
-  introEnd=()=>{close();res();};
-  el.addEventListener('click',e=>{if(e.stopPropagation)e.stopPropagation();const b=e.target&&e.target.closest&&e.target.closest('[data-gi]'),k=b?b.dataset.gi:'start';
-    if(k==='never'){introOn=false;writeLocal(INTRO_KEY,'off');syncIntroBtn();toast(tr(T('인트로를 껐습니다. 머리 줄 인트로 버튼으로 다시 켭니다.','Intro off. Turn it back on with the Intro button at the top.')));close();res();return;}
-    if(k==='skip'){close();res();return;}
-    close();playIntro(true).then(res);});
-  const s=el.querySelector('.gi-start');if(s&&s.focus)setTimeout(()=>{try{s.focus();}catch(_){}},50);});}
 function introSound(){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
   let c;try{c=new AC();}catch(e){return null;}
@@ -4803,9 +4781,6 @@ function playIntro(force){
   if(!force&&!introOn)return Promise.resolve();
   if(typeof document.createElement!=='function')return Promise.resolve(); // DOM 없는 곳(시험 환경)
   if(introEnd)introEnd(true);
-  // 12-06 피드백 '처음에 인트로 소리 안 남': 브라우저는 페이지를 한 번 누르기 전에는 소리를 막는다(자동 재생 정책).
-  // 막혀 있으면 '눌러서 시작' 화면에서 기다렸다가, 누르는 순간 소리와 함께 처음부터 재생한다.
-  if(!force&&introAudioBlocked())return introGate();
   const el=document.createElement('div');el.id='gIntro';el.setAttribute('role','dialog');el.setAttribute('aria-label','Gravity');
   el.innerHTML=`<div class="wrap">${introSvg()}<div class="gi-name">Gravity<small>${esc(tr(T('봇 스폰 · 장비','Bot spawns · loadouts')))}</small></div></div>`
     +`<div class="gi-foot"><span>${esc(tr(T('누르면 건너뜁니다','Click to skip')))}</span><button type="button" data-gi="never">${esc(tr(T('다음부터 인트로 안 보기','Don’t show the intro again')))}</button></div>`;
