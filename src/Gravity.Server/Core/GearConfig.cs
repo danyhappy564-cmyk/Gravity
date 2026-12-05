@@ -65,7 +65,8 @@ public sealed record GearTable(IReadOnlyDictionary<string, (int Min, int Max)> G
     public bool Only { get; init; }
 }
 
-public sealed record BlacklistEntry(string Id, IReadOnlyList<string> Bots);
+/// <summary>블랙리스트 항목. Tiers는 1부터(화면 T1=1), null이면 모든 티어(1.2.0 #12).</summary>
+public sealed record BlacklistEntry(string Id, IReadOnlyList<string> Bots, IReadOnlySet<int>? Tiers = null);
 
 /// <summary>
 /// 1.0.7 WTT PackNStrap 벨트(웹 gear.pns). PackNStrap이 깔렸을 때만 의미가 있다.
@@ -253,6 +254,9 @@ public static class GearDefaults
 
 public static partial class ConfigModel
 {
+    /// <summary>블랙리스트 tiers에 받는 가장 큰 수(장비 티어는 늘 7개).</summary>
+    private const int BlTierMax = 7;
+
     public static readonly string[] GearRoleIds =
     [
         "usec", "bear", "scav", "marksman", "pscav",
@@ -370,7 +374,15 @@ public static partial class ConfigModel
                 var bots = r.Node($"blacklist.entries.{i}.bots") is JsonArray ba
                     ? ba.OfType<JsonValue>().Where(v => v.GetValueKind() == JsonValueKind.String).Select(v => v.GetValue<string>()).ToList()
                     : ["all"];
-                bl.Add(new BlacklistEntry(id.ToLowerInvariant(), bots.Count > 0 ? bots : ["all"]));
+                HashSet<int>? blTiers = null;
+                if (r.Node($"blacklist.entries.{i}.tiers") is JsonArray ta)
+                {
+                    blTiers = [];
+                    foreach (var v in ta.OfType<JsonValue>())
+                        if (v.GetValueKind() == JsonValueKind.Number && v.TryGetValue<double>(out var d) && d == Math.Floor(d) && d >= 1 && d <= BlTierMax) blTiers.Add((int)d);
+                    if (blTiers.Count == 0) blTiers = null; // 쓸 수 있는 수가 없으면 모든 티어
+                }
+                bl.Add(new BlacklistEntry(id.ToLowerInvariant(), bots.Count > 0 ? bots : ["all"], blTiers));
             }
 
         var itemTier = new Dictionary<string, int>();

@@ -41,7 +41,7 @@ public static class GearNeeds
     public static bool Usable(GearSettings g, GearItems items, string id) => Usable(g, items, BlackAll(g), id);
 
     private static HashSet<string> BlackAll(GearSettings g) =>
-        g.Blacklist.Where(e => e.Bots.Contains("all")).Select(e => e.Id).ToHashSet();
+        g.Blacklist.Where(e => e.Bots.Contains("all") && e.Tiers is null).Select(e => e.Id).ToHashSet(); // 티어 제한 항목은 BlackFor가 티어별로
 
     private static bool Usable(GearSettings g, GearItems items, HashSet<string> black, string id)
     {
@@ -220,12 +220,13 @@ public static class GearNeeds
             var group = GearDefaults.GroupOf(roleId);
             string key = g.Tables.ContainsKey(roleId) ? roleId : group;
             bool pmc = roleId is "usec" or "bear";
-            var black = GearApply.BlackFor(g, new GearPick(roleId, group, 0, pmc));
-            black.UnionWith(all);
             bool questOff = !role.Quest, modOff = g.ModPmcOnly && !pmc, scav = group == "scavs";
-            var bsig = string.Join(",", black.Order(StringComparer.Ordinal)) + "#" + questOff + modOff + scav;
             for (int t = 0; t < 7; t++)
             {
+                // 1.2.0 #12: 티어 제한 항목이 있어 막힌 목록을 티어마다 만든다(제한 없으면 티어마다 같아 Ctx는 그대로 재사용).
+                var black = GearApply.BlackFor(g, new GearPick(roleId, group, t, pmc));
+                black.UnionWith(all);
+                var bsig = string.Join(",", black.Order(StringComparer.Ordinal)) + "#" + questOff + modOff + scav;
                 var table = g.TableFor(roleId, t);
                 if (!sigs.TryGetValue(table, out var tsig)) sigs[table] = tsig = TableSig(table);
                 var rules = tsig + "#" + bsig + "#" + table.Only;

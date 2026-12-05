@@ -89,7 +89,8 @@ public static class GearApply
     }
 
     public static HashSet<string> BlackFor(GearSettings g, GearPick pick) =>
-        g.Blacklist.Where(e => e.Bots.Any(b => b == "all" || b == pick.Group || b == pick.RoleId || (b == "scav" && pick.Group == "scavs")))
+        g.Blacklist.Where(e => (e.Tiers is null || e.Tiers.Contains(pick.Tier + 1))
+                && e.Bots.Any(b => b == "all" || b == pick.Group || b == pick.RoleId || (b == "scav" && pick.Group == "scavs")))
             .Select(e => e.Id).ToHashSet();
 
     public static GearContext Context(GearSettings g, GearPick pick, GearItems items, GearRaid raid, bool night, Random rnd, string? map = null)
