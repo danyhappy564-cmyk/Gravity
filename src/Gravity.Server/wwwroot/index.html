@@ -837,6 +837,8 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .rm-cell>.ctl{border-top:0!important;padding:0!important;margin:0}
 .rm-cell>.rm-base{margin:8px 0 0;font-size:13px}
 @media(max-width:900px){.grid.rmgrid{grid-template-columns:1fr!important}.rmgrid>.rm-cell{box-shadow:none}.rmgrid>.rm-cell:nth-child(-n+3){border-top:1px solid var(--line-2)}.rmgrid>.rm-cell:first-child{border-top:0}}
+
+@media(max-width:900px){.rm-cell.rm-empty{display:none}}
 </style>
 </head>
 <body class="easy">
@@ -2641,7 +2643,7 @@ P.botstats={desc:T('봇 티어(T1~T7)마다 체력과 일반 스킬을 정합니
   const rm=S.roleMult||{};
   const multCard=card(T('봇 종류별 체력 배율','Health multiplier per bot type'),`<p class="muted small">${tr(T('위 티어 체력을 적용한 뒤 봇 종류마다 한 번 더 곱합니다(예: 티어 1.5배 × 여기 2배 = 3배). 1 = 그대로, 0.5~3. 위 "이 표를 따를 봇"을 꺼도 여기 배율은 적용됩니다.','Applied once more per bot type after the tier health above (e.g. tier 1.5× × 2× here = 3×). 1 = unchanged, 0.5–3. Applies even if that group is off above.'))}</p>`
     +ROLE_GROUPS.map(([cap,items])=>{const ch=items.filter(([id])=>(rm[id]??1)!==1).length;
-      return `<details class="rmult" ${ch?'open':''}><summary>${tr(cap)}${ch?' '+pill(fmt(tr(T('{n}개 바꿈','{n} changed')),{n:ch}),'gold'):''}</summary><div class="grid g3 rmgrid">${items.map(([id,ko,en])=>{const b=serverMeta?.botBase?.[id],m=rm[id]??1,f=x=>Math.max(1,Math.round(x)),hs=(a,c)=>a===c?String(a):a+'–'+c;return '<div class="rm-cell">'+slider('stats.roleMult.'+id,T(ko,en),'',{min:0.5,max:3,step:0.1,unit:UI.x})+(b?`<p class="small muted rm-base">${tr(T('원래 체력','Base HP'))} ${hs(b.hp[0],b.hp[1])}${m!==1?' → '+hs(f(b.hp[0]*m),f(b.hp[1]*m)):''} <span class="muted">(${tr(T('티어 체력 적용 전','before tier health'))})</span></p>`:'')+'</div>';}).join('')}</div></details>`;}).join(''),{icon:'♥︎'});
+      return `<details class="rmult" ${ch?'open':''}><summary>${tr(cap)}${ch?' '+pill(fmt(tr(T('{n}개 바꿈','{n} changed')),{n:ch}),'gold'):''}</summary><div class="grid g3 rmgrid">${items.map(([id,ko,en])=>{const b=serverMeta?.botBase?.[id],m=rm[id]??1,f=x=>Math.max(1,Math.round(x)),hs=(a,c)=>a===c?String(a):a+'–'+c;return '<div class="rm-cell">'+slider('stats.roleMult.'+id,T(ko,en),'',{min:0.5,max:3,step:0.1,unit:UI.x})+(b?`<p class="small muted rm-base">${tr(T('원래 체력','Base HP'))} ${hs(b.hp[0],b.hp[1])}${m!==1?' → '+hs(f(b.hp[0]*m),f(b.hp[1]*m)):''} <span class="muted">(${tr(T('티어 체력 적용 전','before tier health'))})</span></p>`:'')+'</div>';}).join('')}${'<div class="rm-cell rm-empty" aria-hidden="true"></div>'.repeat((3-items.length%3)%3)}</div></details>`;}).join(''),{icon:'♥︎'});
   return `<div class="stack">${head}<div class="stat-tabs">${trigTabs('stats',tiers)}</div>${multCard}</div>`;}};
 
 P.weapons={desc:T('무기에 붙는 부품과 맵별 무기 성향을 정합니다.','Weapon builds and per-map weapon tendencies.'),render(){
