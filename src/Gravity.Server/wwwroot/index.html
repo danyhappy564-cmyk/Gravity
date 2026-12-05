@@ -552,6 +552,20 @@ body.tdrag .brow,body.tdrag .bg-h{background:#6ea8ff08}
   .seg button{padding:4px 6px}
   .mode-note span{order:3;flex:1 1 100%}.mode-note .mini-btn{margin-left:auto}
 }
+/* 1.2.0 첫 방문 투어 */
+#tourBtn{display:inline-grid;place-items:center;padding:5px 8px}
+#gTour{position:fixed;inset:0;z-index:9000;pointer-events:none}
+#gTour .hole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,7,11,.78);outline:2px solid var(--primary);outline-offset:4px;transition:left .35s cubic-bezier(.16,1,.3,1),top .35s cubic-bezier(.16,1,.3,1),width .35s cubic-bezier(.16,1,.3,1),height .35s cubic-bezier(.16,1,.3,1)}
+#gTour .hole.empty{outline-style:dashed}
+#gTour .card{position:fixed;width:330px;max-width:calc(100vw - 24px);pointer-events:auto;background:var(--raised);border:1px solid var(--line-2);border-radius:14px;padding:16px 18px;box-shadow:0 12px 32px rgba(0,0,0,.6)}
+#gTour h3{margin:0 0 6px;font-size:15px}
+#gTour p{margin:0 0 14px;color:var(--muted);line-height:1.6;font-size:13px}
+#gTour .foot{display:flex;align-items:center;gap:8px}
+#gTour .dots{display:flex;gap:4px;margin-right:auto}#gTour .dots i{width:6px;height:6px;border-radius:50%;background:var(--line-2)}#gTour .dots i.on{background:var(--primary)}
+#gTour .skip{background:none;border:0;color:var(--dim);cursor:pointer;font:inherit;font-size:12px}
+#gTour .skip:hover{color:var(--text)}
+@media (prefers-reduced-motion:reduce){#gTour .hole{transition:none}}
+body.noanim #gTour .hole{transition:none}
 </style>
 </head>
 <body class="easy">
@@ -573,6 +587,7 @@ body.tdrag .brow,body.tdrag .bg-h{background:#6ea8ff08}
     <label class="tool"><span data-k="presetRaid"></span><select id="presetSel"></select></label>
     <label class="tool"><span data-k="presetGear"></span><select id="gearPresetSel"></select></label>
     <div class="seg" id="modeSeg"><button data-mode="easy" data-k="easy"></button><button data-mode="adv" data-k="adv"></button></div>
+    <div class="seg" id="tourSeg"><button id="tourBtn" type="button" data-act="tour" aria-label="사용법 다시 보기" title="사용법 다시 보기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.6"/><path d="M12 17h.01"/></svg></button></div>
     <div class="seg" id="animSeg"><button id="animBtn" data-act="animToggle" class="on" aria-pressed="true">✦<span class="animtxt"> 모션</span></button></div>
     <div class="seg" id="langSeg"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
   </div>
@@ -3738,7 +3753,7 @@ function animNoteChange(el){if(el&&el.type==='checkbox'&&el.isConnected!==false&
 function animFlipMark(m){if(!animFlip||!m||!m.querySelector)return;const i=m.querySelector(`input[data-p="${animFlip}"]`);animFlip='';const w=i&&i.closest&&i.closest('.sw');if(w&&w.classList)w.classList.add('flip');}
 document.addEventListener('input',e=>animNoteChange(e.target),true);document.addEventListener('change',e=>animNoteChange(e.target),true);
 document.addEventListener('pointerdown',e=>{if(!animOn||e.button>0)return;const t=e.target&&e.target.closest&&e.target.closest('button,.sw,.bigtile,.mapcard,.tlc,summary,a.btn');if(t)gvDrop(e.clientX,e.clientY);},true);
-function animAfter(){const b=document.body;if(b&&b.classList)b.classList.toggle('noanim',!animOn);
+function animAfter(){{const tb=$('#tourBtn');if(tb&&tb.setAttribute){const t=tr(T('사용법 다시 보기','Show the guide again'));tb.setAttribute('aria-label',t);tb.setAttribute('title',t);}}const b=document.body;if(b&&b.classList)b.classList.toggle('noanim',!animOn);
   const ab=$('#animBtn');if(ab&&ab.classList){ab.classList.toggle('on',animOn);if(ab.setAttribute){ab.setAttribute('aria-pressed',String(animOn));ab.setAttribute('title',tr(animOn?T('애니메이션 끄기','Turn animations off'):T('애니메이션 켜기','Turn animations on')));}ab.innerHTML='✦<span class="animtxt"> '+esc(tr(animOn?T('모션','Motion'):T('모션 끔','Motion off')))+'</span>';}
   if(!animOn){animFlip='';return;}const m=$('#main');if(!m||!m.querySelectorAll)return;animFlipMark(m);
   const key=page+'|'+(typeof subTab!=='undefined'?subTab:'')+'|'+(typeof spawnTab!=='undefined'?spawnTab:'')+'|'+(typeof roleSel!=='undefined'?roleSel:'')+'|'+(typeof bossSel!=='undefined'?bossSel:'');
@@ -3856,7 +3871,7 @@ document.addEventListener('click',e=>{
   if(d.bladd){state.blacklist.entries.push({id:d.bladd,bots:['all']});rerender();return;}
   if(d.blrm!=null){state.blacklist.entries.splice(+d.blrm,1);blOpen=-1;rerender();return;}
   if(d.batch){batchLastChange=null;batchCopyPlan=null;const i=batch.indexOf(d.batch);if(i>=0)batch.splice(i,1);else batch.push(d.batch);rerender();return;}
-  const a=d.act,arg=d.arg;if(!a)return;if(a==='needsCheck'){runNeedsCheck();return;}if(a==='animToggle'){animOn=!animOn;try{localStorage.setItem(ANIM_KEY,animOn?'on':'off');}catch(e){}animKey='';rerender();toast(tr(animOn?T('애니메이션을 켰습니다','Animations on'):T('애니메이션을 껐습니다','Animations off')));return;}if(a==='needsToggle'){needsOpen=!needsOpen;rerender();return;}if(a==='bundleGo'){bundleGo();return;}if(a==='bundleCancel'){bundleAsk=null;rerender();return;}if(a==='bundleAbove'){if(bundleAsk){bundleAsk.above=!bundleAsk.above;rerender();}return;}if(a==='sampleRun'){runSample();return;}if(a==='needsGoCheck'){selectPage('presetcheck');rerender();return;}if(a==='needsFixReq'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.kind==='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('필수 칸에 위 티어 부품이 달리지 않게 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items so required slots stop taking above-tier parts. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAuto'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>!x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('자동 티어끼리 생긴 문제를 고치려고 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items to fix problems among automatic tiers. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAll'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('{c}개 아이템의 티어를 옮깁니다.','Move the tier of {c} items.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsAll'||a==='needsOnly'||a==='needsCancel'){needsAnswer(a==='needsAll'?'all':a==='needsOnly'?'only':'cancel');return;}
+  const a=d.act,arg=d.arg;if(!a)return;if(a==='needsCheck'){runNeedsCheck();return;}if(a==='tour'){openTour();return;}if(a==='animToggle'){animOn=!animOn;try{localStorage.setItem(ANIM_KEY,animOn?'on':'off');}catch(e){}animKey='';rerender();toast(tr(animOn?T('애니메이션을 켰습니다','Animations on'):T('애니메이션을 껐습니다','Animations off')));return;}if(a==='needsToggle'){needsOpen=!needsOpen;rerender();return;}if(a==='bundleGo'){bundleGo();return;}if(a==='bundleCancel'){bundleAsk=null;rerender();return;}if(a==='bundleAbove'){if(bundleAsk){bundleAsk.above=!bundleAsk.above;rerender();}return;}if(a==='sampleRun'){runSample();return;}if(a==='needsGoCheck'){selectPage('presetcheck');rerender();return;}if(a==='needsFixReq'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.kind==='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('필수 칸에 위 티어 부품이 달리지 않게 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items so required slots stop taking above-tier parts. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAuto'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>!x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('자동 티어끼리 생긴 문제를 고치려고 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items to fix problems among automatic tiers. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAll'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('{c}개 아이템의 티어를 옮깁니다.','Move the tier of {c} items.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsAll'||a==='needsOnly'||a==='needsCancel'){needsAnswer(a==='needsAll'?'all':a==='needsOnly'?'only':'cancel');return;}
   if(a==='save'){saveToServer();}
   else if(a==='revert'){clearTimeout(presetTimer);state=clone(saved);presetSyncNow();toast(u('revertedT'));rerender();} // 1.1.0: 편집 때 바로 따라 저장된 '내 프리셋'도 저장된 설정으로 되돌린다
   else if(a==='reroll'){seed++;refreshLive();}
@@ -4169,6 +4184,52 @@ function demoFetch(u,o){u=String(u);const J=v=>Promise.resolve({ok:true,status:2
   const st={state:{specials:{raiders:{on:true,extra:{bigmap:100},extraCount:3,xFrom:5,xTo:30},rogues:{on:true,extra:{bigmap:50},extraCount:2,xFrom:10,xTo:35,extraCurve:{early:0.3,mid:1,late:2}}},spawn:{scav:{curve:{early:0.5,mid:1,late:1.5}}},maps:{rezervbase:{scavStyle:'list',scavList:[{t:2,min:2,max:3},{t:6,min:2,max:3},{t:11,min:3,max:4},{t:17,min:3,max:5},{t:24,min:4,max:6},{t:31,min:4,max:6}]}}},
     loadWarning:'시연 화면입니다(#demo). 서버 없이 예시 값(세관 레이더 100%·로그 50%, 스캐브 PMC 반대로, 리저브 스캐브 웨이브 목록)으로 띄웠고 저장하지 않습니다. / Demo view (#demo): example values, nothing is saved.'};
   if(u.startsWith('api/meta'))return J(meta);if(u.startsWith('api/state'))return J(st);if(u.startsWith('api/library'))return J({library:{raid:[],gear:[],spawn:[]}});return J(null);}
+/* ---------- 1.2.0 첫 방문 투어 5단계(시안 mock2 '첫 방문 투어') ----------
+   인트로 뒤 한 번(gravity.tour가 '1.2.0'이 아니면: 새 사용자 + 1.2.0으로 올린 사람), 머리 줄 ? 버튼으로 다시.
+   투어 동안만 쉬움 모드·시작하기로 보여 주고, 닫으면 원래 모드·페이지로 돌린다(사용자 설정을 바꾸지 않음). */
+const TOUR_KEY='gravity.tour',TOUR_VER='1.2.0';
+const STEPS=()=>[
+ ['#modeSeg',T('쉬움과 고급','Easy and Advanced'),T('쉬움에서는 자주 쓰는 메뉴 4개만 보입니다. 모든 설정은 왼쪽 아래 ‘고급 설정’ 안에 그대로 있습니다.','Easy shows four common menus. Every setting is still under ‘Advanced settings’ at the bottom left.')],
+ ['#qRaidSel',T('프리셋으로 시작','Start from a preset'),T('레이드 프리셋과 장비 프리셋을 고르면 바로 적용됩니다. 둘은 따로 골라 섞어 쓸 수 있습니다.','Pick a raid preset and a loadout preset — they apply at once. Mix them as you like.'),'.card'],
+ ['.qseg',T('강도는 버튼으로','Tune with steps'),T('봇 인원·난이도·보스 빈도를 단계 버튼으로 맞춥니다. 버튼 하나가 관련 값 여러 개를 함께 바꿉니다.','Set bot count, difficulty and boss frequency with step buttons. One step changes several related values.'),'.card'],
+ ['#savebar',T('저장해야 적용','Save to apply'),T('값을 바꾸면 여기에 저장 바가 나타납니다. 저장해야 다음 레이드부터 적용됩니다.','A save bar appears here once you change something. Save to apply from the next raid.'),null,true],
+ (window.innerWidth||1200)<768
+  ?['#menuBtn',T('더 자세히','Going further'),T('메뉴 버튼을 누르면 ‘고급 설정’과 검색 칸이 있습니다. 이 안내는 ? 버튼으로 다시 봅니다.','The menu button opens ‘Advanced settings’ and the search box. Reopen this guide with the ? button.')]
+  :['#navAdv summary',T('더 자세히','Going further'),T('세부 설정은 고급 설정 안에 그대로 있고, 메뉴 위 검색 칸(/ 키)으로도 찾을 수 있습니다. 이 안내는 ? 버튼으로 다시 봅니다.','Detailed settings stay under Advanced settings; the search box above the menu (/ key) finds them too. Reopen this guide with the ? button.')]];
+let tourI=0,tourBox=null,tourPrev=null;
+const tourDue=()=>readLocal(TOUR_KEY,'')!==TOUR_VER;
+function maybeTour(){if(tourDue())openTour();}
+function tourTarget([sel,,,up,empty]){
+  if(empty){const sb=$('#savebar');if(sb&&!sb.hidden&&sb.getBoundingClientRect)return sb.getBoundingClientRect();const mn=$('#main');if(!mn||!mn.getBoundingClientRect)return null;const m=mn.getBoundingClientRect(),h=window.innerHeight||800;return {left:m.left+16,top:h-76,width:Math.min(m.width-32,900),height:56,bottom:h-20};}
+  let el=document.querySelector(sel);if(el&&up&&el.closest)el=el.closest(up)||el;
+  if(!el||!el.getBoundingClientRect)return null;if(el.scrollIntoView)el.scrollIntoView({block:'center'});
+  const r=el.getBoundingClientRect();return r.width||r.height?r:null;
+}
+function drawTour(){
+  if(!tourBox)return;const all=STEPS(),st=all[tourI],r=st&&tourTarget(st);
+  if(!r){tourI++;if(tourI<all.length)return drawTour();return closeTour();}
+  const hole=tourBox.querySelector('.hole'),card=tourBox.querySelector('.card'),last=tourI===all.length-1;
+  Object.assign(hole.style,{left:r.left-6+'px',top:r.top-6+'px',width:r.width+12+'px',height:r.height+12+'px'});hole.classList.toggle('empty',!!st[4]);
+  card.innerHTML=`<h3 id="gTourH">${tr(st[1])}</h3><p>${tr(st[2])}</p><div class="foot"><span class="dots" aria-label="${tourI+1} / ${all.length}">${all.map((_,i)=>`<i class="${i===tourI?'on':''}"></i>`).join('')}</span><button type="button" class="skip" data-tg="x">${tr(T('건너뛰기','Skip'))}</button>${tourI?`<button type="button" class="btn" data-tg="-1">${tr(T('이전','Back'))}</button>`:''}<button type="button" class="btn pri" data-tg="1">${last?tr(T('시작하기','Get started')):tr(T('다음','Next'))}</button></div>`;
+  const W=window.innerWidth||1200,H=window.innerHeight||800,below=r.bottom+16+180<H;
+  card.style.top=(below?r.bottom+16:Math.max(12,r.top-16-card.offsetHeight))+'px';card.style.left=Math.min(Math.max(12,r.left),W-Math.min(346,W-12))+'px';
+  const go=card.querySelector('[data-tg="1"]');if(go&&go.focus)go.focus();
+}
+function closeTour(){
+  if(tourBox){tourBox.remove();tourBox=null;}writeLocal(TOUR_KEY,TOUR_VER);
+  if(tourPrev){const pv=tourPrev;tourPrev=null;mode=pv.mode;if(pv.page!=='quick')selectPage(pv.page,pv.sub);else page='quick';rerender();if(pv.focus&&pv.focus.focus)pv.focus.focus();}
+}
+function openTour(){
+  if(typeof document.createElement!=='function')return; // DOM 없는 곳(시험 환경)에서는 열지 않음
+  if(tourBox)closeTour();
+  tourPrev={mode,page,sub:subTab||undefined,focus:document.activeElement};
+  mode='easy';page='quick';rerender();
+  tourI=0;tourBox=document.createElement('div');tourBox.id='gTour';tourBox.innerHTML='<div class="hole"></div><div class="card" role="dialog" aria-modal="false" aria-labelledby="gTourH" aria-live="polite"></div>';document.body.append(tourBox);
+  tourBox.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-tg]');if(!b)return;e.stopPropagation();if(b.dataset.tg==='x')return closeTour();const n=tourI+ +b.dataset.tg;if(n>=STEPS().length)return closeTour();tourI=Math.max(0,n);drawTour();});
+  requestAnimationFrame(drawTour);
+}
+document.addEventListener('keydown',e=>{if(tourBox&&e.key==='Escape')closeTour();});
+if(typeof window.addEventListener==='function')window.addEventListener('resize',()=>{if(tourBox)drawTour();});
 async function boot(){
   try{
     const F=DEMO?demoFetch:fetch,[mr,sr,lr,lb]=await Promise.all([F('api/meta'),F('api/state'),F('api/lastraid').catch(()=>null),F('api/library').catch(()=>null)]);
@@ -4181,6 +4242,7 @@ async function boot(){
     saved=clone(state);serverWarn=st.loadWarning||'';libSaved=JSON.stringify(libObj());
   }catch(e){serverErr=String(e.message||e);}
   render();
+  maybeTour();
   if(serverMeta&&!DEMO){loadCatalog();loadLangs();}else if(lang!=='ko'&&lang!=='en'){lang='en';render();}
   if(serverMeta&&!DEMO&&typeof setInterval==='function')setInterval(pollClientLink,10000);
 }
