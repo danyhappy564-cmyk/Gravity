@@ -530,7 +530,7 @@ body.tdrag .brow,body.tdrag .bg-h{background:#6ea8ff08}
 @media(max-width:600px){.apply-info th{width:90px}.zone-weight{grid-template-columns:56px minmax(60px,1fr) 44px}}
 
 /* 2026-12-05 화면 다듬기: 블랙리스트 이름이 한 단어씩 꺾이고 모바일에서 ID가 겹치던 것, 모바일 머리 영역 윗줄 잘림, 쉬운 모드 안내 줄 눌림 */
-.modrow>span:first-child{min-width:min(12em,40%)}
+.nav-cap{font-size:11px;color:var(--dim)}.brand-text small,.badge{font-size:11px}.modrow>span:first-child{min-width:min(12em,40%)}
 .modrow>.idcell{flex:0 1 auto;min-width:4ch;max-width:24ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .modrow>.pill,.modrow>button{flex:none;white-space:nowrap}
 @media(max-width:560px){
@@ -3786,7 +3786,7 @@ function applyTable(){
   return `<details class="apply-info" data-apply-info="spawn" ${open?'open':''}><summary>${fmt(tr(T('Gravity가 지금 바꾸는 것 {n}가지','{n} things Gravity changes now')),{n:count})} <span class="muted">· ${tr(T('펼쳐 보기 ▾','Show ▾'))}</span></summary>${off?notice(T('스폰 관리가 꺼져 있거나 다른 스폰 모드가 맡고 있어 아래 항목은 쓰이지 않습니다.','Spawn management is off or another spawn mod is in charge, so nothing below is used.'),'warn'):''}<div class="tw"><table class="apply-table"><thead><tr><th>${tr(T('무엇을','What'))}</th><th>${tr(T('지금 상태','Status'))}</th><th>${tr(T('쉽게 말하면','In plain words'))}</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(tr(r.n))}</b></td><td>${pill(tr(r.s[0]),r.s[1])}</td><td class="muted">${esc(tr(r.t))}</td></tr>`).join('')}</tbody></table></div>${ready?'':`<p class="small muted" style="margin:10px 2px 0">${esc(tr(link==='never'?T('"게임 연결 대기" 항목은 게임을 메인 메뉴까지 켜서 게임 쪽 Gravity 플러그인(BepInEx/plugins/Gravity)이 서버에 연결되면 자동으로 적용됩니다.','"Waiting for the game" items apply automatically once the game reaches the main menu and the in-game Gravity plugin (BepInEx/plugins/Gravity) connects.'):T('"플러그인 판 다름" 항목은 게임 쪽과 서버 쪽 Gravity를 같은 판으로 맞추면 적용됩니다.','"Plugin version differs" items apply once the game-side and server-side Gravity are the same version.')))}</p>`}</details>`;
 }
 function liveBanner(pg){
-  if(serverErr)return notice(tr(T('서버에 연결하지 못했습니다: ','Cannot reach the server: '))+serverErr,'warn');
+  if(serverErr)return notice(tr(T('서버에 연결하지 못했습니다. SPT 서버가 켜져 있는지 확인하고 이 페이지를 새로고침하십시오. 바꾼 값은 저장 전이면 남아 있지 않을 수 있습니다.','Cannot reach the server. Check that the SPT server is running, then reload this page. Unsaved changes may be lost.'))+' <span class="muted small">('+esc(String(serverErr))+')</span>','warn');
   let h='';
   h+=questingWarning();if(pg!=='orbit')h+=orbitManagementWarning();
   if(serverWarn)h+=notice(T(serverWarn,serverWarn),'warn');
