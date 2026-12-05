@@ -131,7 +131,7 @@ details[open]>:not(summary){animation:gvSettle .26s ease both}
 .notice.warn.fresh{animation:gvWarnIn .5s ease both,gvWarnGlow 1.3s ease-in-out .5s 3}
 .captip.fresh{animation:gvWarnIn .5s ease both,gvWarnGlow 1.3s ease-in-out .5s 3}
 .needbad.fresh,.gapbad.fresh,.pill.warn.fresh,.badge.warn.fresh{display:inline-block;animation:gvBlink .8s ease-in-out .2s 3}
-#animSeg button.on{color:#ffe08a}.tool>span{white-space:nowrap}@media(max-width:1280px){.tool>span{display:none}#animBtn .animtxt{display:none}}
+#animSeg button.on{color:#ffe08a}.tool>span{white-space:nowrap}@media(max-width:1280px){.tool>span{display:none}#animSeg .animtxt{display:none}}
 body.noanim *{animation:none!important;transition:none!important}
 .howshort{margin:6px 0 4px 18px}.howmore{margin-top:6px}.tsep{border:0;border-top:1px solid #2a3448;margin:14px 0 8px}.lvbar{position:relative;display:flex;gap:2px;height:30px;border-radius:6px;overflow:hidden;margin-top:6px}.lvseg{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#0d1320;min-width:0;overflow:hidden;white-space:nowrap}.lvseg small{font-size:9px;font-weight:400;opacity:.8}.lvme{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px #0d1320}#itModSel{max-width:220px;flex:0 1 auto}.needctl{margin:8px 0}.needctl input[type=search]{flex:1;min-width:160px}.needctl .mini-btn.on{border-color:#6ea8ff;color:#e8eefa}.needwhy{margin:4px 0 8px}.qbars,.qflow{display:grid;gap:4px;margin-top:10px}.qb{display:grid;grid-template-columns:84px 1fr 34px;gap:8px;align-items:center;font-size:12px}.qbn{color:#b8c3d6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qbt{display:flex;height:10px;border-radius:5px;background:#1b2333;overflow:hidden}.qbt i{display:block;height:100%}.qbv{text-align:right;color:#e8eefa}.qdiff{margin-top:10px}.qpre{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.qpre label{display:grid;gap:4px}.qpre select{width:100%}@media(max-width:640px){.qpre{grid-template-columns:1fr}}.tieraff{font-size:10px;color:#b7d0ff;border:1px solid #2f4a72;border-radius:6px;padding:0 5px;margin-left:6px;white-space:nowrap}.needinfo{color:#8a97ab;cursor:help}@media (max-width:700px){.needrow{flex-wrap:wrap}.needrow>span:first-child{flex:1 1 100%;min-width:0}.needrow .mini-btn{white-space:nowrap}}.needbad{color:#ffb020;cursor:help}.gapbad{color:#ffb020;font-weight:650}.tablehow summary{cursor:pointer}.tablehow ul{margin:6px 0 0 18px;line-height:1.6}.sbot{border-top:1px solid #ffffff0d;padding:8px 0}.sgrid{display:grid;grid-template-columns:5.5em 1fr;gap:3px 10px;margin-top:4px}.gaptbl th,.gaptbl td,.gaptbl td.num{text-align:center}.gaptbl th:first-child,.gaptbl td:first-child{text-align:left}
 .badge{margin-left:auto;font-size:10px;color:var(--muted);background:#ffffff0a;border-radius:10px;padding:1px 7px}
@@ -566,6 +566,16 @@ body.tdrag .brow,body.tdrag .bg-h{background:#6ea8ff08}
 #gTour .skip:hover{color:var(--text)}
 @media (prefers-reduced-motion:reduce){#gTour .hole{transition:none}}
 body.noanim #gTour .hole{transition:none}
+/* 1.2.0 로고 인트로 */
+#gIntro{position:fixed;inset:0;z-index:9500;display:grid;place-items:center;background:var(--bg);cursor:pointer}
+#gIntro .wrap{display:grid;justify-items:center;gap:22px}
+#gIntro svg{width:200px;height:200px;overflow:visible}
+#gIntro .gi-name{font-size:44px;font-weight:600;line-height:1.1;letter-spacing:-.01em;text-align:center;color:var(--text);opacity:0}
+#gIntro .gi-name small{display:block;margin-top:10px;font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted)}
+#gIntro .gi-foot{position:fixed;left:0;right:0;bottom:28px;display:flex;justify-content:center;align-items:center;gap:16px;font-size:13px;color:var(--dim);opacity:0}
+#gIntro .gi-foot button{font:inherit;color:var(--muted);background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+#gIntro .gi-foot button:hover,#gIntro .gi-foot button:focus-visible{color:var(--text);border-color:var(--primary)}
+.appbar .brand{cursor:pointer}
 </style>
 </head>
 <body class="easy">
@@ -588,7 +598,7 @@ body.noanim #gTour .hole{transition:none}
     <label class="tool"><span data-k="presetGear"></span><select id="gearPresetSel"></select></label>
     <div class="seg" id="modeSeg"><button data-mode="easy" data-k="easy"></button><button data-mode="adv" data-k="adv"></button></div>
     <div class="seg" id="tourSeg"><button id="tourBtn" type="button" data-act="tour" aria-label="사용법 다시 보기" title="사용법 다시 보기"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.6"/><path d="M12 17h.01"/></svg></button></div>
-    <div class="seg" id="animSeg"><button id="animBtn" data-act="animToggle" class="on" aria-pressed="true">✦<span class="animtxt"> 모션</span></button></div>
+    <div class="seg" id="animSeg"><button id="animBtn" data-act="animToggle" class="on" aria-pressed="true">✦<span class="animtxt"> 모션</span></button><button id="introBtn" type="button" data-act="introToggle" class="on" aria-pressed="true" aria-label="인트로" title="첫 화면 인트로 끄기"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12.4" cy="13.4" r="3.4"/><path d="M20.2 6.4C22.4 12.6 17.6 19.6 11.4 19.4C6.8 19.2 4.4 15.2 5.8 11.8"/></svg><span class="animtxt"> 인트로</span></button></div>
     <div class="seg" id="langSeg"><button data-lang="ko">한국어</button><button data-lang="en">English</button></div>
   </div>
 </header>
@@ -3740,6 +3750,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tFull){tFull=false;document.body.classList.remove('noscroll');render();}});
 /* 1.1.6 #106 애니메이션 켜기·끄기(기억). 저장값이 없으면 OS '동작 줄이기'를 따른다. */
 const ANIM_KEY='gravity.anim';
+const INTRO_KEY='gravity.intro',INTRO_ICON='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12.4" cy="13.4" r="3.4"/><path d="M20.2 6.4C22.4 12.6 17.6 19.6 11.4 19.4C6.8 19.2 4.4 15.2 5.8 11.8"/></svg>';
+let introOn=(()=>{const v=readLocal(INTRO_KEY,'');if(v==='on'||v==='off')return v==='on';try{return !(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){return true;}})();
+/** 머리 줄 인트로 버튼 모양·상태를 introOn에 맞춘다. */
+function syncIntroBtn(){const b=$('#introBtn');if(!b||!b.setAttribute)return;if(b.classList)b.classList.toggle('on',introOn);b.setAttribute('aria-pressed',String(introOn));b.setAttribute('aria-label',tr(T('인트로','Intro')));b.setAttribute('title',tr(introOn?T('첫 화면 인트로 끄기','Turn the opening intro off'):T('첫 화면 인트로 켜기','Turn the opening intro on')));b.innerHTML=INTRO_ICON+'<span class="animtxt"> '+esc(tr(introOn?T('인트로','Intro'):T('인트로 끔','Intro off')))+'</span>';}
 let animOn=(()=>{try{const v=localStorage.getItem(ANIM_KEY);if(v==='on'||v==='off')return v==='on';}catch(e){}try{return !(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){return true;}})();
 let animKey='',animWarn=new Set(),animTimer=0;
 /** 새로 생긴 노란 힌트에만 fresh(밀려 들어오며 세 번 빛남). 이미 보이던 힌트는 고칠 때마다 다시 번쩍이지 않는다. */
@@ -3753,7 +3767,7 @@ function animNoteChange(el){if(el&&el.type==='checkbox'&&el.isConnected!==false&
 function animFlipMark(m){if(!animFlip||!m||!m.querySelector)return;const i=m.querySelector(`input[data-p="${animFlip}"]`);animFlip='';const w=i&&i.closest&&i.closest('.sw');if(w&&w.classList)w.classList.add('flip');}
 document.addEventListener('input',e=>animNoteChange(e.target),true);document.addEventListener('change',e=>animNoteChange(e.target),true);
 document.addEventListener('pointerdown',e=>{if(!animOn||e.button>0)return;const t=e.target&&e.target.closest&&e.target.closest('button,.sw,.bigtile,.mapcard,.tlc,summary,a.btn');if(t)gvDrop(e.clientX,e.clientY);},true);
-function animAfter(){{const tb=$('#tourBtn');if(tb&&tb.setAttribute){const t=tr(T('사용법 다시 보기','Show the guide again'));tb.setAttribute('aria-label',t);tb.setAttribute('title',t);}}const b=document.body;if(b&&b.classList)b.classList.toggle('noanim',!animOn);
+function animAfter(){syncIntroBtn();{const tb=$('#tourBtn');if(tb&&tb.setAttribute){const t=tr(T('사용법 다시 보기','Show the guide again'));tb.setAttribute('aria-label',t);tb.setAttribute('title',t);}}const b=document.body;if(b&&b.classList)b.classList.toggle('noanim',!animOn);
   const ab=$('#animBtn');if(ab&&ab.classList){ab.classList.toggle('on',animOn);if(ab.setAttribute){ab.setAttribute('aria-pressed',String(animOn));ab.setAttribute('title',tr(animOn?T('애니메이션 끄기','Turn animations off'):T('애니메이션 켜기','Turn animations on')));}ab.innerHTML='✦<span class="animtxt"> '+esc(tr(animOn?T('모션','Motion'):T('모션 끔','Motion off')))+'</span>';}
   if(!animOn){animFlip='';return;}const m=$('#main');if(!m||!m.querySelectorAll)return;animFlipMark(m);
   const key=page+'|'+(typeof subTab!=='undefined'?subTab:'')+'|'+(typeof spawnTab!=='undefined'?spawnTab:'')+'|'+(typeof roleSel!=='undefined'?roleSel:'')+'|'+(typeof bossSel!=='undefined'?bossSel:'');
@@ -3871,7 +3885,7 @@ document.addEventListener('click',e=>{
   if(d.bladd){state.blacklist.entries.push({id:d.bladd,bots:['all']});rerender();return;}
   if(d.blrm!=null){state.blacklist.entries.splice(+d.blrm,1);blOpen=-1;rerender();return;}
   if(d.batch){batchLastChange=null;batchCopyPlan=null;const i=batch.indexOf(d.batch);if(i>=0)batch.splice(i,1);else batch.push(d.batch);rerender();return;}
-  const a=d.act,arg=d.arg;if(!a)return;if(a==='needsCheck'){runNeedsCheck();return;}if(a==='tour'){openTour();return;}if(a==='animToggle'){animOn=!animOn;try{localStorage.setItem(ANIM_KEY,animOn?'on':'off');}catch(e){}animKey='';rerender();toast(tr(animOn?T('애니메이션을 켰습니다','Animations on'):T('애니메이션을 껐습니다','Animations off')));return;}if(a==='needsToggle'){needsOpen=!needsOpen;rerender();return;}if(a==='bundleGo'){bundleGo();return;}if(a==='bundleCancel'){bundleAsk=null;rerender();return;}if(a==='bundleAbove'){if(bundleAsk){bundleAsk.above=!bundleAsk.above;rerender();}return;}if(a==='sampleRun'){runSample();return;}if(a==='needsGoCheck'){selectPage('presetcheck');rerender();return;}if(a==='needsFixReq'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.kind==='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('필수 칸에 위 티어 부품이 달리지 않게 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items so required slots stop taking above-tier parts. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAuto'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>!x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('자동 티어끼리 생긴 문제를 고치려고 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items to fix problems among automatic tiers. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAll'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('{c}개 아이템의 티어를 옮깁니다.','Move the tier of {c} items.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsAll'||a==='needsOnly'||a==='needsCancel'){needsAnswer(a==='needsAll'?'all':a==='needsOnly'?'only':'cancel');return;}
+  const a=d.act,arg=d.arg;if(!a)return;if(a==='needsCheck'){runNeedsCheck();return;}if(a==='tour'){openTour();return;}if(a==='introToggle'){introOn=!introOn;writeLocal(INTRO_KEY,introOn?'on':'off');syncIntroBtn();toast(tr(introOn?T('인트로를 켰습니다','Intro on'):T('인트로를 껐습니다','Intro off')));return;}if(a==='animToggle'){animOn=!animOn;try{localStorage.setItem(ANIM_KEY,animOn?'on':'off');}catch(e){}animKey='';rerender();toast(tr(animOn?T('애니메이션을 켰습니다','Animations on'):T('애니메이션을 껐습니다','Animations off')));return;}if(a==='needsToggle'){needsOpen=!needsOpen;rerender();return;}if(a==='bundleGo'){bundleGo();return;}if(a==='bundleCancel'){bundleAsk=null;rerender();return;}if(a==='bundleAbove'){if(bundleAsk){bundleAsk.above=!bundleAsk.above;rerender();}return;}if(a==='sampleRun'){runSample();return;}if(a==='needsGoCheck'){selectPage('presetcheck');rerender();return;}if(a==='needsFixReq'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.kind==='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('필수 칸에 위 티어 부품이 달리지 않게 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items so required slots stop taking above-tier parts. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAuto'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>!x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('자동 티어끼리 생긴 문제를 고치려고 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items to fix problems among automatic tiers. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAll'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('{c}개 아이템의 티어를 옮깁니다.','Move the tier of {c} items.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsAll'||a==='needsOnly'||a==='needsCancel'){needsAnswer(a==='needsAll'?'all':a==='needsOnly'?'only':'cancel');return;}
   if(a==='save'){saveToServer();}
   else if(a==='revert'){clearTimeout(presetTimer);state=clone(saved);presetSyncNow();toast(u('revertedT'));rerender();} // 1.1.0: 편집 때 바로 따라 저장된 '내 프리셋'도 저장된 설정으로 되돌린다
   else if(a==='reroll'){seed++;refreshLive();}
@@ -4184,6 +4198,81 @@ function demoFetch(u,o){u=String(u);const J=v=>Promise.resolve({ok:true,status:2
   const st={state:{specials:{raiders:{on:true,extra:{bigmap:100},extraCount:3,xFrom:5,xTo:30},rogues:{on:true,extra:{bigmap:50},extraCount:2,xFrom:10,xTo:35,extraCurve:{early:0.3,mid:1,late:2}}},spawn:{scav:{curve:{early:0.5,mid:1,late:1.5}}},maps:{rezervbase:{scavStyle:'list',scavList:[{t:2,min:2,max:3},{t:6,min:2,max:3},{t:11,min:3,max:4},{t:17,min:3,max:5},{t:24,min:4,max:6},{t:31,min:4,max:6}]}}},
     loadWarning:'시연 화면입니다(#demo). 서버 없이 예시 값(세관 레이더 100%·로그 50%, 스캐브 PMC 반대로, 리저브 스캐브 웨이브 목록)으로 띄웠고 저장하지 않습니다. / Demo view (#demo): example values, nothing is saved.'};
   if(u.startsWith('api/meta'))return J(meta);if(u.startsWith('api/state'))return J(st);if(u.startsWith('api/library'))return J({library:{raid:[],gear:[],spawn:[]}});return J(null);}
+/* ---------- 1.2.0 로고 인트로(사용자 12-05: 달이 궤도 선을 따라감, 낮은 '중력' 소리, 큰 글씨, 10초 안에 무조건 끝, 끄는 버튼) ----------
+   움직임은 SVG SMIL(달 = 궤도 선과 같은 경로·같은 시간의 animateMotion)과 Web Animations라서 ✦ 모션(noanim CSS)과 무관하게 끝 모습까지 간다.
+   끈 상태(gravity.intro='off')면 첫 로드에 안 뜨고, 로고를 누르면 한 번 보인다. */
+let introBox=null,introEnd=null;
+/** 인트로 그림: 행성이 커지고, 궤도 선이 그려지는 동안 달이 그 선 끝을 이끌고 가서 머리 줄 로고 자리에 선다. */
+function introSvg(){
+  const sp='calcMode="spline" keyTimes="0;1" keySplines=".55 0 .2 1"',ease='calcMode="spline" keyTimes="0;1" keySplines=".16 1 .3 1"';
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 12) scale(0.82) translate(-12 -12)">
+<path id="giOrbit" pathLength="30" d="M12.8 9.2C10.4 7.6 6.8 8.6 5.6 11.6C4.2 15.2 6.6 19.4 11.4 19.6C17.8 19.8 22.6 12.6 20.4 6.2" fill="none" stroke="#6EA8FF" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="30" stroke-dashoffset="30"><animate attributeName="stroke-dashoffset" from="30" to="0" begin="indefinite" data-at=".3" dur="2s" fill="freeze" ${sp}/></path>
+<circle cx="12.6" cy="13.6" r="0" fill="#6EA8FF"><animate attributeName="r" from="0" to="3.4" begin="indefinite" data-at="0" dur="1.2s" fill="freeze" ${ease}/></circle>
+<circle cx="20.4" cy="6.2" r="1.6" fill="none" stroke="#E8B04B" stroke-width=".4" opacity="0"><animate attributeName="r" from="1.6" to="6" begin="indefinite" data-at="2.3" dur="1.3s" fill="freeze" ${ease}/><animate attributeName="opacity" from=".85" to="0" begin="indefinite" data-at="2.3" dur="1.3s" fill="freeze"/></circle>
+<circle r="1.6" fill="#E8B04B" opacity="0"><animate attributeName="opacity" from="0" to="1" begin="indefinite" data-at=".3" dur=".35s" fill="freeze"/><animateMotion begin="indefinite" data-at=".3" dur="2s" fill="freeze" ${sp}>
+<mpath href="#giOrbit"/></animateMotion></circle>
+</g></svg>`;
+}
+/** 낮은 '중력' 소리(파일 없이 Web Audio): 서브 베이스가 부풀고 → 끌려 드는 울림 → 달이 닿을 때(약 2.3초) 쿵 + 잔향 → 낮은 5도 꼬리.
+    브라우저가 첫 클릭 전 소리를 막으면 무음으로 움직임만 간다(로고를 눌러 다시 보면 소리 남). */
+function introSound(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  let c;try{c=new AC();}catch(e){return null;}
+  try{
+    const t0=c.currentTime+.05,T0=t0+2.3,comp=c.createDynamicsCompressor(),out=c.createGain();
+    comp.threshold.value=-18;comp.ratio.value=4;out.gain.value=.8;comp.connect(out);out.connect(c.destination);
+    const gain=(pts,dst)=>{const g=c.createGain();g.gain.setValueAtTime(0,pts[0][0]);pts.slice(1).forEach(([t,v,ex])=>ex?g.gain.exponentialRampToValueAtTime(v,t):g.gain.linearRampToValueAtTime(v,t));(dst||[comp]).forEach(d=>g.connect(d));return g;};
+    const osc=(type,f,a,b)=>{const o=c.createOscillator();o.type=type;if(Array.isArray(f)){o.frequency.setValueAtTime(f[0],a);o.frequency.exponentialRampToValueAtTime(f[1],f[2]);}else o.frequency.value=f;o.start(a);o.stop(b);return o;};
+    const noise=sec=>{const b=c.createBuffer(1,Math.max(1,c.sampleRate*sec|0),c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const n=c.createBufferSource();n.buffer=b;return n;};
+    const lowpass=(f0,f1,t1,q)=>{const f=c.createBiquadFilter();f.type='lowpass';f.Q.value=q||.7;f.frequency.setValueAtTime(f0,t0);if(f1)f.frequency.exponentialRampToValueAtTime(f1,t1);return f;};
+    // 만든 잔향(2.5초 합성 임펄스)
+    const rv=c.createConvolver(),len=c.sampleRate*2.5|0,ib=c.createBuffer(2,len,c.sampleRate);
+    for(let ch=0;ch<2;ch++){const d=ib.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
+    rv.buffer=ib;const wet=c.createGain();wet.gain.value=.4;rv.connect(wet);wet.connect(comp);
+    // ① 서브 베이스 사인 55→32Hz, 0~2.2초 부풀기
+    osc('sine',[55,32,t0+2.2],t0,t0+2.7).connect(gain([[t0,0],[t0+1.9,.55],[t0+2.6,.001,1]]));
+    // ② 톱니 2개(±7센트) → 저역 필터 900→120Hz(끌려 드는 울림)
+    const lp=lowpass(900,120,t0+2.2,5);lp.connect(gain([[t0,0],[t0+.7,.1],[t0+2.1,.14],[t0+2.5,.001,1]]));
+    [-7,7].forEach(dt=>{const o=osc('sawtooth',55,t0,t0+2.6);o.detune.value=dt;o.connect(lp);});
+    // ③ 저역 걸린 잡음 휘익, 점점 커짐
+    const n1=noise(2.5),nf=lowpass(250,1000,t0+2.25,1.2);n1.connect(nf);nf.connect(gain([[t0,0],[t0+2.2,.2],[t0+2.35,0]]));n1.start(t0);
+    // ④ 달 도착 쿵: 사인 70→28Hz 0.6초 + 짧은 잡음, 둘 다 잔향으로도
+    osc('sine',[70,28,T0+.6],T0,T0+.7).connect(gain([[T0,0],[T0+.012,.95],[T0+.6,.001,1]],[comp,rv]));
+    const n2=noise(.2),nf2=c.createBiquadFilter();nf2.type='lowpass';nf2.frequency.value=1400;n2.connect(nf2);nf2.connect(gain([[T0,0],[T0+.005,.4],[T0+.14,.001,1]],[comp,rv]));n2.start(T0);
+    // ⑤ 낮은 5도 화음 꼬리(55·82Hz) 3초 감쇠
+    [[55,.16],[82.4,.09]].forEach(([f,v])=>osc('sine',f,T0,T0+3.1).connect(gain([[T0,0],[T0+.1,v],[T0+3,.001,1]],[comp,rv])));
+    return {stop(sec){try{const t=c.currentTime;out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(out.gain.value,t);out.gain.linearRampToValueAtTime(0,t+sec);setTimeout(()=>{try{c.close();}catch(e){}},sec*1000+150);}catch(e){}}};
+  }catch(e){try{c.close();}catch(_){}return null;}
+}
+/** 인트로를 띄운다. force=true(로고 클릭)면 꺼 둬도 한 번 보인다. 닫히면(1.2초 페이드 뒤) 풀리는 Promise. */
+function playIntro(force){
+  if(!force&&!introOn)return Promise.resolve();
+  if(typeof document.createElement!=='function')return Promise.resolve(); // DOM 없는 곳(시험 환경)
+  if(introEnd)introEnd(true);
+  const el=document.createElement('div');el.id='gIntro';el.setAttribute('role','dialog');el.setAttribute('aria-label','Gravity');
+  el.innerHTML=`<div class="wrap">${introSvg()}<div class="gi-name">Gravity<small>${esc(tr(T('봇 스폰 · 장비','Bot spawns · loadouts')))}</small></div></div>`
+    +`<div class="gi-foot"><span>${esc(tr(T('누르면 건너뜁니다','Click to skip')))}</span><button type="button" data-gi="never">${esc(tr(T('다음부터 인트로 안 보기','Don’t show the intro again')))}</button></div>`;
+  document.body.append(el);introBox=el;
+  const snd=introSound();let done=false,res;const p=new Promise(r=>{res=r;});
+  const finish=()=>{if(introBox===el){introBox=null;introEnd=null;}el.remove();res();};
+  const end=fast=>{if(done)return;done=true;timers.forEach(clearTimeout);if(snd)snd.stop(fast?.4:1.5);
+    if(fast===true){finish();return;}
+    el.style.pointerEvents='none';
+    if(typeof el.animate==='function')el.animate([{opacity:1},{opacity:0}],{duration:1200,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});else el.style.opacity='0';
+    setTimeout(finish,1250);};
+  introEnd=end;
+  const timers=[setTimeout(end,5600),setTimeout(end,8750)]; // 보통 5.6초에 페이드, 무슨 일이 있어도 10초 안에 사라짐
+  const show=(sel,delay,dur)=>{const n=el.querySelector(sel);if(!n)return;if(typeof n.animate==='function')n.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:dur,delay,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'});else n.style.opacity='1';};
+  show('.gi-foot',700,600);show('.gi-name',2100,900);
+  const go=()=>el.querySelectorAll('[data-at]').forEach(x=>{try{x.beginElementAt(+x.getAttribute('data-at'));}catch(e){}});
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(go);else go();
+  el.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-gi]');if(e.stopPropagation)e.stopPropagation();
+    if(b&&b.dataset.gi==='never'){introOn=false;writeLocal(INTRO_KEY,'off');syncIntroBtn();toast(tr(T('인트로를 껐습니다. 머리 줄 인트로 버튼으로 다시 켭니다.','Intro off. Turn it back on with the Intro button at the top.')));}
+    end();});
+  return p;
+}
+document.addEventListener('keydown',e=>{if(!introEnd)return;const t=e.target;if(t&&t.closest&&t.closest('#gIntro button'))return;if(e.key==='Escape'||e.key==='Enter'||e.key===' '){if(e.preventDefault)e.preventDefault();introEnd();}});
+{const br=document.querySelector('.appbar .brand');if(br&&br.addEventListener)br.addEventListener('click',()=>playIntro(true));}
 /* ---------- 1.2.0 첫 방문 투어 5단계(시안 mock2 '첫 방문 투어') ----------
    인트로 뒤 한 번(gravity.tour가 '1.2.0'이 아니면: 새 사용자 + 1.2.0으로 올린 사람), 머리 줄 ? 버튼으로 다시.
    투어 동안만 쉬움 모드·시작하기로 보여 주고, 닫으면 원래 모드·페이지로 돌린다(사용자 설정을 바꾸지 않음). */
@@ -4231,6 +4320,7 @@ function openTour(){
 document.addEventListener('keydown',e=>{if(tourBox&&e.key==='Escape')closeTour();});
 if(typeof window.addEventListener==='function')window.addEventListener('resize',()=>{if(tourBox)drawTour();});
 async function boot(){
+  const ip=playIntro(false);
   try{
     const F=DEMO?demoFetch:fetch,[mr,sr,lr,lb]=await Promise.all([F('api/meta'),F('api/state'),F('api/lastraid').catch(()=>null),F('api/library').catch(()=>null)]);
     try{const L=lb&&lb.ok?(await lb.json()).library:null;if(L){customPresets=(L.raid||[]).filter(p=>p&&p.snap);customTierPresets=(L.gear||[]).filter(p=>p&&Array.isArray(p.tiers)&&p.tiers.length===7);customSpawnPresets=(L.spawn||[]).filter(p=>p&&p.data);libReady=true;}else libLoadErr=lb?'HTTP '+lb.status:'no response';}catch(e){libLoadErr=String(e.message||e);}
@@ -4242,7 +4332,7 @@ async function boot(){
     saved=clone(state);serverWarn=st.loadWarning||'';libSaved=JSON.stringify(libObj());
   }catch(e){serverErr=String(e.message||e);}
   render();
-  maybeTour();
+  if(introBox)ip.then(maybeTour);else maybeTour();
   if(serverMeta&&!DEMO){loadCatalog();loadLangs();}else if(lang!=='ko'&&lang!=='en'){lang='en';render();}
   if(serverMeta&&!DEMO&&typeof setInterval==='function')setInterval(pollClientLink,10000);
 }
