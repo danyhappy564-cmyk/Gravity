@@ -110,11 +110,11 @@ select:focus{border-color:var(--primary)}
 @keyframes gvTrackRing{0%{box-shadow:0 0 0 0 #6ea8ff77}100%{box-shadow:0 0 0 7px #6ea8ff00}}
 @keyframes gvTrackIn{from{filter:saturate(0) brightness(.7)}to{filter:none}}
 main.navin>.crumb,main.navin>.head,main.navin .tabs{animation:gvFade .25s ease both}
-main.navin .stack>*,main.navin .grid>*,main.navin .bigtiles>*,main.navin .mapgrid>*{animation:gvSettle .34s cubic-bezier(.2,.7,.3,1) both}
-main.navin .stack>*:nth-child(2),main.navin .grid>*:nth-child(2),main.navin .bigtiles>*:nth-child(2),main.navin .mapgrid>*:nth-child(2){animation-delay:.05s}
-main.navin .stack>*:nth-child(3),main.navin .grid>*:nth-child(3),main.navin .bigtiles>*:nth-child(3),main.navin .mapgrid>*:nth-child(3){animation-delay:.1s}
-main.navin .stack>*:nth-child(4),main.navin .grid>*:nth-child(4),main.navin .bigtiles>*:nth-child(4),main.navin .mapgrid>*:nth-child(4){animation-delay:.15s}
-main.navin .stack>*:nth-child(n+5),main.navin .grid>*:nth-child(n+5),main.navin .mapgrid>*:nth-child(n+5){animation-delay:.2s}
+main.navin .stack>*,main.navin .grid>*,main.navin .bigtiles>*{animation:gvSettle .34s cubic-bezier(.2,.7,.3,1) both}
+main.navin .stack>*:nth-child(2),main.navin .grid>*:nth-child(2),main.navin .bigtiles>*:nth-child(2){animation-delay:.05s}
+main.navin .stack>*:nth-child(3),main.navin .grid>*:nth-child(3),main.navin .bigtiles>*:nth-child(3){animation-delay:.1s}
+main.navin .stack>*:nth-child(4),main.navin .grid>*:nth-child(4),main.navin .bigtiles>*:nth-child(4){animation-delay:.15s}
+main.navin .stack>*:nth-child(n+5),main.navin .grid>*:nth-child(n+5){animation-delay:.2s}
 main.navin .list button,main.navin .needrow,main.navin .pk-row,main.navin .qb,main.navin .sp-row,main.navin .faq-item{animation:gvSettle .28s ease both}
 main.navin .list button:nth-child(n+4),main.navin .qb:nth-child(n+4),main.navin .faq-item:nth-child(n+4){animation-delay:.06s}
 main.navin .list button:nth-child(n+8),main.navin .qb:nth-child(n+8),main.navin .faq-item:nth-child(n+8){animation-delay:.12s}
@@ -124,9 +124,9 @@ main.navin .tl svg{animation:gvFade .45s ease both}
 .tlpop,.needs-dlg,.toast,.ovrask{animation:gvPop .2s cubic-bezier(.2,.7,.3,1) both}
 details[open]>:not(summary){animation:gvSettle .26s ease both}
 .seg button,.tabs button,.tog button,.chipbtn,.tseg button{position:relative}
-.btn,.mini-btn,.chipbtn,.seg button,.tabs button,.tog button,.list button,.bigtile,.mapcard{transition:transform .12s ease,background .18s,border-color .18s,color .18s,box-shadow .18s}
+.btn,.mini-btn,.chipbtn,.seg button,.tabs button,.tog button,.list button,.bigtile{transition:transform .12s ease,background .18s,border-color .18s,color .18s,box-shadow .18s}
 .btn:active,.mini-btn:active,.chipbtn:active,.seg button:active,.tog button:active{transform:scale(.95)}
-.mapcard:hover,.bigtile:hover{transform:translateY(-2px)}
+.bigtile:hover{transform:translateY(-2px)}
 .notice.warn{border-left:3px solid var(--amber)}
 .notice.warn.fresh{animation:gvWarnIn .5s ease both,gvWarnGlow 1.3s ease-in-out .5s 3}
 .captip.fresh{animation:gvWarnIn .5s ease both,gvWarnGlow 1.3s ease-in-out .5s 3}
@@ -382,20 +382,17 @@ body.easy .adv{display:none!important}
 .modrow2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px dashed #1e2733}
 .modrow2:first-of-type{border-top:0}
 .modrow2 b{display:block;font-size:14px}.modrow2 small{color:var(--muted);font-size:12px}
-.mapgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.mapcard{text-align:left;border:1px solid #1f2835;border-radius:14px;padding:14px;background:linear-gradient(180deg,#141a24,#0f141c);transition:border-color .2s}
-.mapcard:hover{border-color:#6ea8ff88}
-.mc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.mc-h b{font-size:15px}
-.mc-n{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.mc-n span,.mc-n .mcj{background:#0c1119;border:1px solid var(--line);border-radius:9px;padding:6px 8px}
-.mc-n .mcj{color:inherit;font:inherit;text-align:left;cursor:pointer}.mc-n .mcj:hover{border-color:var(--gold)}
-.mc-n em{display:block;font-style:normal;font-size:16px;font-weight:700}
-.mc-n small{color:var(--muted);font-size:10.5px}
-.mc-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:11.5px;color:var(--gold);min-height:18px}
+.maptable th small{display:block;font-weight:400;font-size:10.5px;letter-spacing:0;color:var(--dim)}
+.maptable td{padding:7px 10px}.maptable .num{font-variant-numeric:tabular-nums}
+.maprow{cursor:pointer}.maprow:hover td{background:#6ea8ff0d}.maprow:focus-visible{outline:2px solid #6ea8ff;outline-offset:-2px}
+.mt-name b{font-size:14px;font-weight:600;white-space:nowrap}
+.maptable .mcj{background:none;border:0;border-radius:6px;padding:3px 6px;margin:-3px -6px;color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.maptable .mcj:hover{background:#e8b04b1a;color:var(--gold)}
+.mt-src{display:block;color:var(--dim);font-size:10.5px;margin-top:2px}
+.mt-boss{color:var(--gold);font-size:12px;line-height:1.7}.mt-boss span{white-space:nowrap;margin-right:10px}.mt-boss em{font-style:normal;color:#f3d79a;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.maptw{border:0;overflow:visible}.maptable thead{display:none}.maptable,.maptable tbody{display:block}.maprow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}.maprow td{display:block;padding:0;border:0}.maprow:hover td{background:none}.maprow .mt-name{grid-column:1/3}.maprow .mt-style{grid-column:3;text-align:right}.maprow .mt-boss{grid-column:1/-1}.maprow .num{text-align:left}.maprow .num::before,.maprow .mt-boss::before{content:attr(data-l);display:block;color:var(--dim);font-size:10.5px;font-weight:400}}
 .tl{padding:10px 8px 6px}
 @media(max-width:1100px){.bigtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.mapcard{cursor:pointer}
 .stylebtn{cursor:pointer;font:inherit;font-size:11px}
 .stylebtn:hover{filter:brightness(1.25);box-shadow:0 0 0 1px currentColor inset}
 .irow{display:grid;grid-template-columns:minmax(150px,1fr) auto auto auto 110px 44px 64px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed #1e2733}
@@ -557,6 +554,7 @@ body.tdrag .brow,body.tdrag .bg-h{background:#6ea8ff08}
 #gTour{position:fixed;inset:0;z-index:9000;pointer-events:none}
 #gTour .hole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,7,11,.78);outline:2px solid var(--primary);outline-offset:4px;transition:left .35s cubic-bezier(.16,1,.3,1),top .35s cubic-bezier(.16,1,.3,1),width .35s cubic-bezier(.16,1,.3,1),height .35s cubic-bezier(.16,1,.3,1)}
 #gTour .hole.empty{outline-style:dashed}
+#gTour.follow .hole{transition:none}
 #gTour .card{position:fixed;width:330px;max-width:calc(100vw - 24px);pointer-events:auto;background:var(--raised);border:1px solid var(--line-2);border-radius:14px;padding:16px 18px;box-shadow:0 12px 32px rgba(0,0,0,.6)}
 #gTour h3{margin:0 0 6px;font-size:15px}
 #gTour p{margin:0 0 14px;color:var(--muted);line-height:1.6;font-size:13px}
@@ -1688,10 +1686,17 @@ function gearTierModeCtl(){return choice('gear.tierMode',T('① 봇 티어 정�
       ['level','⇅',T('레벨 따라가기 (기본)','Follow level (default)'),T('봇 레벨이 속한 티어를 그대로 씁니다. 레벨 66 봇은 항상 T7.','Uses the tier of the bot’s level. A level-66 bot is always T7.')],['mixed','⤨',T('레벨 + 섞기 표','Level + mix table'),T('봇 레벨의 티어에서 시작해, 바로 아래 섞기 표 비율대로 다른 티어가 나올 수 있습니다. ‘봇 레벨 기준’의 위아래 숫자(봇 레벨 폭)와는 다른 표입니다. 표에 따라 레벨 높은 봇이 낮은 티어로 나올 수 있습니다.','Starts from the level’s tier, then the mix table right below may give another tier. This is not the above/below numbers in ‘Bot level rules’ (those set the bot level spread). Depending on the table, a high-level bot can come out low-tier.')],['fixed','▣',T('고정 티어','Fixed tier'),T('레벨과 상관없이 모든 봇이 같은 티어.','One tier for every bot.')]]);}
 function gearTierRangeCtl(){return seg('gear.tierRange',T('② 장비 고르기 — 그 티어 봇이 입을 장비','② Pick gear — what that tier wears'),T('①에서 정한 봇 티어로 어느 티어 장비를 입을지 정합니다. ‘한 티어 아래까지’(Gravity 자동 기본): T5 봇이 T4~T5 장비. ‘봇 티어 장비만’(Live-like 기본): T5 봇은 T5 장비 한 벌. ‘아래 티어 전부’: T1~T5, 낮을수록 드묾. 고를 장비가 3개도 안 되면 바로 아래 티어를 보태고, 장비 표·프리셋 표에 직접 넣은 아이템은 표대로 나옵니다.','Which gear tiers the bot tier from ① wears. ‘Down one tier’ (Gravity auto default): a T5 bot wears T4–T5. ‘Bot tier only’ (Live-like default): a full T5 set. ‘All lower tiers’: T1–T5, lower rarer. If fewer than 3 items fit, the tier below is added; items placed in a gear or preset table follow the table.'),[['exact',T('봇 티어 장비만','Bot tier only')],['near',T('한 티어 아래까지','Down one tier')],['all',T('아래 티어 전부 (드물게)','All lower tiers (rarer)')]]);}
 function modsOnCtl(){return sw('mods.on',T('모드 무기 · 장비 · 부품을 봇에게 쓰기','Let bots use mod weapons, gear and parts'),T('새로 설치하면 꺼져 있습니다. 끄면 다른 모드가 추가한 무기·장비·부품을 봇이 쓰지 않습니다(PackNStrap 벨트는 아래 벨트 설정을 따름).','Off on a fresh install. When off, bots never use weapons, gear or parts added by other mods (PackNStrap belts follow the belt setting below).'));}
-function dashMapCards(est){return est.map(([m,e])=>{const o=state.maps[m.id],st={waves:[T('웨이브','Waves'),'blue'],infinite:[T('무한 보충','Endless'),'gold'],start:[T('시작만','Start only'),'']}[o.style];
-    return `<div class="mapcard" data-gomap="${m.id}" role="link" tabindex="0"><div class="mc-h"><b>${tr(m.name)}</b><button class="pill ${st[1]} stylebtn" data-cyclestyle="${m.id}" title="${tr(T('눌러서 이 맵 스폰 방식 바꾸기','Click to change this map’s spawn style'))}">${tr(st[0])} ⇄</button></div>
-     <div class="mc-n"><button class="mcj" data-jump="maps.${m.id}.startPmcPct" title="${esc(tr(T('시작 PMC 비율로','Go to starting PMC share')))}"><em>${e?e.pmin+'–'+e.pmax:'—'}</em><small>PMC</small></button><button class="mcj" data-jump="maps.${m.id}.scav.softCap" title="${esc(tr(T('스캐브 소프트 캡으로','Go to scav soft cap')))}"><em>${e?e.smin+'–'+e.smax:'—'}</em><small>${tr(T('스캐브','Scavs'))}</small></button><button class="mcj" data-jump="${state.spawn.raid.mode==='detect'?'spawn.raid.mode':'maps.'+m.id+'.raidSet'}"><em>${raidOf(m)}</em><small>${tr(T('분','min'))}${m.src&&state.spawn.raid.mode==='detect'?' · '+m.src:''}</small></button></div>
-     <div class="mc-b">${e&&e.bosses.length?e.bosses.slice(0,2).map(b=>`<span>★ ${tr(b.name)} ${bossChance(b,m.id)}%</span>`).join('')+(e.bosses.length>2?`<span>+${e.bosses.length-2}</span>`:''):`<span class="muted">${tr(T('보스 없음','No bosses'))}</span>`}</div></div>`;}).join('');}
+function dashMapCards(est){const detect=state.spawn.raid.mode==='detect',
+    th=(l,s,c)=>`<th${c?' class="'+c+'"':''}>${tr(l)}${s?`<small>${tr(s)}</small>`:''}</th>`;
+  const rows=est.map(([m,e])=>{const o=state.maps[m.id],st={waves:[T('웨이브','Waves'),'blue'],infinite:[T('무한 보충','Endless'),'gold'],start:[T('시작만','Start only'),'']}[o.style];
+    const bs=e&&e.bosses.length?e.bosses.map(b=>`<span>★ ${tr(b.name)} <em>${bossChance(b,m.id)}%</em></span>`).join(' '):`<span class="muted">${tr(T('없음','None'))}</span>`;
+    return `<tr class="maprow" data-gomap="${m.id}" role="link" tabindex="0" title="${esc(tr(T('눌러서 이 맵 설정 열기','Click to open this map')))}"><td class="mt-name" data-l=""><b>${tr(m.name)}</b></td>
+     <td class="mt-style" data-l="${esc(tr(T('스폰 방식','Spawn style')))}"><button class="pill ${st[1]} stylebtn" data-cyclestyle="${m.id}" title="${tr(T('눌러서 이 맵 스폰 방식 바꾸기','Click to change this map’s spawn style'))}">${tr(st[0])} ⇄</button></td>
+     <td class="num" data-l="PMC"><button class="mcj" data-jump="maps.${m.id}.startPmcPct" title="${esc(tr(T('시작 PMC 비율로','Go to starting PMC share')))}">${e?e.pmin+'–'+e.pmax:'—'}</button></td>
+     <td class="num" data-l="${esc(tr(T('스캐브','Scavs')))}"><button class="mcj" data-jump="maps.${m.id}.scav.softCap" title="${esc(tr(T('스캐브 소프트 캡으로','Go to scav soft cap')))}">${e?e.smin+'–'+e.smax:'—'}</button></td>
+     <td class="num" data-l="${esc(tr(T('레이드','Raid')))}"><button class="mcj" data-jump="${detect?'spawn.raid.mode':'maps.'+m.id+'.raidSet'}">${raidOf(m)}${tr(T('분',' min'))}</button>${m.src&&detect?`<small class="mt-src">${esc(m.src)}</small>`:''}</td>
+     <td class="mt-boss" data-l="${esc(tr(T('보스','Bosses')))}">${bs}</td></tr>`;}).join('');
+  return `<div class="tw maptw"><table class="maptable"><thead><tr>${th(T('맵','Map'))}${th(T('스폰 방식','Spawn style'))}${th('PMC',T('한 판 예상','per raid'),'num')}${th(T('스캐브','Scavs'),T('한 판 예상','per raid'),'num')}${th(T('레이드 시간','Raid time'),'','num')}${th(T('보스 · 등장 확률','Bosses · chance'))}</tr></thead><tbody>${rows}</tbody></table></div>`;}
 /* ===== 1.2.0 쉬움 메뉴: 쉬움 모드에서만 위에 5개(시작하기·한눈에·레이드·장비·저장 · 백업), 나머지 15화면은 '고급 설정' 접기 안(위와 겹치는 빠른 설정·한눈에는 뺌, 사용자 12-05) ===== */
 const NAV_EASY_IC={start:'<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>',overview:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',raid:'<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',gear:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>',save:'<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>'};
 /** 쉬움 전용 화면 → 고급 모드에서 갈 원래 화면 */
@@ -1710,13 +1715,13 @@ function quickLevelName(id){const q=quickDef(id),c=quickLevel(id);return c<0?tr(
 function easyStepRow(ids){return `<div class="easy-steps">${ids.map(id=>{const q=quickDef(id);return `<span class="easy-step"><small class="muted">${tr(q.label)}</small><b>${esc(quickLevelName(id))}</b></span>`;}).join('')}<button class="mini-btn" data-nav="quick">${tr(T('바꾸기 → 시작하기','Change → Start here'))}</button></div>`;}
 P.easyRaid={desc:T('맵마다 봇이 얼마나 나오는지, 보스가 얼마나 자주 나오는지 봅니다. 세부 값은 고급 설정의 스폰·보스에서 고칩니다.','How many bots each map gets and how often bosses show up. Fine-tune under Advanced › Spawns and Bosses.'),render(){
   const est=MAPS.map(m=>[m,estimate(m)]),c=state.bossCommon;
-  return `<div class="stack">${card(T('지금 단계','Current steps'),easyStepRow(['bots','cap','boss']),{icon:'↯',nofold:true})}
-   ${card(T('맵','Maps'),`<p class="muted small">${tr(T('카드를 누르면 그 맵 설정으로 갑니다. 오른쪽 위 표시를 누르면 그 맵의 스폰 방식이 바뀝니다.','Click a card to open that map. Click the badge at the top right to change that map’s spawn style.'))}</p><div class="mapgrid">${dashMapCards(est)}</div>`,{icon:'⌁',nofold:true})}
+  return `<div class="stack">${card(T('설정한 값','Your settings'),easyStepRow(['bots','cap','boss']),{icon:'↯',nofold:true})}
+   ${card(T('맵','Maps'),`<p class="muted small">${tr(T('PMC·스캐브는 레이드 한 판 동안 나올 예상 인원(적게–많게)입니다. 줄을 누르면 그 맵 설정으로, 숫자를 누르면 그 값을 고치는 칸으로 갑니다. 스폰 방식 표시를 누르면 방식이 바뀝니다.','PMC and scav numbers are the expected head count for one raid (low–high). Click a row to open that map, a number to jump to the value behind it, or the spawn-style badge to change it.'))}</p>${dashMapCards(est)}`,{icon:'⌁',nofold:true})}
    ${card(T('보스','Bosses'),sw('bossCommon.on',T('모든 보스에 같은 확률','One chance for all'),T('즈랴치처럼 항상 나오는 보스는 제외.','Excludes always-on bosses.'))+slider('bossCommon.chance',T('공통 확률','Shared chance'),'',{dis:!c.on})+`<div class="chips" style="margin-top:8px"><button class="mini-btn" data-nav="bosses">${tr(T('보스마다 따로 정하기 (고급)','Set each boss (advanced)'))} ▷</button></div>`,{icon:'★',nofold:true})}</div>`;}};
 P.easyGear={desc:T('봇이 몇 티어 장비를 입는지 정합니다. 아이템별 티어·블랙리스트·봇별 표는 고급 설정의 장비에서 고칩니다.','Which gear tier bots wear. Item tiers, blacklist and per-bot tables live under Advanced › Gear.'),render(){
   const sel=ROLES.filter(r=>['usec','bear','scav'].includes(r.id)),rest=ROLES.filter(r=>!sel.includes(r)),on=rest.filter(r=>state.roles[r.id].on).length;
   const roleSw=r=>sw('roles.'+r.id+'.on',T(r.name.ko+' — Gravity 장비',r.name.en+' — Gravity gear'));
-  return `<div class="stack">${card(T('지금 단계','Current step'),easyStepRow(['gear'])+`<div class="small muted" style="margin-top:10px">${fmt(tr(T('Lv {l}인 내가 만나는 PMC 티어','PMC tiers I meet at Lv {l}')),{l:lvPrev})}</div>${distBar(tierDist(lvPrev,'pmc'))}`,{icon:'◇',nofold:true})}
+  return `<div class="stack">${card(T('설정한 값','Your setting'),easyStepRow(['gear'])+`<div class="small muted" style="margin-top:10px">${fmt(tr(T('Lv {l}인 내가 만나는 PMC 티어','PMC tiers I meet at Lv {l}')),{l:lvPrev})}</div>${distBar(tierDist(lvPrev,'pmc'))}`,{icon:'◇',nofold:true})}
    ${card(T('티어 정하기','Tier rules'),gearTierModeCtl()+slider('gear.fixedTier',T('고정 티어','Fixed tier'),'',{min:1,max:7,unit:'',dis:state.gear.tierMode!=='fixed'})+gearTierRangeCtl(),{icon:'◇',nofold:true})}
    <div class="grid g2">${card(T('봇','Bots'),sel.map(roleSw).join('')+`<details class="qvals"><summary class="small muted">${fmt(tr(T('다른 봇 {n}종 (켜짐 {k})','{n} other bot types ({k} on)')),{n:rest.length,k:on})}</summary>${rest.map(roleSw).join('')}</details>`,{icon:'☰',nofold:true})}
    ${card(T('모드 아이템','Mod items'),modsOnCtl()+`<div class="chips" style="margin-top:8px"><button class="mini-btn" data-nav="items">${tr(T('모드 아이템 자세히 (고급)','Mod item details (advanced)'))} ▷</button></div>`,{icon:'▤',nofold:true})}</div></div>`;}};
@@ -1907,7 +1912,7 @@ P.quick={desc:T('자주 바꾸는 값을 단계 버튼 몇 개로 한 번에 맞
       <details class="qvals"><summary class="small muted">${fmt(tr(T('이 버튼이 바꾸는 값 {n}개','What this changes: {n} value(s)')),{n:paths.length})}</summary><ul class="small">${list}</ul></details>`,{icon:q.icon,desc:q.desc,nofold:true});};
   const step=(n,t)=>mode==='easy'?`<div class="sub easy-h"><span class="easy-n">${n}</span>${tr(t)}</div>`:'';
   return `<div class="stack">${step(1,T('프리셋 고르기','Pick a preset'))}${pre}${step(2,T('강도 맞추기','Tune the intensity'))}${qExpect()}<div class="grid g2">${QUICK.map(row).join('')}</div>${step(3,T('저장하기','Save'))}${mode==='easy'?`<p class="muted small">${tr(T('바꾼 값은 화면 아래 저장 막대에서 저장합니다. 파일로 남기려면 저장 · 백업으로 가십시오.','Save from the bar at the bottom of the screen. To keep a file, go to Save & backup.'))} <button class="mini-btn" data-nav="presets">${tr(T('저장 · 백업','Save & backup'))} ▷</button></p>`:''}</div>`;}};
-P.dashboard={desc:T('지금 설정이 레이드에서 어떻게 보일지 요약합니다. 맵 카드를 누르면 그 맵 설정으로 갑니다.','A summary of how raids will play. Click a map card to edit it.'),render(){
+P.dashboard={desc:T('지금 설정이 레이드에서 어떻게 보일지 요약합니다. 맵 표의 줄을 누르면 그 맵 설정으로 갑니다.','A summary of how raids will play. Click a row in the map table to edit that map.'),render(){
   const est=MAPS.map(m=>[m,estimate(m)]),cnt=k=>MAPS.filter(m=>state.maps[m.id].style===k).length;
   const avg=est.filter(([,e])=>e).map(([,e])=>(e.pmin+e.pmax)/2),avgP=avg.length?Math.round(avg.reduce((a,b)=>a+b,0)/avg.length):0;
   const tile=(v,l,sub,col,nav)=>`<button class="bigtile" style="--c:${col}" ${nav?`data-nav="${nav}"`:''}><b>${v}</b><span>${tr(l)}</span><small>${sub}</small></button>`;
@@ -1921,8 +1926,8 @@ P.dashboard={desc:T('지금 설정이 레이드에서 어떻게 보일지 요약
     ${tile(BOSSES.filter(b=>state.bosses[b.id].on).length+'/'+BOSSES.length,T('켜진 보스','Bosses on'),state.bossCommon.on?tr(T('공통 확률','shared chance'))+' '+state.bossCommon.chance+'%':tr(T('보스별 확률','per-boss chance')),'#e8b04b','bosses')}</div>
    <div class="grid g2">${card(T('모듈','Modules'),modRow('spawn',T('스폰 모듈','Spawn module'),T('끄면 SPT 기본 스폰','Off = SPT default spawns'))+modRow('gear',T('장비 모듈','Loadout module'),T('끄면 SPT 기본 장비','Off = SPT default gear')),{icon:'◈'})}
    ${card(T('함께 쓰는 모드','Detected mods'),`<div class="chips">${detectedMods().map(n=>pill('✓ '+esc(n),'good')).join('')||`<span class="muted small">${tr(T('없음','None'))}</span>`}${qbDemo?pill('Questing Bots',state.compat.lockWithQuestingBots?'bad':'warn'):''}${isbOn()?pill('! ISB Special Forces → '+tr(T('일부 겹침','partly overlaps')),'warn'):''}${abpsDemo?pill('✕ ABPS → '+tr(T('스폰 꺼짐','spawns off')),'bad'):''}${apbsDemo?pill('✕ APBS → '+tr(T('장비 꺼짐','loadouts off')),'bad'):''}</div><p class="muted small" style="margin-top:10px">${tr(T('겹치는 기능은 자동으로 비켜 갑니다. 자세한 내용은 호환 · 진단.','Overlapping features step aside automatically. See Compatibility.'))}</p>`,{icon:'⊙',right:`<button class="mini-btn" data-nav="diag">${tr(T('자세히','Details'))} →</button>`})}</div>
-   ${card(T('스폰 방식 한 번에 바꾸기','Set spawn style for all maps'),`<div class="choice c3">${[['waves','⌁',T('웨이브','Waves'),T('정해진 간격으로 무리 지어 들어옵니다.','Groups arrive at intervals.')],['infinite','∞',T('무한 보충','Endless refill'),T('동시 상한까지 계속 채웁니다.','Keeps filling up to the cap.')],['start','▶',T('시작 스폰만','Start spawns only'),T('레이드 시작 때만 넣습니다.','Spawns once at raid start.')]].map(([v,ic,l,d])=>{const n=MAPS.filter(m=>state.maps[m.id].style===v).length;return `<button class="opt ${n===MAPS.length?'on':''}" data-allstyle="${v}"><span class="oi">${ic}</span><b>${tr(l)} <small class="muted">· ${n}/${MAPS.length}</small></b><small>${tr(d)}</small></button>`;}).join('')}</div><p class="muted small" style="margin-top:10px">${tr(T('누르면 13개 맵 전부 그 방식이 됩니다. 맵마다 다르게 하려면 아래 맵 카드 오른쪽 위 방식 표시를 누르세요.','Applies to all 13 maps. To vary per map, click the style tag on each map card.'))}</p>`,{icon:'⇄',cls:abpsDemo?'off':''})}
-   <div class="sub" style="margin-top:4px">${tr(T('맵','MAPS'))}</div><div class="mapgrid">${cards}</div></div>`;}};
+   ${card(T('스폰 방식 한 번에 바꾸기','Set spawn style for all maps'),`<div class="choice c3">${[['waves','⌁',T('웨이브','Waves'),T('정해진 간격으로 무리 지어 들어옵니다.','Groups arrive at intervals.')],['infinite','∞',T('무한 보충','Endless refill'),T('동시 상한까지 계속 채웁니다.','Keeps filling up to the cap.')],['start','▶',T('시작 스폰만','Start spawns only'),T('레이드 시작 때만 넣습니다.','Spawns once at raid start.')]].map(([v,ic,l,d])=>{const n=MAPS.filter(m=>state.maps[m.id].style===v).length;return `<button class="opt ${n===MAPS.length?'on':''}" data-allstyle="${v}"><span class="oi">${ic}</span><b>${tr(l)} <small class="muted">· ${n}/${MAPS.length}</small></b><small>${tr(d)}</small></button>`;}).join('')}</div><p class="muted small" style="margin-top:10px">${tr(T('누르면 13개 맵 전부 그 방식이 됩니다. 맵마다 다르게 하려면 아래 맵 표의 스폰 방식 표시를 누르세요.','Applies to all 13 maps. To vary per map, click the style tag in the map table below.'))}</p>`,{icon:'⇄',cls:abpsDemo?'off':''})}
+   <div class="sub" style="margin-top:4px">${tr(T('맵','MAPS'))}</div>${cards}</div>`;}};
 function flowPath(mid,p){return mid&&cardFor(p)?localPath(mid,p):p;}
 function scopedControls(mid){
   // 1.1.4: 공통을 따르는 카드의 칸도 막지 않는다 — 바꾸면 writeSetting이 '이 맵만 / 모든 맵' 막대를 띄운다(ovrAsk).
@@ -3755,6 +3760,7 @@ document.addEventListener('keydown',e=>{const t=e.target,typing=t&&(/^(INPUT|TEX
     else if(e.key==='Enter'){e.preventDefault();navSearchGo(navCur);}else if(e.key==='Escape'){navQ='';t.value='';renderNavResults();t.blur();}return;}
   if((e.key==='/'&&!typing)||((e.ctrlKey||e.metaKey)&&(e.key==='k'||e.key==='K'))){const n=$('#navSearch');if(n){e.preventDefault();$('#drawer').classList.add('open');n.focus();n.select();}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();});
+document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t&&t.matches&&t.matches('[data-gomap]')){e.preventDefault();mapSel=t.dataset.gomap;page='spawn';spawnTab=mapSel;render();window.scrollTo(0,0);}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tFull){tFull=false;document.body.classList.remove('noscroll');render();}});
 /* 1.1.6 #106 애니메이션 켜기·끄기(기억). 저장값이 없으면 OS '동작 줄이기'를 따른다. */
 const ANIM_KEY='gravity.anim';
@@ -3774,7 +3780,7 @@ let animFlip='';
 function animNoteChange(el){if(el&&el.type==='checkbox'&&el.isConnected!==false&&el.dataset&&el.dataset.p)animFlip=el.dataset.p;}
 function animFlipMark(m){if(!animFlip||!m||!m.querySelector)return;const i=m.querySelector(`input[data-p="${animFlip}"]`);animFlip='';const w=i&&i.closest&&i.closest('.sw');if(w&&w.classList)w.classList.add('flip');}
 document.addEventListener('input',e=>animNoteChange(e.target),true);document.addEventListener('change',e=>animNoteChange(e.target),true);
-document.addEventListener('pointerdown',e=>{if(!animOn||e.button>0)return;const t=e.target&&e.target.closest&&e.target.closest('button,.sw,.bigtile,.mapcard,.tlc,summary,a.btn');if(t)gvDrop(e.clientX,e.clientY);},true);
+document.addEventListener('pointerdown',e=>{if(!animOn||e.button>0)return;const t=e.target&&e.target.closest&&e.target.closest('button,.sw,.bigtile,.maprow,.tlc,summary,a.btn');if(t)gvDrop(e.clientX,e.clientY);},true);
 function animAfter(){syncIntroBtn();{const tb=$('#tourBtn');if(tb&&tb.setAttribute){const t=tr(T('사용법 다시 보기','Show the guide again'));tb.setAttribute('aria-label',t);tb.setAttribute('title',t);}}const b=document.body;if(b&&b.classList)b.classList.toggle('noanim',!animOn);
   const ab=$('#animBtn');if(ab&&ab.classList){ab.classList.toggle('on',animOn);if(ab.setAttribute){ab.setAttribute('aria-pressed',String(animOn));ab.setAttribute('title',tr(animOn?T('애니메이션 끄기','Turn animations off'):T('애니메이션 켜기','Turn animations on')));}ab.innerHTML='✦<span class="animtxt"> '+esc(tr(animOn?T('모션','Motion'):T('모션 끔','Motion off')))+'</span>';}
   if(!animOn){animFlip='';return;}const m=$('#main');if(!m||!m.querySelectorAll)return;animFlipMark(m);
@@ -4296,22 +4302,29 @@ const STEPS=()=>[
 let tourI=0,tourBox=null,tourPrev=null;
 const tourDue=()=>readLocal(TOUR_KEY,'')!==TOUR_VER;
 function maybeTour(){if(tourDue())openTour();}
-function tourTarget([sel,,,up,empty]){
+function tourTarget([sel,,,up,empty],stay){
   if(empty){const sb=$('#savebar');if(sb&&!sb.hidden&&sb.getBoundingClientRect)return sb.getBoundingClientRect();const mn=$('#main');if(!mn||!mn.getBoundingClientRect)return null;const m=mn.getBoundingClientRect(),h=window.innerHeight||800;return {left:m.left+16,top:h-76,width:Math.min(m.width-32,900),height:56,bottom:h-20};}
   let el=document.querySelector(sel);if(el&&up&&el.closest)el=el.closest(up)||el;
-  if(!el||!el.getBoundingClientRect)return null;if(el.scrollIntoView)el.scrollIntoView({block:'center'});
+  if(!el||!el.getBoundingClientRect)return null;if(!stay&&el.scrollIntoView)el.scrollIntoView({block:'center'});
   const r=el.getBoundingClientRect();return r.width||r.height?r:null;
 }
 function drawTour(){
   if(!tourBox)return;const all=STEPS(),st=all[tourI],r=st&&tourTarget(st);
   if(!r){tourI++;if(tourI<all.length)return drawTour();return closeTour();}
   const hole=tourBox.querySelector('.hole'),card=tourBox.querySelector('.card'),last=tourI===all.length-1;
-  Object.assign(hole.style,{left:r.left-6+'px',top:r.top-6+'px',width:r.width+12+'px',height:r.height+12+'px'});hole.classList.toggle('empty',!!st[4]);
+  hole.classList.toggle('empty',!!st[4]);
   card.innerHTML=`<h3 id="gTourH">${tr(st[1])}</h3><p>${tr(st[2])}</p><div class="foot"><span class="dots" aria-label="${tourI+1} / ${all.length}">${all.map((_,i)=>`<i class="${i===tourI?'on':''}"></i>`).join('')}</span><button type="button" class="skip" data-tg="x">${tr(T('건너뛰기','Skip'))}</button>${tourI?`<button type="button" class="btn" data-tg="-1">${tr(T('이전','Back'))}</button>`:''}<button type="button" class="btn pri" data-tg="1">${last?tr(T('시작하기','Get started')):tr(T('다음','Next'))}</button></div>`;
-  const W=window.innerWidth||1200,H=window.innerHeight||800,below=r.bottom+16+180<H;
-  card.style.top=(below?r.bottom+16:Math.max(12,r.top-16-card.offsetHeight))+'px';card.style.left=Math.min(Math.max(12,r.left),W-Math.min(346,W-12))+'px';
+  placeTour(r);
   const go=card.querySelector('[data-tg="1"]');if(go&&go.focus)go.focus();
 }
+/** 강조 테두리·안내 창을 대상 칸 자리에 둔다. 스크롤하면 다시 불러 칸을 따라간다(창·테두리가 화면에 고정돼 칸과 떨어지던 것, 사용자 12-05). */
+function placeTour(r){if(!tourBox)return;const all=STEPS(),st=all[tourI];if(!r)r=st&&tourTarget(st,true);if(!r)return;
+  const hole=tourBox.querySelector('.hole'),card=tourBox.querySelector('.card');
+  Object.assign(hole.style,{left:r.left-6+'px',top:r.top-6+'px',width:r.width+12+'px',height:r.height+12+'px'});
+  const W=window.innerWidth||1200,H=window.innerHeight||800,below=r.bottom+16+180<H;
+  card.style.top=(below?r.bottom+16:Math.max(12,r.top-16-card.offsetHeight))+'px';card.style.left=Math.min(Math.max(12,r.left),W-Math.min(346,W-12))+'px';}
+let tourRaf=0,tourScrollT=0;
+if(typeof window.addEventListener==='function')window.addEventListener('scroll',()=>{if(!tourBox||tourRaf)return;tourBox.classList.add('follow');clearTimeout(tourScrollT);tourScrollT=setTimeout(()=>tourBox&&tourBox.classList.remove('follow'),200);tourRaf=requestAnimationFrame(()=>{tourRaf=0;placeTour();});},{passive:true,capture:true});
 function closeTour(){
   if(tourBox){tourBox.remove();tourBox=null;}writeLocal(TOUR_KEY,TOUR_VER);
   if(tourPrev){const pv=tourPrev;tourPrev=null;mode=pv.mode;if(pv.page!=='quick')selectPage(pv.page,pv.sub);else page='quick';rerender();if(pv.focus&&pv.focus.focus)pv.focus.focus();}
