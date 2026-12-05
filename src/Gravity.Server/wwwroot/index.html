@@ -1010,6 +1010,43 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 #nav{position:relative;z-index:0}
 .nav-glide{position:absolute;z-index:-1;pointer-events:none}
 #nav .nav-btn.on.glide-to{background:transparent;box-shadow:none}
+/* 티어 요약 개편(사용자 12-06 "수치가 한눈에 안 보임·닫기 없음"): 한 줄 = 칸 | 확률 | 종류 | 가장 많이 나오는 것, 칸마다 세로선, 묶음 접기 */
+.sumall{display:flex;justify-content:flex-end;gap:6px;margin:12px 0 2px}
+.sumsec{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#0c1119;overflow:hidden}
+.sumsec>summary{list-style:none;cursor:pointer;padding:10px 14px}.sumsec>summary::-webkit-details-marker{display:none}
+.sumsec>summary:hover{background:#111925}
+.sumsec>summary h3{margin:0}
+.sumsec .car{display:inline-block;width:12px;color:var(--muted);transition:transform .15s}
+.sumsec[open]>summary .car{transform:rotate(90deg)}
+.sumsec[open]>summary{border-bottom:1px solid var(--line-2)}
+.sumsec-in{padding:0 4px 4px}
+.sumsec-in>p,.sumsec-in>.chips,.sumsec-in>.partgrid{margin:10px}
+.sumrow>summary,.sumrow.head{grid-template-columns:minmax(96px,.8fr) 120px 52px minmax(0,2.4fr);gap:0;padding:0;align-items:stretch}
+.sumrow>summary>span,.sumrow.head>span{padding:7px 10px;border-right:1px solid var(--line);min-width:0;display:flex;flex-direction:column;justify-content:center}
+.sumrow>summary>span:last-child,.sumrow.head>span:last-child{border-right:0}
+.sumrow .c1{flex-direction:row;justify-content:flex-start;align-items:center;gap:2px}
+.sumrow .c3{text-align:center;align-items:center}
+.sumrow.head>span{text-align:center;align-items:center}
+.sumrow.head .c1,.sumrow.head .c4{align-items:flex-start;text-align:left}
+.sumrow .c4{grid-column:auto;padding-left:12px}
+.sumrow .c4 .top{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sumrow .c4>div{margin-top:2px;font-size:11.5px}
+.sumrow .c2>.muted{text-align:center}
+.spbar{display:flex;align-items:center;gap:6px}.spbar .sbar{flex:1;min-width:30px}.spbar b{min-width:36px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+.sumrow:last-child{border-bottom:0}
+.sumrow.head{margin:0}.sumsec>summary{margin:0}
+/* 왼쪽 메뉴 상자 셋(시작하기 파랑·고급 설정 보라·자주 묻는 질문 금색): 투명 바탕 → 왼쪽이 진한 그라데이션(사용자 12-06) */
+#nav .nav-btn[data-nav="quick"]{border:1px solid #6ea8ffb0;background:linear-gradient(100deg,#6ea8ff38,#6ea8ff0d 70%,#6ea8ff05);color:#d8e6ff;font-weight:600;margin:2px 0 6px}
+#nav .nav-btn[data-nav="quick"]:hover{background:linear-gradient(100deg,#6ea8ff4a,#6ea8ff16 70%,#6ea8ff08)}
+#nav .nav-btn[data-nav="quick"].on{background:linear-gradient(100deg,#6ea8ff55,#6ea8ff1c 70%,#6ea8ff0a);box-shadow:inset 3px 0 var(--primary)}
+#nav .nav-btn[data-nav="quick"] .ic{color:var(--primary);opacity:1}
+#navAdv>summary.nav-cap{background:linear-gradient(100deg,#a78bfa38,#a78bfa0d 70%,#a78bfa05)}
+#navAdv>summary.nav-cap:hover{background:linear-gradient(100deg,#a78bfa4a,#a78bfa16 70%,#a78bfa08)}
+#navAdv[open]>summary.nav-cap{background:linear-gradient(100deg,#a78bfa52,#a78bfa1a 70%,#a78bfa0a)}
+#nav .nav-faq{background:linear-gradient(100deg,#e8b04b38,#e8b04b0d 70%,#e8b04b05)}
+#nav .nav-faq:hover{background:linear-gradient(100deg,#e8b04b4a,#e8b04b16 70%,#e8b04b08)}
+#nav .nav-faq.on{background:linear-gradient(100deg,#e8b04b55,#e8b04b1c 70%,#e8b04b0a)}
+@media(max-width:700px){.sumrow>summary,.sumrow.head{grid-template-columns:minmax(0,1fr) 104px 44px}.sumrow .c4{grid-column:1/-1;border-top:1px solid var(--line);padding-left:28px}.sumrow.head .c4{display:none}}
 /* 시작하기 카드 안 구분선(사용자 12-06): 막대 줄 사이, 요약 숫자·막대 묶음 사이, "이 버튼이 바꾸는 값" 위 */
 .qbars,.qflow{gap:0}
 .qbars .qb,.qflow .qb{padding:5px 0;border-bottom:1px solid var(--line)}
@@ -1448,7 +1485,7 @@ const num=(p,min,max,o={})=>`<input type="number" min="${min}" max="${max}" step
 const flipBtn=(p,label,o={})=>`<button class="${get(p)?'on':''} ${o.cls||''}" data-flip="${p}" ${o.dis?'disabled':''}>${label}</button>`;
 let FOLD=null;const FOLD_OPEN=['Raid timeline','Preview','Bot tier','Gear pick','Level → tier result','Outfits (PMCs only)','Global']; // 티어 페이지 카드는 처음에 펼침(12-05)
 const card=(title,body,o={})=>{
-  if(FOLD&&!o.nofold&&title&&tr(title)){const key=FOLD+':'+(title&&title.en||tr(title)),open=readLocal('gravity.fold.'+key,FOLD_OPEN.includes(title&&title.en)||FOLD==='spec'?'1':'0')==='1'||body.includes('class="ovrask"'); // 1.1.4: 이 맵만/모든 맵 막대가 있으면 펼침
+  if(FOLD&&!o.nofold&&title&&tr(title)){const key=FOLD+':'+(title&&title.en||tr(title)),open=readLocal('gravity.fold.'+key,FOLD_OPEN.includes(title&&title.en)||FOLD==='spec'||FOLD==='blacklist'?'1':'0')==='1'||body.includes('class="ovrask"'); // 1.1.4: 이 맵만/모든 맵 막대가 있으면 펼침
     return `<details class="card fold${o.cls?' '+o.cls:''}${o.adv?' adv':''}" data-fold="${esc(key)}" ${open?'open':''}><summary class="card-h"><div><h2>${o.icon?`<span class="ic">${o.icon}</span>`:''}${tr(title)}${o.tip?tip(o.tip):''}</h2>${o.desc?`<p>${tr(o.desc)}</p>`:''}</div></summary><div class="fold-body">${o.right?`<div class="fold-right">${o.right}</div>`:''}${body}</div></details>`;}
   return `<section class="card${o.cls?' '+o.cls:''}${o.adv?' adv':''}"${o.style?` style="${o.style}"`:''}><div class="card-h"><div><h2>${o.icon?`<span class="ic">${o.icon}</span>`:''}${tr(title)}${o.tip?tip(o.tip):''}</h2>${o.desc?`<p>${tr(o.desc)}</p>`:''}</div>${o.right||''}</div>${body}</section>`;};
 const notice=(t,cls='')=>`<div class="notice ${cls}"><span>ⓘ</span><span>${tr(t)}</span></div>`;
@@ -3755,12 +3792,14 @@ const pctTxt=v=>v>=10?Math.round(v)+'%':v>=1?v.toFixed(1)+'%':v>0?'<1%':'0%';
 const miniBar=pct=>`<span class="sbar"><i style="width:${Math.max(1,Math.min(100,pct))}%"></i></span>`;
 /** 전체 목록 표: 순위·이름·비율·티어·출처. */
 function sumList(list,extra){if(!list.length)return `<p class="small muted" style="margin:6px 0">${tr(T('나오는 아이템이 없습니다 (이 칸은 비어 나옵니다).','Nothing appears (slot stays empty).'))}</p>`;
-  return `<table class="sumlist"><thead><tr><th>#</th><th>${tr(T('아이템','Item'))}</th><th>${tr(T('나오는 비율','Share'))}</th><th>${tr(T('티어','Tier'))}</th><th>${tr(T('출처','Source'))}</th>${extra?`<th>${tr(extra[0])}</th>`:''}</tr></thead><tbody>${list.map((x,i)=>`<tr><td class="muted">${i+1}</td><td>${esc(tr(x.it.name))}</td><td><div class="pbar">${miniBar(x.pct)}<b>${pctTxt(x.pct)}</b></div></td><td>${pill('T'+x.it.t)}</td><td>${srcPill(x.it.src)}</td>${extra?`<td>${extra[1](x)}</td>`:''}</tr>`).join('')}</tbody></table>`;}
+  return `<table class="sumlist"><thead><tr><th>#</th><th>${tr(T('아이템','Item'))}</th><th>${tr(T('나오는 비율','Share'))}</th><th>${tr(T('티어','Tier'))}</th><th>${tr(T('출처','Source'))}</th>${extra?`<th>${tr(extra[0])}</th>`:''}</tr></thead><tbody>${list.map((x,i)=>`<tr><td class="muted">${i+1}</td><td>${esc(tr(x.it.name))}</td><td><div class="spbar">${miniBar(x.pct)}<b>${pctTxt(x.pct)}</b></div></td><td>${pill('T'+x.it.t)}</td><td>${srcPill(x.it.src)}</td>${extra?`<td>${extra[1](x)}</td>`:''}</tr>`).join('')}</tbody></table>`;}
 /** 칸 한 줄: 이름 · 나올 확률 · 종류 수 · 가장 많이 나오는 것 · (누르면 전체 목록) */
 function sumRow(key,label,chance,list,note,extra){const top=list[0],open=sumOpen.has(key);
-  return `<details class="sumrow" data-sum="${esc(key)}"${open?' open':''}><summary><span class="c1"><span class="car">▸</span><b>${label}</b></span><span class="c2">${chance==null?'<span class="muted">—</span>':`<div class="pbar">${miniBar(chance)}<b>${pctTxt(chance)}</b></div>`}</span><span class="c3">${list.length?fmt(tr(T('{n}종','{n}')),{n:list.length}):'<span class="muted">0</span>'}</span><span class="c4">${top?`${esc(tr(top.it.name))} <small class="muted">${pctTxt(top.pct)}</small>`:'<span class="muted">—</span>'}${note?`<div class="small muted">${note}</div>`:''}</span></summary><div class="sumfull">${sumList(list,extra)}</div></details>`;}
-const sumHead=()=>`<div class="sumrow head"><span class="c1">${tr(T('칸','Slot'))}</span><span class="c2">${tr(T('나올 확률','Chance'))}</span><span class="c3">${tr(T('종류','Types'))}</span><span class="c4">${tr(T('가장 많이 나오는 것 (줄을 누르면 전체 목록)','Most common (click a row for the full list)'))}</span></div>`;
-const sumSec=(icon,title,body,sub)=>`<section class="sumsec"><h3><span>${icon}</span>${tr(title)}${sub?`<small>${sub}</small>`:''}</h3>${body}</section>`;
+  return `<details class="sumrow" data-sum="${esc(key)}"${open?' open':''}><summary><span class="c1"><span class="car">▸</span><b>${label}</b></span><span class="c2">${chance==null?'<span class="muted">—</span>':`<div class="spbar">${miniBar(chance)}<b>${pctTxt(chance)}</b></div>`}</span><span class="c3">${list.length?fmt(tr(T('{n}종','{n}')),{n:list.length}):'<span class="muted">0</span>'}</span><span class="c4">${top?`<span class="top" title="${esc(tr(top.it.name))}">${esc(tr(top.it.name))} <small class="muted">${pctTxt(top.pct)}</small></span>`:'<span class="muted">—</span>'}${note?`<div class="small muted">${note}</div>`:''}</span></summary><div class="sumfull">${sumList(list,extra)}</div></details>`;}
+const sumHead=()=>`<div class="sumrow head"><span class="c1">${tr(T('칸','Slot'))}</span><span class="c2">${tr(T('나올 확률','Chance'))}</span><span class="c3">${tr(T('종류','Types'))}</span><span class="c4">${tr(T('가장 많이 나오는 것','Most common'))}</span></div>`;
+/** 요약 묶음(무기·방어구…): 접기. 탄약은 구경이 많아 처음엔 접힘(사용자 12-06 "닫기도 없고"). 열고 닫은 상태는 화면을 다시 그려도 유지. */
+const SUMSEC_SHUT=new Set(['ammo']);let sumSecState={};
+const sumSec=(icon,title,body,sub,key)=>{const k=key||'';const open=k in sumSecState?sumSecState[k]:!SUMSEC_SHUT.has(k);return `<details class="sumsec" data-sumsec="${esc(k)}"${open?' open':''}><summary><h3><span class="car">▸</span><span>${icon}</span>${tr(title)}${sub?`<small>${sub}</small>`:''}</h3></summary><div class="sumsec-in">${body}</div></details>`;};
 function tierSummary(b,t){
   const D=state.tierData[b][t],tc=state.gear.tiers[t],chOf=(k,name)=>{const v=D.slotChances?.[name]??D.chance?.[k];return v==null?null:+v;},pc=D.partChances||{};
   const primSlots=SLOTS.weapons.filter(([k])=>k!=='holster'&&k!=='scabbard');
@@ -3803,7 +3842,7 @@ function tierSummary(b,t){
   const parts=`<div class="partgrid">${MODCH.map(([k,l])=>`<div class="stile"><small>${tr(l)}</small><b>${forced[k]?tr(T('항상','Always')):pctTxt(+(D.mods?.[k]??0))}</b>${forced[k]?`<small class="muted">${tr(T('무기 구성에서 강제','forced in Weapon build'))}</small>`:''}</div>`).join('')}${W.dust?`<div class="stile"><small>${tr(T('먼지 덮개','Dust cover'))}</small><b>${tr(T('항상','Always'))}</b></div>`:''}</div>`;
   const onlyNote=D.only?notice(T('가져온 원작 프리셋 표입니다. 무기·방어구는 이 목록에 있는 것만 나오고, 모드 아이템은 어느 칸에서도 나오지 않습니다'+(pnsOn()?' (PackNStrap 벨트는 예외: 벨트 설정을 따릅니다)':'')+'.','Imported original preset table: only listed weapons/armor appear and no mod items anywhere'+(pnsOn()?' (except PackNStrap belts, which follow the belt settings)':'')+'.'),'flat'):'';
   return `<p class="small muted" style="margin:0 0 10px">${tr(T('지금 고른 봇 표의 이 티어에서 봇이 들고 나올 것을 정리했습니다(블랙리스트·꺼진 모드 아이템은 뺀 값). 줄을 누르면 그 칸의 전체 목록이 펼쳐집니다. 고치려면 왼쪽 탭에서 고칩니다.','What bots using this table carry at this tier (blacklisted / disabled-mod items excluded). Click a row to see the full list; edit in the tabs on the left.'))}</p>${onlyNote}${tiles}${compare}
-    ${sumSec('⌖',T('무기','Weapons'),weapons,prim.length?fmt(tr(T('주무기 {n}종','{n} primaries')),{n:prim.length}):'')}${sumSec('⛨',T('방어구 · 장비','Armor & gear'),armor)}${sumSec('⁍',T('탄약','Ammo'),ammo)}${sumSec('✚',T('소모품','Consumables'),consum)}${sumSec('⚙︎',T('부착물','Attachments'),attach)}${sumSec('⚙︎',T('무기 부품 확률','Weapon part chances'),parts)}`;}
+    <div class="sumall"><button class="mini-btn" data-sumall="1">${tr(T('모두 펼치기','Expand all'))}</button><button class="mini-btn" data-sumall="0">${tr(T('모두 접기','Collapse all'))}</button></div>${sumSec('⌖',T('무기','Weapons'),weapons,prim.length?fmt(tr(T('주무기 {n}종','{n} primaries')),{n:prim.length}):'','weapons')}${sumSec('⛨',T('방어구 · 장비','Armor & gear'),armor,'','armor')}${sumSec('⁍',T('탄약','Ammo'),ammo,cals.length?fmt(tr(T('구경 {n}개','{n} calibers')),{n:cals.length}):'','ammo')}${sumSec('✚',T('소모품','Consumables'),consum,'','consum')}${sumSec('⚙︎',T('부착물','Attachments'),attach,'','attach')}${sumSec('⚙︎',T('무기 부품 확률','Weapon part chances'),parts,'','parts')}`;}
 function tierEditor(){
   const t=tierSel,b=tBot,D=state.tierData[b][t],base=`tierData.${b}.${t}.`;
   const bots=`<div class="seg">${TBOTS.map(([k,l])=>`<button data-tbot="${k}" class="${k===tBot?'on':''}">${tr(l)}</button>`).join('')}</div>`;
@@ -3869,7 +3908,7 @@ function blBase(){const q=blSearch.toLowerCase();
   return base.filter(o=>(blCat==='all'||o.cat===blCat)&&(!q||o.id.toLowerCase().includes(q)||o.nm.toLowerCase().includes(q)||o.k.some(v=>v.toLowerCase().includes(q))));}
 function blList(){const by={tier:(a,b)=>(a.t||99)-(b.t||99)||a.price-b.price,price:(a,b)=>(b.price>0)-(a.price>0)||a.price-b.price,name:(a,b)=>a.nm.localeCompare(b.nm),src:(a,b)=>(a.src==='vanilla')-(b.src==='vanilla')||a.src.localeCompare(b.src)||(a.t||99)-(b.t||99)};
   return blBase().filter(x=>lfPass(x,blF,K_BL)).sort(by[blSort]||by.tier);}
-P.blacklist={desc:T('봇이 절대 들고 나오지 않을 무기·탄약·장비·아이템을 정합니다. 봇 종류별로 범위를 줄 수 있습니다.','Items bots must never carry, optionally per bot type.'),render(){
+P.blacklist={desc:T('봇이 절대 들고 나오지 않을 무기·탄약·장비·아이템을 정합니다. 봇 종류별로 범위를 줄 수 있습니다.','Items bots must never carry, optionally per bot type.'),render(){const f=FOLD;FOLD='blacklist';try{return P.blacklist._r();}finally{FOLD=f;}},_r(){
   const B=state.blacklist;
   const scopes=[['all',T('모든 봇','All bots')],['pmc',T('PMC만','PMC only')],['scav',T('스캐브만','Scavs only')],['boss',T('보스·호위만','Bosses & guards')],['faction',T('팩션 모드 봇만','Faction bots')]];
   const rows=B.entries.map((e,i)=>{const it=BLDB().find(x=>x[0]===e.id)||[e.id,e.id,(catIndex()[e.id]||{}).cat||'loot'],open=blOpen===i;return `<tr><td><b>${esc(blNm(e.id))}</b></td><td>${pill(tr(ICAT[it[2]]||ICAT.loot))}</td><td><div class="chips">${scopeChips(e)}${tierChips(e)}<button class="mini-btn" data-blopen="${i}">${open?tr(T('닫기','Close')):tr(T('범위 바꾸기','Change scope'))}</button></div></td><td class="num"><button class="mini-btn" data-blrm="${i}">${tr(T('빼기','Remove'))}</button></td></tr>${open?`<tr class="blpick"><td colspan="4">${scopePicker(e,i)}${tierPicker(e,i)}</td></tr>`:''}`;}).join('');
@@ -3880,7 +3919,7 @@ P.blacklist={desc:T('봇이 절대 들고 나오지 않을 무기·탄약·장�
   const bulk=blSel.size?`<div class="itbulk"><b>${fmt(tr(T('{n}개 선택','{n} selected')),{n:blSel.size})}</b><span class="small muted">→</span><button class="mini-btn pri-b" data-blbulk="1">${tr(T('블랙리스트에 넣기 (모든 봇)','Blacklist them (all bots)'))}</button><button class="mini-btn" data-blselnone="1">${tr(T('선택 해제','Clear selection'))}</button></div>`:'';
   const trs=shown.map(x=>`<tr class="${blSel.has(x.id)?'sel':''}"><td><button class="ck" data-blsel="${x.id}" aria-label="${esc(tr(T('선택','Select')))}">${blSel.has(x.id)?'☑︎':'☐'}</button></td><td><b>${esc(x.nm)}</b><div class="small muted mono idcell" title="${x.id}">${x.id}</div></td><td>${pill(tr(ICAT[x.cat]||ICAT.loot))}</td><td>${x.t?pill('T'+x.t):'—'}</td><td class="num">${x.price>0&&x.price!==999999?rub(x.price):'—'}</td><td>${srcPill(x.src==='vanilla'?'vanilla':x.src,x.id)}</td><td class="blc">${blCell(x.id)}</td></tr>${blFocus===x.id&&blIdx(x.id)>=0?`<tr class="blq-row"><td colspan="7">${blDetail(x.id)}</td></tr>`:''}`).join('');
   const table=list.length?`<div class="tw"><table class="ittable bltable"><thead><tr><th><button class="ck" data-blselall="1" title="${esc(tr(T('보이는 것 모두 선택','Select all shown')))}">${allSel?'☑︎':'☐'}</button></th><th>${tr(T('아이템','Item'))}</th><th>${tr(T('종류','Type'))}</th><th>${tr(T('티어','Tier'))}</th><th class="num">${tr(T('가격','Price'))}</th><th>${tr(T('출처','Source'))}</th><th>${tr(T('블랙리스트','Blacklist'))}</th></tr></thead><tbody>${trs}</tbody></table></div>${list.length>shown.length?`<button class="btn" data-blmore="1" style="margin-top:10px">${fmt(tr(T('더 보기 ({n}개 남음)','Show more ({n} left)')),{n:list.length-shown.length})}</button>`:''}`:notice(T('조건에 맞는 아이템이 없습니다.','No items match.'),'flat');
-  return `<div class="stack">${gearOff()}
+  return `<div class="stack">${gearOff()}<div class="fold-acts" style="margin:0"><button class="mini-btn" data-act="foldAll">${tr(T('모두 열기','Open all'))}</button><button class="mini-btn" data-act="foldNone">${tr(T('모두 닫기','Close all'))}</button></div>
    ${card(T('아이템 찾아서 추가','Find & add items'),`<div class="tabs">${cats.map(k=>`<button data-blcat="${k}" class="${k===blCat?'on':''}">${tr(ICAT[k])}${pool0?` <small>${catN(k)}</small>`:''}</button>`).join('')}</div>${tools}${bulk}${table}`,{icon:'⊘',desc:T('설치된 모든 아이템(모드 아이템 포함)을 티어·가격·이름·출처로 찾습니다. 오른쪽 칸을 누르면 바로 넣고 범위·티어를 고릅니다. 여기에 넣은 아이템은 봇별 아이템 표에서 줄이 그어지고 봇에게 주지 않습니다.','Find any installed item (mods included) by tier, price, name or source. Click the right-hand cell to blacklist it and pick scope and tiers. Listed items are struck out in the per-bot table and never given to bots.')})}
    ${card(T('블랙리스트','Blacklist'),B.entries.length?`<div class="tw"><table><thead><tr><th>${tr(T('아이템','Item'))}</th><th>${tr(T('종류','Type'))}</th><th>${tr(T('적용 범위','Scope'))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:notice(T('비어 있습니다. 위에서 아이템을 추가하세요.','Empty — add items above.'),'flat'),{right:pill(B.entries.length+' '+tr(T('개','items')),'blue')})}
    ${card(T('규칙','Rules'),slider('blacklist.scavPenCap',T('스캐브 탄약 관통 상한','Scav ammo pen cap'),T('이보다 관통력이 높은 탄은 스캐브가 쓰지 않습니다.','Scavs never use ammo above this pen.'),{min:10,max:70,unit:''})+sw('blacklist.blockDev',T('개발·테스트 전용 아이템 금지','Block dev/test-only items'),T('SPT가 개발·시험 전용 아이템을 봇 목록에서 늘 뺍니다(끌 수 없음).','SPT always removes dev/test-only items from bot pools (fixed).'),{dis:true,val:true})+sw('blacklist.blockQuest',T('퀘스트 전용 아이템 금지','Block quest-only items'),'')+notice(T('블랙리스트로 필수 칸(총열·탄창 등)이 비면 바닐라 부품으로 채워 총이 깨지지 않게 합니다.','If a required slot empties, a vanilla part fills it so weapons never break.'),'flat'),{icon:'⚖︎'})}
@@ -4350,7 +4389,8 @@ function navSlide(d){if(!animOn||!d||!d.animate||!d.querySelector)return false;c
   d._na=a;d._naClosing=!opening;
   a.onfinish=()=>{if(d._na!==a)return;d._na=null;d.style.overflow='';if(!opening)d.open=false;};
   a.oncancel=()=>{if(d._na===a){d._na=null;d.style.overflow='';}};return true;}
-document.addEventListener('click',e=>{if(e.button>0)return;const s=e.target&&e.target.closest&&e.target.closest('#nav details>summary');if(s&&navSlide(s.parentElement))e.preventDefault();},true);
+document.addEventListener('click',e=>{if(e.button>0)return;const s=e.target&&e.target.closest&&e.target.closest('#nav details>summary,details.sumsec>summary,#main details.card.fold>summary');if(s&&navSlide(s.parentElement))e.preventDefault();},true);
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-sumall]');if(!b)return;const on=b.dataset.sumall==='1';document.querySelectorAll('details.sumsec').forEach(d=>{sumSecState[d.dataset.sumsec]=on;d.open=on;});});
 let navPrev=null;
 /** 메뉴 칸의 #nav 안 자리(스크롤 포함) */
 function navBox(n,el){const nr=n.getBoundingClientRect(),r=el.getBoundingClientRect();return {x:r.left-nr.left+(n.scrollLeft||0),y:r.top-nr.top+(n.scrollTop||0),w:r.width,h:r.height};}
@@ -4655,7 +4695,7 @@ function padGrid(el){const cols=getComputedStyle(el).gridTemplateColumns.split('
 const padAll=()=>document.querySelectorAll('.modlist:has(>.modsrc)').forEach(padGrid);
 if(typeof MutationObserver==='function')new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('gpad'))))padAll();}).observe(document.documentElement,{childList:true,subtree:true});
 window.addEventListener('resize',padAll);
-document.addEventListener('toggle',e=>{const d=e.target.dataset||{};if(e.target.id==='navAdv')writeLocal('gravity.nav.adv',e.target.open?'1':'0');if(d.sum!==undefined){e.target.open?sumOpen.add(d.sum):sumOpen.delete(d.sum);}if(d.ithow!==undefined)itHowOpen=e.target.open;if(d.applyInfo)writeLocal('gravity.applyInfo.'+d.applyInfo,e.target.open?'1':'0');if(d.navGroup!==undefined)writeLocal('gravity.nav.'+d.navGroup,e.target.open?'1':'0');if(d.fold)writeLocal('gravity.fold.'+d.fold,e.target.open?'1':'0');},true);
+document.addEventListener('toggle',e=>{const d=e.target.dataset||{};if(d.sumsec!==undefined)sumSecState[d.sumsec]=e.target.open;if(e.target.id==='navAdv')writeLocal('gravity.nav.adv',e.target.open?'1':'0');if(d.sum!==undefined){e.target.open?sumOpen.add(d.sum):sumOpen.delete(d.sum);}if(d.ithow!==undefined)itHowOpen=e.target.open;if(d.applyInfo)writeLocal('gravity.applyInfo.'+d.applyInfo,e.target.open?'1':'0');if(d.navGroup!==undefined)writeLocal('gravity.nav.'+d.navGroup,e.target.open?'1':'0');if(d.fold)writeLocal('gravity.fold.'+d.fold,e.target.open?'1':'0');},true);
 function applyTable(){
   const link=clientLink(),ready=link==='ok',off=spawnLocked()||!state.modules.spawn;
   const ST={on:[T('적용 중','Applied'),'good'],client:ready?[T('적용 중','Applied'),'good']:link==='never'?[T('게임 연결 대기','Waiting for the game'),'warn']:[T('플러그인 판 다름','Plugin version differs'),'bad'],restart:[T('켜고 끄기는 서버 재시작 후','On/off after server restart'),'gold'],off:[T('쓰이지 않음','Not used'),''],todo:[T('아직 없음','Not yet'),'']};
