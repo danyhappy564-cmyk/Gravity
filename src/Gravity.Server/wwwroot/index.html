@@ -746,6 +746,7 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .lf-h{display:flex;align-items:center;gap:10px;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .lf-h b{font-size:13.5px}
 .lf-h .lf-hint{flex:1}
+.lf-quick{display:inline-flex;gap:6px}
 .lf-all{border:1px solid var(--line-2);background:#ffffff06;color:var(--muted);border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer}
 .lf-all.on{border-color:var(--primary);background:#5b8def22;color:#d8e6ff}
 .lf-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -2793,7 +2794,8 @@ function lfRow(ctx,F,K,list,sortKey){
   if(d==='p'){const max=Math.max(1,...keys.map(k=>cnt[k]||0));
     body=`<div class="lf-bars">${keys.map(k=>{const n=cnt[k]||0,on=F.p.has(k);return `<button class="${on?'on':''}" data-lf="${ctx}|p|${k}" ${n||on?'':'disabled'} aria-pressed="${on}"><span class="n">${n}</span><span class="bar"><i style="height:${n?Math.max(4,Math.round(n/max*100)):0}%"></i></span><b>${esc(lfPriceLbl(k))}</b></button>`;}).join('')}</div>`;}
   else body=`<div class="lf-chips${d==='a'?' lf-abc':''}">${keys.map(k=>{const n=cnt[k]||0,on=F[d].has(k);return `<button class="${on?'on':''}" data-lf="${ctx}|${d}|${esc(k)}" ${n||on?'':'disabled'} aria-pressed="${on}">${esc(lfVal(d,k))}${d==='a'?'':` <small>${n}</small>`}</button>`;}).join('')}</div>`;
-  return `<div class="lf-box"><div class="lf-h"><b>${tr(LF_TTL[d])}</b>${hint}${all}</div>${body}</div>${oth}`;}
+  const quick=ctx==='it'&&d==='s'?`<span class="lf-quick">${[['on',T('켜진 모드','Enabled mods')],['off',T('꺼진 모드','Disabled mods')]].map(([k,l])=>`<button class="chipbtn ${itSrc===k?'on':''}" data-it="src|${itSrc===k?'all':k}" aria-pressed="${itSrc===k}">${tr(l)}</button>`).join('')}</span>`:'';
+  return `<div class="lf-box"><div class="lf-h"><b>${tr(LF_TTL[d])}</b>${hint}${quick}${all}</div>${body}</div>${oth}`;}
 function itBase(skipPen){const q=itQ.toLowerCase(),pen=!skipPen&&itPenOn(),cls=!skipPen&&itClsOn(),gun=itGunOn();return (GEAR_CATALOG||[]).filter(x=>x.section===itSec&&(!pen||itPenOk(x))&&(!cls||itCls.has(itClsOf(x)))&&(!gun||itGunOk(x))&&(itKind==='all'||x.slot===itKind)&&(itSrc==='all'||(itSrc==='off'?modOff(x):itSrc==='on'?(!!x.mod&&!modOff(x)):(itSrc==='mod')===!!x.mod))&&(!itOnly||itMan(x))&&(!itMods.size||itMods.has(x.source))
   &&(!q||[(x.ko||''),(x.en||''),x.id,(x.source||'')].some(v=>v.toLowerCase().includes(q))));}
 const K_IT={t:x=>itEff(x),p:x=>lfPriceKey(x.price),a:x=>lfLetter(itemNm(x)),s:x=>x.mod?x.source:'vanilla'};
@@ -4411,11 +4413,11 @@ document.addEventListener('pointerup',()=>{if(tgDrag&&tgDrag.moved){const s=tgDr
 document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('.trig-tabs');if(s&&s.dataset.dragged){e.stopPropagation();e.preventDefault();}},true);
 const trigScroll={};document.addEventListener('scroll',e=>{const s=e.target;if(s&&s.classList&&s.classList.contains('trig-tabs'))trigScroll[s.dataset.trigkey]=s.scrollLeft;},true);
 function centerTrigTab(s){const k=s.dataset.trigkey;if(trigScroll[k]!=null){s.scrollLeft=trigScroll[k];return;}const b=s.querySelector('button.on');if(!b)return;const sr=s.getBoundingClientRect(),br=b.getBoundingClientRect();s.scrollLeft+=br.left-sr.left-(s.clientWidth-br.width)/2;}
-new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.matches('.trig-tabs'))centerTrigTab(n);else if(n.querySelectorAll)n.querySelectorAll('.trig-tabs').forEach(centerTrigTab);}}).observe(document.documentElement,{childList:true,subtree:true});
+if(typeof MutationObserver==='function')new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.matches('.trig-tabs'))centerTrigTab(n);else if(n.querySelectorAll)n.querySelectorAll('.trig-tabs').forEach(centerTrigTab);}}).observe(document.documentElement,{childList:true,subtree:true});
 /* 칸 격자(모드 켜기 목록) 빈자리 채움: 줄 칸 수가 화면 폭 따라 바뀌므로 그려진 뒤 실제 칸 수로 맞춤 — 빈자리에 선이 안 그려지던 문제(12-05) */
 function padGrid(el){const cols=getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length||1;const pads=el.querySelectorAll(':scope>.gpad');const n=el.children.length-pads.length;const need=cols>1?(cols-n%cols)%cols:0;if(pads.length===need)return;pads.forEach(p=>p.remove());for(let i=0;i<need;i++){const d=document.createElement('div');d.className='modsrc gpad';d.setAttribute('aria-hidden','true');el.appendChild(d);}}
 const padAll=()=>document.querySelectorAll('.modlist:has(>.modsrc)').forEach(padGrid);
-new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('gpad'))))padAll();}).observe(document.documentElement,{childList:true,subtree:true});
+if(typeof MutationObserver==='function')new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('gpad'))))padAll();}).observe(document.documentElement,{childList:true,subtree:true});
 window.addEventListener('resize',padAll);
 document.addEventListener('toggle',e=>{const d=e.target.dataset||{};if(e.target.id==='navAdv')writeLocal('gravity.nav.adv',e.target.open?'1':'0');if(d.sum!==undefined){e.target.open?sumOpen.add(d.sum):sumOpen.delete(d.sum);}if(d.ithow!==undefined)itHowOpen=e.target.open;if(d.applyInfo)writeLocal('gravity.applyInfo.'+d.applyInfo,e.target.open?'1':'0');if(d.navGroup!==undefined)writeLocal('gravity.nav.'+d.navGroup,e.target.open?'1':'0');if(d.fold)writeLocal('gravity.fold.'+d.fold,e.target.open?'1':'0');},true);
 function applyTable(){
