@@ -791,8 +791,9 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 @media(max-width:600px){.lf-bars{grid-template-columns:repeat(3,minmax(0,1fr))}.lf-bars button:nth-child(3n+1){border-left:0}}
 
 /* 자세히: 설명 끝에 세로 구분선 + 버튼(사용자 12-05 "바꿉니다. ㅣ자세히ㅣ") */
-.dmore,details.card.how>.howshort .dmore{display:inline-flex;width:auto;margin:0 0 0 2px;vertical-align:middle}
-.dshort:not([hidden])::after,.dfull:not([hidden])::after{content:"";display:inline-block;width:1px;height:13px;background:var(--line-2);margin:0 8px 0 10px;vertical-align:middle}
+.dmore,details.card.how>.howshort .dmore{display:inline-flex;width:auto;margin:0 0 0 21px;vertical-align:middle;position:relative}
+.dmore::after{content:"";position:absolute;left:-11px;top:50%;width:1px;height:14px;transform:translateY(-50%);background:var(--line-2);pointer-events:none}
+
 .strict-act{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 
 /* 모드 켜기 목록(12-05 "글씨 너무 작고 자간이 너무 멀어 · 한번에 보기도 힘듦"):
@@ -815,6 +816,15 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 
 /* 아이템 티어 표 머리줄 가운데 정렬(12-05 "이런거 중앙에 정렬해") */
 .ittable thead th,.ittable thead th.num{text-align:center}
+
+/* 봇 체력·스킬: 스킬 목록 칸마다 구분선, 글자 키움(12-05) */
+.sklbox{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#0f1520}
+.sklbox>summary{cursor:pointer;padding:10px 14px;font-size:14px;font-weight:600}
+.sklbox[open]>summary{border-bottom:1px solid var(--line)}
+.skl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0}
+.skl>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line-2);box-shadow:inset -1px 0 var(--line-2);font-size:14px}
+.skl>div span{color:var(--text)}
+.skl>div b{font-weight:500;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body class="easy">
@@ -2600,7 +2610,7 @@ function statPreview(t){const o=state.stats.tiers[t],S=state.stats;if(!serverMet
     const hpS=(a,b)=>a===b?String(a):a+'–'+b,ch=c.hpN[0]!==c.hp[0]||c.hpN[1]!==c.hp[1],dir=(x,y)=>y>x?' style="color:var(--green)"':y<x?' style="color:var(--red)"':'';
     const skS=!c.sk.length?`<span class="muted">${tr(T('일반 스킬 없음','no common skills'))}</span>`:o.skills==='orig'?lvTxt(c.lo,c.hi):`${lvTxt(c.lo,c.hi)} → <b${dir(c.hi,c.nsk[1])}>${lvTxt(c.nsk[0],c.nsk[1])}</b>`;
     return `<tr><td>${tr(name)}</td><td class="num">${ch?`${hpS(...c.hp)} → <b${dir(c.hp[1],c.hpN[1])}>${hpS(...c.hpN)}</b>`:hpS(...c.hp)}<span class="muted small"> · ${tr(T('머리','head'))} ${c.head}${c.headN!==c.head?' → '+c.headN:''}${c.rm!==1?' · ×'+c.rm:''}</span></td><td>${skS}${c.sk.length?` <span class="muted small">(${c.sk.length})</span>`:''}</td></tr>`;}).join('');
-  const pmc=statChange(o,'usec'),list=pmc&&pmc.sk.length?`<details style="margin-top:6px"><summary class="small">${tr(T('PMC 일반 스킬 목록 (원래 → 바뀐 레벨)','PMC common skills (original → new level)'))}</summary><div class="small muted" style="columns:2;margin-top:6px">${pmc.sk.map(pmc.map).map(([k,v,n])=>`<div>${esc(skillName(k))}: ${lvTxt(v[0],v[1])}${o.skills!=='orig'?' → '+lvTxt(n[0],n[1]):''}</div>`).join('')}</div></details>`:'';
+  const pmc=statChange(o,'usec'),list=pmc&&pmc.sk.length?`<details class="sklbox"><summary>${tr(T('PMC 일반 스킬 목록 (원래 → 바뀐 레벨)','PMC common skills (original → new level)'))}</summary><div class="skl">${pmc.sk.map(pmc.map).map(([k,v,n])=>`<div><span>${esc(skillName(k))}</span><b>${lvTxt(v[0],v[1])}${o.skills!=='orig'?' → '+lvTxt(n[0],n[1]):''}</b></div>`).join('')}</div></details>`:'';
   return `<div class="sub" style="margin-top:10px">${tr(T('미리보기 — 이 티어 봇이면','Preview — a bot of this tier'))}</div><div class="tw"><table class="lvtbl"><thead><tr><th>${tr(T('봇','Bot'))}</th><th class="num">${tr(T('체력 합','Total HP'))}</th><th>${tr(T('일반 스킬','Common skills'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`+list;}
 P.botstats={desc:T('봇 티어(T1~T7)마다 체력과 일반 스킬을 정합니다. 봇이 만들어진 직후 결과만 고치고, 게임 자료 원본·무기 숙련·내 스캐브는 그대로입니다.','Health and common skills per bot tier (T1–T7). Only the generated bot is adjusted; game data, weapon mastering and your own player scav stay untouched.'),render(){
   const det=serverMeta?.detect||{},S=state.stats;
