@@ -138,7 +138,7 @@ body.noanim *{animation:none!important;transition:none!important}
 .drawer-foot{margin-top:auto;border-top:1px solid #1b2330;padding:14px 10px 0;font-size:11px;color:var(--dim);line-height:1.8}
 .drawer-foot .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dim);margin-right:6px}
 .drawer-foot .dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
-.mono{font-family:Consolas,"Cascadia Mono",monospace}
+.mono{font-variant-numeric:tabular-nums}code,.idcell,.log .mono{font-family:Consolas,"Cascadia Mono",monospace}
 
 /* main */
 main{margin-left:var(--drawer);padding:26px 32px 60px;max-width:1500px}
@@ -566,6 +566,8 @@ body.tdrag .brow,body.tdrag .bg-h{background:#6ea8ff08}
 #gTour .skip:hover{color:var(--text)}
 @media (prefers-reduced-motion:reduce){#gTour .hole{transition:none}}
 body.noanim #gTour .hole{transition:none}
+/* 1.2.0 막대 칸 그라데이션(사용자 12-05 "색이 너무 정직함") */
+.sbar i,.ibar span,.tdist span,.lvseg,.ratio-bar span,.qbt i{background-image:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 55%,rgba(0,0,0,.16))!important}
 /* 1.2.0 로고 인트로 */
 #gIntro{position:fixed;inset:0;z-index:9500;display:grid;place-items:center;background:var(--bg);cursor:pointer}
 #gIntro .wrap{display:grid;justify-items:center;gap:22px}
@@ -1695,7 +1697,7 @@ function navEasyList(){return [['quick',T('시작하기','Start here'),NAV_EASY_
 function easyNav(){
   if(mode!=='easy')return;
   const n=$('#nav');if(!n)return;
-  const L=navEasyList(),fi=n.innerHTML.indexOf('<hr class="nav-sep"><button class="nav-btn nav-faq'),adv=fi<0?n.innerHTML:n.innerHTML.slice(0,fi),faq=fi<0?'':n.innerHTML.slice(fi),open=readLocal('gravity.nav.adv','0')==='1'||!L.some(x=>x[0]===page);
+  const L=navEasyList(),fi=n.innerHTML.indexOf('<hr class="nav-sep"><button class="nav-btn nav-faq'),adv=fi<0?n.innerHTML:n.innerHTML.slice(0,fi),faq=fi<0?'':n.innerHTML.slice(fi),open=readLocal('gravity.nav.adv','0')==='1'||(!L.some(x=>x[0]===page)&&adv.includes('data-nav="'+page+'"')); // 위 메뉴 4개에 없고 고급 설정 안에만 있는 화면일 때만 펼침(자주 묻는 질문·시작하기·저장 · 백업은 펼치지 않음)
   const cnt=NAV.reduce((a,[,l])=>a+l.length,0);
   n.innerHTML=L.map(([id,t,ic])=>`<button class="nav-btn ${page===id?'on':''}" data-nav="${id}"><span class="ic ic-svg" aria-hidden="true">${ic}</span>${tr(t)}</button>`).join('')
     +`<hr class="nav-sep"><details class="nav-group nav-adv" id="navAdv" ${open?'open':''}><summary class="nav-cap">${tr(T('고급 설정','Advanced settings'))}<span class="adv-n">${cnt}</span></summary><div class="nav-adv-in">${adv}</div></details>${faq}`;
@@ -1873,12 +1875,15 @@ function shortDescRules(){
     return {re:names.length?new RegExp('>'+src+'<','g'):null,o,sh,names};}):[];
   _shortLang=lang;return _shortRe;
 }
-function shortBlock(full,short){return `<span class="dshort">${short}</span><span class="dfull" hidden>${full}</span> <button type="button" class="dmore" data-more aria-expanded="false">${tr(T('자세히','More'))}</button>`;}
+/** 한 줄 설명 + 자세히. 버튼(선택 카드 등) 안이면 버튼을 또 넣을 수 없으므로(버튼 안 버튼 → 브라우저가 카드를 닫아 칸이 깨짐) 한 줄만 두고 전체 글은 title로. */
+function shortBlock(full,short,inBtn){if(inBtn)return `<span class="dshort" title="${full.replace(/"/g,'&quot;')}">${short}</span>`;return `<span class="dshort">${short}</span><span class="dfull" hidden>${full}</span> <button type="button" class="dmore" data-more aria-expanded="false">${tr(T('자세히','More'))}</button>`;}
+const inButton=(h,i)=>h.lastIndexOf('<button',i)>h.lastIndexOf('</button>',i);
 /** 화면 HTML에서 긴 설명(태그 사이 글 전체가 원문과 같은 것)을 한 줄 + 자세히로 바꾼다. 속성 안(풍선 등)은 건드리지 않는다. */
 function shortenDescs(html){
   for(const r of shortDescRules()){
-    if(!r.re){const k='>'+r.o+'<';if(html.includes(k))html=html.split(k).join('>'+shortBlock(r.o,r.sh)+'<');continue;}
-    html=html.replace(r.re,(m,...g)=>{const v={};r.names.forEach((n,i)=>v[n]=g[i]);return '>'+shortBlock(m.slice(1,-1),fmt(r.sh,v))+'<';});
+    if(!r.re&&!html.includes('>'+r.o+'<'))continue;
+    const re=r.re||r.lit||(r.lit=new RegExp('>'+r.o.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'<','g'));
+    html=html.replace(re,(m,...g)=>{const src=g[g.length-1],off=g[g.length-2],v={};r.names.forEach((n,i)=>v[n]=g[i]);return '>'+shortBlock(m.slice(1,-1),r.re?fmt(r.sh,v):r.sh,inButton(src,off))+'<';});
   }
   return html;
 }
