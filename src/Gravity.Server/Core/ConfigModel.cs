@@ -168,7 +168,8 @@ public sealed record SpecialSettings(bool On, IReadOnlyDictionary<string, double
 /// 트리거·구역·Delay·Time은 바꾸지 않는다.
 /// </summary>
 /// <summary>1.0.6 트리거 규칙. Delay = 작동 뒤 나오기까지 초(null = 원래 값), RolePct = Role로 바꿀 확률(무리마다 판 시작 때 굴림, 100 = 늘 바꿈).</summary>
-public sealed record TriggerRule(double? Chance, int Min, int Max, string Role, double? Delay = null, double RolePct = 100);
+/// <remarks>1.2.0 Mix = 레버가 부르는 무리 비중(역할 → 0~100, 예: pmcBot 30·exUsec 10·blackDivAssault 60). 합이 0보다 크면 Role/RolePct 대신 이 비중으로 무리마다 하나를 고른다.</remarks>
+public sealed record TriggerRule(double? Chance, int Min, int Max, string Role, double? Delay = null, double RolePct = 100, IReadOnlyDictionary<string, double>? Mix = null);
 
 /// <summary>팩션 무리 종류 하나(순찰·검문소·사냥조, 0.4). TMin·TMax는 분(검문소·사냥조는 안 씀).</summary>
 public sealed record FactionKind(bool On, double Chance, int Count, int Min, int Max, double TMin, double TMax, double[]? Curve = null);
@@ -528,6 +529,19 @@ public static partial class ConfigModel
         return w.Sum() > 0 ? w : null;
     }
 
+    /// <summary>1.2.0 레버 무리 비중 mix.{pmcBot,exUsec,blackDivAssault}(0~100). 합이 0이면 null(예전 role/rolePct 그대로).</summary>
+    private static IReadOnlyDictionary<string, double>? ReadMix(Reader r, string p)
+    {
+        if (r.Node(p.TrimEnd('.')) is not JsonObject) return null;
+        var mix = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var k in new[] { "pmcBot", "exUsec", "blackDivAssault" })
+        {
+            var v = r.Num(p + k, 0, 0, 100);
+            if (v > 0) mix[k] = v;
+        }
+        return mix.Count > 0 ? mix : null;
+    }
+
     /// <summary>웹 triggers.&lt;맵&gt;.&lt;트리거id&gt;.&lt;역할&gt;.{chance,min,max,role}(1.0.6). 이름이 이상한 키는 버린다.</summary>
     private static Dictionary<string, IReadOnlyDictionary<string, TriggerRule>>? ReadTriggers(Reader r)
     {
@@ -550,8 +564,8 @@ public static partial class ConfigModel
                     var max = (int)Math.Max(min, r.Num(p + "max", 0, 0, 10));
                     double? delay = r.Node(p + "delay") is JsonValue dv && dv.GetValueKind() == JsonValueKind.Number ? r.Num(p + "delay", 0, 0, 600) : null;
                     var rule = new TriggerRule(chance, min, max, r.Str(p + "role", "", "", "pmcBot", "exUsec", "blackDivAssault"),
-                        delay, r.Num(p + "rolePct", 100, 0, 100));
-                    if (rule.Chance != null || rule.Max > 0 || rule.Role.Length > 0 || rule.Delay != null) rules[$"{trig}|{role}"] = rule;
+                        delay, r.Num(p + "rolePct", 100, 0, 100), ReadMix(r, p + "mix."));
+                    if (rule.Chance != null || rule.Max > 0 || rule.Role.Length > 0 || rule.Delay != null || rule.Mix != null) rules[$"{trig}|{role}"] = rule;
                 }
             }
             if (rules.Count > 0) maps[map] = rules;

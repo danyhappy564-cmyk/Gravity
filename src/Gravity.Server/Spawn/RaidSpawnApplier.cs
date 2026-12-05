@@ -330,7 +330,14 @@ public static class RaidSpawnApplier
             if ((e.BossChance ?? 0) > 0 && rule.Chance is { } c) n = n with { BossChance = c };
             if (rule.Max > 0) n = n with { BossEscortAmount = Range(Math.Max(0, rule.Min - 1), Math.Max(0, rule.Max - 1)) };
             if (rule.Delay is { } d) n = n with { Delay = d };
-            if (rule.Role.Length > 0 && !string.Equals(rule.Role, role, StringComparison.OrdinalIgnoreCase)
+            if (rule.Mix != null)
+            {
+                // 1.2.0: 비중대로 무리마다 하나를 고른다(바꿀 수 없는 역할 — 블랙 디비전 미설치 등 — 은 빼고 나머지 비중으로).
+                var pick = PickMixRole(rule.Mix, e, role, blackDivInstalled, rnd ?? Random.Shared);
+                if (pick != null && !string.Equals(pick, role, StringComparison.OrdinalIgnoreCase))
+                    n = n with { BossName = pick, BossEscortType = pick };
+            }
+            else if (rule.Role.Length > 0 && !string.Equals(rule.Role, role, StringComparison.OrdinalIgnoreCase)
                 && CanSwapRole(e, role, rule.Role, blackDivInstalled)
                 && (rule.RolePct >= 100 || (rule.RolePct > 0 && (rnd ?? Random.Shared).NextDouble() * 100 < rule.RolePct)))
                 n = n with { BossName = rule.Role, BossEscortType = rule.Role };
@@ -340,6 +347,22 @@ public static class RaidSpawnApplier
         }
         if (changed > 0) loc.BossLocationSpawn = list;
         return changed;
+    }
+
+    /// <summary>1.2.0 레버 무리 비중에서 하나 고르기. 원래 역할(from)은 늘 후보, 바꿀 수 없는 역할은 뺀다. 후보 비중 합이 0이면 null(원래대로).</summary>
+    internal static string? PickMixRole(IReadOnlyDictionary<string, double> mix, BossLocationSpawn e, string from, bool blackDivInstalled, Random rnd)
+    {
+        var cand = mix.Where(kv => kv.Value > 0 && (string.Equals(kv.Key, from, StringComparison.OrdinalIgnoreCase) || CanSwapRole(e, from, kv.Key, blackDivInstalled)))
+            .ToList();
+        var sum = cand.Sum(kv => kv.Value);
+        if (sum <= 0) return null;
+        var x = rnd.NextDouble() * sum;
+        foreach (var (k, w) in cand)
+        {
+            if (x < w) return k;
+            x -= w;
+        }
+        return cand[^1].Key;
     }
 
     /// <summary>역할 바꾸기는 플레이어 조작 트리거(interactObject)의 레이더만, BlackDiv는 설치됐을 때만.</summary>
