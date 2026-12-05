@@ -229,7 +229,7 @@ textarea{min-height:120px;font-family:Consolas,monospace;font-size:12px;resize:v
 .pill.warn{color:var(--amber);border-color:#f0c07040;background:#f0c0700c}
 .pill.bad{color:var(--red);border-color:#f27f8c40;background:#f27f8c0c}
 .pill.blue{color:#b7d0ff;border-color:#6ea8ff40;background:#6ea8ff12}
-.pill.gold{color:var(--primary);border-color:#6ea8ff40;background:#6ea8ff10}
+.pill.gold{color:var(--gold);border-color:#e8b04b40;background:#e8b04b10}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .notice{display:flex;gap:10px;border:1px solid #6ea8ff30;background:#6ea8ff0e;color:#c3d7f7;border-radius:10px;padding:11px 14px;font-size:13px;line-height:1.7}
 .notice.warn{border-color:#f0c07035;background:#f0c0700b;color:var(--amber)}
@@ -392,7 +392,7 @@ body.easy .adv{display:none!important}
 .mc-n .mcj{color:inherit;font:inherit;text-align:left;cursor:pointer}.mc-n .mcj:hover{border-color:var(--primary)}
 .mc-n em{display:block;font-style:normal;font-size:16px;font-weight:700}
 .mc-n small{color:var(--muted);font-size:10.5px}
-.mc-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:11.5px;color:var(--primary);min-height:18px}
+.mc-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:11.5px;color:var(--gold);min-height:18px}
 .tl{padding:10px 8px 6px}
 @media(max-width:1100px){.bigtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mapcard{cursor:pointer}
@@ -1641,15 +1641,15 @@ function qCapPreview(level){const lv=level==null||level<0?null:quickDef('cap').l
   if(lv){state.spawn=clone(keep.spawn);state.near=clone(keep.near);state.maps=clone(keep.maps);Object.entries(lv[1](DEFAULTS)).forEach(([p,v])=>putPath(state,p,v));}
   try{return MAPS.map(m=>({m,cap:capOf(m.id),def:DEFAULTS.maps[m.id].cap}));}finally{state.spawn=keep.spawn;state.near=keep.near;state.maps=keep.maps;}}
 function qCapBars(cur){const pv=qCapPreview(cur),mx=60,over=pv.filter(x=>x.cap>x.def);
-  return `<div class="qbars">${pv.map(x=>`<div class="qb"><span class="qbn">${esc(tr(x.m.name))}</span><span class="qbt"><i style="width:${(x.cap/mx*100).toFixed(1)}%;background:${x.cap>x.def?'#6ea8ff':'#3e5378'}"></i></span><span class="qbv mono">${x.cap}${x.cap!==x.def?` <small class="muted">(${x.def})</small>`:''}</span></div>`).join('')}</div>`
+  return `<div class="qbars">${pv.map(x=>`<div class="qb"><span class="qbn">${esc(tr(x.m.name))}</span><span class="qbt"><i style="width:${(x.cap/mx*100).toFixed(1)}%;background:${x.cap>x.def?'#e8b04b':'#3e5378'}"></i></span><span class="qbv mono">${x.cap}${x.cap!==x.def?` <small class="muted">(${x.def})</small>`:''}</span></div>`).join('')}</div>`
    +`<p class="small muted" style="margin-top:4px">${tr(T('숫자 = 동시 봇 상한, 괄호 = 맵 게임 기본값.','Number = bot cap, brackets = the map’s game default.'))}</p>`
    +(over.length?notice(T('동시에 움직이는 봇이 많을수록 CPU 부담이 커져 프레임이 떨어질 수 있습니다.','The more bots active at once, the heavier the CPU load — frame rate may drop.'),'warn'):'');}
 function qFlowBars(){const i=state.spawn.intensity||{},mx=Math.max(1.6,i.early||0,i.mid||0,i.late||0);
   return `<div class="qflow">${[['early',T('초반','Early')],['mid',T('중반','Middle')],['late',T('후반','Late')]].map(([k,l])=>`<div class="qb"><span class="qbn">${tr(l)}</span><span class="qbt"><i style="width:${((i[k]||0)/mx*100).toFixed(1)}%;background:#6ea8ff"></i></span><span class="qbv mono">×${(+(i[k]||0)).toFixed(1)}</span></div>`).join('')}</div>`;}
-/** 1.2.0 색 통일: 순서 있는 막대(난이도·분대 크기)는 파랑 단계, 칸 글자는 배경 밝기(OKLab L)로 흰/검정. */
+/** 1.2.0 색: 순서 있는 막대(난이도·분대 크기)는 회색 → 파랑 → 주황, 칸 글자는 배경 밝기(OKLab L)로 흰/검정. */
 function okL(h){const f=c=>{c/=255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;},r=f(parseInt(h.slice(1,3),16)),g=f(parseInt(h.slice(3,5),16)),b=f(parseInt(h.slice(5,7),16));return 0.2104542553*Math.cbrt(0.4122214708*r+0.5363325363*g+0.0514459929*b)+0.7936177850*Math.cbrt(0.2119034982*r+0.6806995451*g+0.1073969566*b)-0.0040720468*Math.cbrt(0.0883024619*r+0.2817188376*g+0.6299787005*b);}
 const tInk=c=>okL(c)<0.62?'#f2f6ff':'#06101f';
-const DCOL=['#2c5797','#477fd3','#71abff','#b3d5ff'],SQCOL=['#255cac','#3e75c8','#568fe4','#96c0fe','#bddaff'];
+const DCOL=['#5f6b7f','#6ea8ff','#e8b04b','#d9601f'],SQCOL=['#96a1b4','#3e75c8','#6ea8ff','#e8b04b','#d9601f'];
 const QD=[['easy',T('쉬움','Easy'),DCOL[0]],['normal',T('보통','Normal'),DCOL[1]],['hard',T('어려움','Hard'),DCOL[2]],['imp',T('불가능','Impossible'),DCOL[3]]];
 function qDiffBar(){const d=state.spawn.diff||{},sum=QD.reduce((a,[k])=>a+(+d[k]||0),0)||1;
   return `<div class="qdiff tdist">${QD.map(([k,l,c])=>{const x=(+d[k]||0)/sum;return x>0.004?`<span style="width:${(x*100).toFixed(2)}%;background:${c};color:${tInk(c)}" title="${esc(tr(l))} ${Math.round(x*100)}%">${x>=0.12?esc(tr(l))+' '+Math.round(x*100)+'%':''}</span>`:'';}).join('')}</div>`;}
@@ -3084,7 +3084,7 @@ function copyTierTo(dst,dstT){const srcT=dragTier!=null?dragTier:tierSel,srcKey=
   const what=all?fmt(tr(T('T{t} 전체','all of T{t}')),{t:srcT+1}):fmt(tr(T('T{t} {s} 탭','T{t} {s} tab')),{t:srcT+1,s:tr(TSECS.find(x=>x[0]===tSec)[1])});
   toast(fmt(tr(T('복사했습니다: {w} → {to} T{d}{m}','Copied {w} → {to} T{d}{m}')),{w:what,to:isGroup(dst)?tableName(dst):roleName(dst),d:dstT+1,m:made?tr(T(' (전용 표를 새로 만듦)',' (new own table)')):''}));rerender();}
 /* ---- 봇 레벨 기준 (v013) ---- */
-const TCOL=['#1c4684','#255cac','#3e75c8','#568fe4','#6fa9ff','#96c0fe','#bddaff']; // 1.2.0: T1→T7 파랑 한 계열, 밝기 단계(사용자 12-05 '너무 알록달록')
+const TCOL=['#5f6b7f','#96a1b4','#3e75c8','#6ea8ff','#b3d5ff','#e8b04b','#d9601f']; // 1.2.0: 낮은 티어 회색 → 중간 파랑 → 높은 티어 주황(로고 두 색). 사용자 12-05: 한 계열은 분간이 힘듦
 const tLab=(i,pre='')=>`<i class="tsw" style="background:${TCOL[i]}"></i>${pre}T${i+1}`;
 const LVMAX=79;
 let lvPrev=25,lvWho='pmc';
