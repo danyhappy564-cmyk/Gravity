@@ -84,7 +84,7 @@ h1 span { color: var(--blue); }
 
 /* 구역 */
 .section { padding: 80px 0; border-top: 1px solid var(--line); }
-.section-heading { display: grid; grid-template-columns: .9fr 1.1fr; gap: 40px; margin-bottom: 36px; align-items: end; }
+.section-heading { display: grid; grid-template-columns: .9fr 1.1fr; gap: 40px; margin-bottom: 36px; align-items: center; }
 @media (max-width: 860px) { .section-heading { grid-template-columns: 1fr; gap: 12px; } }
 .kicker { color: var(--gold); font-weight: 700; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 10px; }
 h2 { font-size: clamp(28px, 4vw, 42px); line-height: 1.2; margin: 0; letter-spacing: -.02em; }
