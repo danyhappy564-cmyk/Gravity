@@ -73,10 +73,14 @@ h1 span { color: var(--blue); }
 /* 숫자 띠 */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 48px; }
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
-.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
-.stat b { display: block; font-size: 30px; line-height: 1.1; color: var(--blue); }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; text-align: center; }
+.stat b { display: block; font-size: 26px; line-height: 1.15; color: var(--blue); margin-bottom: 2px; }
 .stat:nth-child(2) b { color: var(--gold); } .stat:nth-child(3) b { color: var(--green); } .stat:nth-child(4) b { color: #b79bff; }
 .stat span { color: var(--muted); font-size: 14px; }
+.stat b span { color: inherit; font-size: inherit; }
+.stat-link { display: block; color: inherit; text-decoration: none; transition: border-color .18s, background .18s; }
+.stat-link:hover { border-color: var(--blue); background: var(--bg-2); }
+.stat-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* 구역 */
 .section { padding: 80px 0; border-top: 1px solid var(--line); }
@@ -162,7 +166,7 @@ td:first-child { min-width: 9.5em; }
 .rv.in { opacity: 1; transform: none; }
 
 /* 기능 줄: 글(왼쪽)과 잘라 찍은 화면(오른쪽) */
-.feature-row { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 40px; align-items: start; padding: 34px 0; border-top: 1px dashed var(--line); }
+.feature-row { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: 40px; align-items: center; padding: 34px 0; border-top: 1px dashed var(--line); }
 .feature-row:first-of-type { border-top: 0; padding-top: 6px; }
 .feature-row.flip > .copy { order: 2; }
 @media (max-width: 960px) { .feature-row { grid-template-columns: minmax(0, 1fr); gap: 18px; } .feature-row.flip > .copy { order: 0; } .orbit-art { inset: -40px 0 auto auto; width: min(300px, 80vw); } }
@@ -258,7 +262,9 @@ p, li { text-wrap: pretty; }
 .faq [hidden] { display: none; }
 
 /* 1.2.0: 새 화면 사진 */
-.new-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
+.new-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 24px 0 40px; }
+/* 네 칸 크기를 같게: 사진 칸은 16:10으로 고정, 낮은 사진(블랙리스트)은 위에 붙이고 남는 곳은 관리 페이지 바탕색 */
+.new-shot .shot-frame img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: contain; object-position: center top; background: #090c12; }
 .new-shot { margin: 0; }
 @media (max-width: 720px) { .new-shots { grid-template-columns: minmax(0, 1fr); } }
 .section-heading > .more { grid-column: 2; margin-top: -12px; }
