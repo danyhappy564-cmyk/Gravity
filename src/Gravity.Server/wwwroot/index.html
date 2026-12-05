@@ -700,6 +700,46 @@ section.card>.card-h{padding-bottom:12px;border-bottom:1px solid var(--line)}
 .howmore>summary:hover{background:#5b8def22}
 .howmore>summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .howmore[open]>summary{margin-bottom:10px}
+
+/* '자세히'를 설명 글 뒤가 아니라 설명 아래 줄로(사용자 12-05). 아래 '▸ 자세히' 접기 버튼과 같은 모양 */
+.dmore{display:flex;align-items:center;gap:5px;width:max-content;margin-top:6px;text-decoration:none;font-size:12px;font-weight:600;border:1px solid #5b8def55;background:#5b8def12;border-radius:7px;padding:3px 10px;line-height:1.5}
+.dmore::before{content:'▸';font-size:10px}
+.dmore[aria-expanded="true"]::before{content:'▾'}
+.dmore:hover{background:#5b8def22}
+
+/* '티어는 이렇게 정해집니다' 접는 카드(여백 0): 목록·자세히·펼친 칸을 제목 줄과 같은 20px 안쪽에, 아래 16px 여백(사용자 12-05 "배경 박스에서 벗어난다") */
+details.card.how>.howshort{margin:12px 20px 4px;padding-left:20px}
+details.card.how>.howmore{margin:10px 20px 18px}
+details.card.how>.howmore .howgrid{margin-top:0}
+
+/* 보스 위 접는 카드 3장: 닫혀도 세 칸 나란히(좁은 화면은 한 칸) */
+.grid.bossgrid:has(>details.card.fold){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px;align-items:start}
+.bossgrid details.card.fold{margin-bottom:0}
+@media(max-width:1100px){.grid.bossgrid:has(>details.card.fold){grid-template-columns:minmax(0,1fr)!important;gap:12px}}
+
+/* 두 '자세히'(목록 안 / 아래 접기)의 위치·크기 통일(사용자 12-05 "위치 달라"): 둘 다 목록 글줄 시작에 맞추고 같은 크기 */
+.howmore>summary{font-size:12px;padding:3px 10px;border-radius:7px;line-height:1.5;gap:5px}
+.howmore>summary::before{font-size:10px}
+details.card.how>.howmore{margin-left:40px}
+details.card.how>.howmore[open]{margin-left:20px}
+details.card.how>.howmore[open]>summary{margin-left:20px}
+
+/* 티어 설명 카드(사용자 12-05 "글씨 너무 작고 자세히끼리 분간 안 됨"): 목록 글 14px, 줄 간격, 아래 접기는 구분선 아래 따로 */
+details.card.how>.howshort{font-size:14px;line-height:1.7}
+details.card.how>.howshort li+li{margin-top:6px}
+details.card.how>.howshort .dmore{margin-top:4px}
+details.card.how>.howmore,details.card.how>.howmore[open]{margin:14px 20px 18px;padding-top:14px;border-top:1px solid var(--line)}
+details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin-left:0;font-size:13px;padding:5px 12px}
+.howgrid p{font-size:13.5px!important;line-height:1.65!important}
+.howgrid b{font-size:14px}
+
+/* 아이템 도구 줄: 바탕 상자 + 묶음 사이 세로선 + 묶음 이름(출처·정렬) */
+.ittools{background:#0f1520;border:1px solid var(--line);border-radius:12px;padding:10px 12px;gap:10px 0}
+.itg{display:flex;align-items:center;gap:8px;position:relative;padding:0 14px}
+.itg+.itg::before{content:"";position:absolute;left:0;top:50%;height:24px;width:1px;transform:translateY(-50%);background:var(--line-2)}
+.itg-find{flex:1 1 380px;padding-left:0}
+.itg-find input[type=search]{flex:1 1 200px;min-width:0}
+.itg-l{font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
 </style>
 </head>
 <body class="easy">
@@ -2342,10 +2382,11 @@ P.bosses={desc:T('보스마다 나오는 맵, 태어나는 구역, 확률, 호�
      +sw(p+'extra',BOSSF.extra,T('맵 기본 자리 외에 추가로 한 번 더 굴립니다.','Roll once more besides the default spawn.'),{adv:true})
      +sw(p+'noVanilla',BOSSF.noVanilla,T('게임 기본 보스 항목(원래 구역·트리거)을 지우고, Gravity가 이 맵 보스 구역 전체에서 새로 넣은 항목만 씁니다. 확률·호위·시각은 위 값을 따릅니다.','Removes the game’s own boss entry (original zones/triggers) and uses only a Gravity entry over all boss zones of the map, with the chance, escorts and time above.'),{adv:true}),{icon:'★',right:pill(bb.on?u('on'):u('off'),bb.on?'good':'')});
   if(inPreview)return `<div class="stack">${ccNote}${previewMid?notice(T('켜기·확률·호위·시각·난이도는 이 보스가 나오는 모든 맵에 적용됩니다. 나오는 맵·구역 선택·맵별 확률만 현재 맵 설정입니다.','Enable, chance, escorts, time and difficulty apply on every map of this boss. Only the map toggle, zones and per-map chance are local.')):''}${list}${detail}<button class="btn preview-common-only" data-spawn-tab="all">${tr(T('보스 공통 확률 · 난이도 · 주간 설정','Shared boss chance, difficulty & weekly settings'))}</button></div>`;
-  return `<div class="stack">${spawnOff()}${ppesNote()}${ccNote}<div class="grid g3">
+  const bossTop=(()=>{const fold=FOLD;FOLD='bosses';try{return `
    ${card(T('공통 확률','Shared chance'),sw('bossCommon.on',T('모든 보스에 같은 확률','One chance for all'),T('즈랴치처럼 항상 나오는 보스는 제외.','Excludes always-on bosses.'))+slider('bossCommon.chance',T('공통 확률','Shared chance'),'',{dis:!c.on}),{icon:'★'})}
    ${card(T('점증 · 점감','Progressive · regressive'),sw('bossProg.on',T('안 나오면 다음 판 확률 올리기','Raise after a miss'),T('기본 꺼짐. 켜면 보스·맵마다 따로 셉니다. 첫 판은 정한 확률 그대로 굴리고, 안 나온 판이면 다음 판에 한 판만큼 올립니다. 나오면 정한 확률로 돌아갑니다.','Off by default. When on, counted per boss and map: the first raid uses the chance you set, after a miss the next raid gets one step more, after a spawn it goes back to your chance.'))+sw('bossProg.regressive',T('나오면 다음 판 확률 내리기','Lower after a spawn'),T('나온 다음 판은 원래 확률보다 한 판만큼 낮춥니다(연달아 나오면 더 낮게).','After a spawn the next raid is one step below the base chance (lower again on repeats).'),{adv:true,dis:!state.bossProg.on})+slider('bossProg.step',T('한 판마다','Step per raid'),'',{min:1,max:30,dis:!state.bossProg.on})+range('bossProg.min','bossProg.max',T('확률 범위','Chance range'),T('올리고 내린 확률은 이 범위 안에 둡니다. 정한 확률이 범위 밖이면 범위를 그 확률까지 넓힙니다(5% 보스는 5%에서 시작). 꺼 둔 보스·맵(0%)은 그대로 0%입니다.','Raised/lowered chances stay in this range; if your chance is outside it, the range stretches to include it (a 5% boss starts at 5%). Bosses or maps at 0% stay 0%.'),{adv:true}),{icon:'↗'})}
-   ${card(T('보스 공통','All bosses'),ratio('bossDiff',[['easy',T('쉬움','Easy'),DCOL[0]],['normal',T('보통','Normal'),DCOL[1]],['hard',T('어려움','Hard'),DCOL[2]],['imp',T('불가능','Imposs.'),DCOL[3]]],T('기본 난이도 분포','Default difficulty'),T('보스별 난이도를 공통 분포로 둔 보스(새 설치 기본)에 판마다 이 비율로 씁니다.','Used each raid for bosses whose difficulty is set to Shared mix (new-install default).'))+sw('weeklyBoss',T('주간 보스 (한 맵 100%)','Weekly boss (100% on one map)'),'',{adv:true})+weeklyNote(),{icon:'⚙︎'})}</div>
+   ${card(T('보스 공통','All bosses'),ratio('bossDiff',[['easy',T('쉬움','Easy'),DCOL[0]],['normal',T('보통','Normal'),DCOL[1]],['hard',T('어려움','Hard'),DCOL[2]],['imp',T('불가능','Imposs.'),DCOL[3]]],T('기본 난이도 분포','Default difficulty'),T('보스별 난이도를 공통 분포로 둔 보스(새 설치 기본)에 판마다 이 비율로 씁니다.','Used each raid for bosses whose difficulty is set to Shared mix (new-install default).'))+sw('weeklyBoss',T('주간 보스 (한 맵 100%)','Weekly boss (100% on one map)'),'',{adv:true})+weeklyNote(),{icon:'⚙︎'})}`;}finally{FOLD=fold;}})();
+  return `<div class="stack">${spawnOff()}${ppesNote()}${ccNote}<div class="grid g3 bossgrid">${bossTop}</div>
    <div class="split">${list}${detail}</div></div>`;}};
 
 /** 1.0.5 보스 상세: 나오는 맵마다 확률 칸. 비우면 기본(공통/보스 확률), 0이면 그 맵에서 안 나옴. */
@@ -2594,7 +2635,7 @@ P.itemtiers={desc:T('무기·방어구·탄약이 몇 티어부터 나오는지 
     <li>${tr(T('상인이 파는 아이템은 상인 레벨 구간 안에서 가격순(1레벨 T1~T2, 2레벨 T2~T4, 3레벨 T3~T5, 4레벨 T4~T6), 상인이 안 파는 아이템은 같은 종류끼리 가격순 7등분, 탄약은 구경 안 관통력순입니다.','Trader items are ranked by price inside their trader-level band (LL1 T1–T2, LL2 T2–T4, LL3 T3–T5, LL4 T4–T6); items no trader sells are split by price into 7 within their type; ammo goes by penetration within its caliber.'))}</li>
     <li>${tr(T('탄약은 관통 상한, 헬멧·방탄복은 판 등급 상한을 넘으면 그 티어에 나오지 않습니다.','Ammo above the pen cap and armor above the plate-class cap never appear at that tier.'))}</li>
     <li>${tr(T('아래에서 T1~T7을 고르면 자동 대신 그 값을 씁니다.','Pick T1–T7 below to override the automatic tier.'))}</li></ul>
-    <details class="howmore"><summary class="small muted">${tr(T('자세히','More'))}</summary><div class="howgrid">
+    <details class="howmore"><summary class="small muted">${tr(T('항목별 설명 펼치기 (5가지)','Explain each part (5)'))}</summary><div class="howgrid">
     <div><b>⌖ ${tr(T('무기 · 방어구 · 장비','Weapons · armor · gear'))}</b><p>${tr(T('같은 장비 칸(예: 주무기, 헬멧)에 들어가는 아이템을 가격순으로 줄 세웁니다. 상인이 파는 아이템은 그 상인 레벨 구간(1레벨 T1~T2, 2레벨 T2~T4, 3레벨 T3~T5, 4레벨 T4~T6, 모드 상인 포함·Fence 제외) 안에서만 움직이고, 상인이 안 파는 아이템은 7등분합니다(가장 싼 1/7이 T1). 가격 정보가 없는 아이템(가격 0, 999999 같은 자리표시)은 순위에서 빼고 가운데 티어에 둡니다. 총은 기본 부품을 단 조립 가격으로 봅니다. 봇 기본 장비 목록에 없는 아이템(주로 모드 아이템)은 같은 종류끼리(예: 돌격소총끼리) 비교합니다. 그래서 같은 가격이라도 비교 묶음의 크기에 따라 티어가 달라질 수 있습니다.','Items of the same gear slot (e.g. primary weapons, headwear) are sorted by price. Items sold by traders only move inside their trader-level band (LL1 T1–T2, LL2 T2–T4, LL3 T3–T5, LL4 T4–T6; mod traders included, Fence excluded); items no trader sells are split into 7 (cheapest 1/7 = T1). Items with no price data (0, or placeholders like 999999) are left out and placed in the middle tier. Guns use their assembled (default build) price, items not in any bot default list (mostly mod items) are compared within their type (e.g. assault rifles), so the same price can land in different tiers.'))}</p></div>
     <div><b>⛨ ${tr(T('방탄 등급','Armor class'))}</b><p>${tr(T('헬멧·방탄복·방탄 리그는 가격 티어와 별개로, 그 티어의 판 등급 상한(봇별 아이템 표 → 상한·방탄판)보다 등급이 높으면 나오지 않습니다.','Helmets, vests and armored rigs also never appear above the tier\'s plate class cap (Per-bot item table → Caps & plates).'))}</p></div>
     <div><b>⁍ ${tr(T('탄약 · 소모품','Ammo · consumables'))}</b><p>${tr(T('탄약은 같은 구경끼리 관통력순(낮은 것부터)으로 7등분하고, 의약품·주사기·투척물·음식·음료는 같은 종류끼리 위와 같은 가격 규칙입니다. 탄약은 여기에 더해 티어마다 정한 관통 상한보다 관통력이 높으면 나오지 않습니다.','Ammo is split by penetration (lowest first) within its caliber; meds, stims, throwables, food and drinks follow the price rule above within their type. Ammo above the tier\'s pen cap never appears.'))}</p></div>
@@ -2627,7 +2668,7 @@ P.itemtiers={desc:T('무기·방어구·탄약이 몇 티어부터 나오는지 
   const modCnt={};GEAR_CATALOG.forEach(x=>{if(x.mod&&x.section===itSec&&!itMods.has(x.source))modCnt[x.source]=(modCnt[x.source]||0)+1;});
   const modPick=Object.keys(modCnt).length?`<select id="itModSel"><option value="">${tr(T('모드 ▾','Mod ▾'))}</option>${Object.entries(modCnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([m,n])=>`<option value="${esc(m)}">${esc(srcLabel(m))} (${n})</option>`).join('')}</select>`:'';
   const modChips=itMods.size?`<div class="chips">${[...itMods].map(m=>`<button class="chipbtn on" data-itmod="${esc(m)}" title="${esc(tr(T('눌러서 빼기','Click to remove')))}">${esc(srcLabel(m))} ✕</button>`).join('')}</div>`:'';
-  const tools=`<div class="sw-row ittools"><input type="search" id="itSearch" placeholder="${tr(T('이름 · ID · 모드 이름 검색','Search name · ID · mod'))}" value="${esc(itQ)}">${modPick}<div class="seg">${[['all',T('전체','All')],['vanilla',T('바닐라','Vanilla')],['mod',T('모드','Mods')],['on',T('켜진 모드','Enabled mods')],['off',T('꺼진 모드','Disabled mods')]].map(([k,l])=>`<button data-it="src|${k}" class="${itSrc===k?'on':''}">${tr(l)}</button>`).join('')}</div><button class="chipbtn ${itOnly?'on':''}" data-it="only|1">✎ ${tr(T('직접 정한 것만','Manual only'))}</button><span class="small muted">${tr(T('정렬','Sort'))}</span><div class="seg">${[['tier',T('티어','Tier')],['price',T('가격','Price')],...(itSec==='ammo'?[['pen',T('관통','Pen')]]:[]),...(itSec==='armor'?[[itSort==='cls'?'clsd':'cls',itSort==='clsd'?T('등급 ↓','Class ↓'):T('등급 ↑','Class ↑'),itSort==='cls'||itSort==='clsd']]:[]),['name',T('이름','Name')],['src',T('출처','Source')]].map(([k,l,on])=>`<button data-it="sort|${k}" class="${on||itSort===k?'on':''}"${k==='cls'||k==='clsd'?` title="${esc(tr(T('방탄 등급순(낮은 등급부터). 한 번 더 누르면 높은 등급부터','By armor class, low to high. Click again for high to low')))}"`:''}>${tr(l)}</button>`).join('')}</div></div>${modChips}`;
+  const tools=`<div class="sw-row ittools"><span class="itg itg-find"><input type="search" id="itSearch" placeholder="${tr(T('이름 · ID · 모드 이름 검색','Search name · ID · mod'))}" value="${esc(itQ)}">${modPick}</span><span class="itg"><span class="itg-l">${tr(T('출처','Source'))}</span><div class="seg">${[['all',T('전체','All')],['vanilla',T('바닐라','Vanilla')],['mod',T('모드','Mods')],['on',T('켜진 모드','Enabled mods')],['off',T('꺼진 모드','Disabled mods')]].map(([k,l])=>`<button data-it="src|${k}" class="${itSrc===k?'on':''}">${tr(l)}</button>`).join('')}</div></span><span class="itg"><button class="chipbtn ${itOnly?'on':''}" data-it="only|1">✎ ${tr(T('직접 정한 것만','Manual only'))}</button></span><span class="itg"><span class="itg-l">${tr(T('정렬','Sort'))}</span><div class="seg">${[['tier',T('티어','Tier')],['price',T('가격','Price')],...(itSec==='ammo'?[['pen',T('관통','Pen')]]:[]),...(itSec==='armor'?[[itSort==='cls'?'clsd':'cls',itSort==='clsd'?T('등급 ↓','Class ↓'):T('등급 ↑','Class ↑'),itSort==='cls'||itSort==='clsd']]:[]),['name',T('이름','Name')],['src',T('출처','Source')]].map(([k,l,on])=>`<button data-it="sort|${k}" class="${on||itSort===k?'on':''}"${k==='cls'||k==='clsd'?` title="${esc(tr(T('방탄 등급순(낮은 등급부터). 한 번 더 누르면 높은 등급부터','By armor class, low to high. Click again for high to low')))}"`:''}>${tr(l)}</button>`).join('')}</div></span></div>${modChips}`;
   const list=itList(),shown=list.slice(0,150*(itMore+1)),allSel=list.length&&list.every(x=>itSel.has(x.id));
   const bulk=itSel.size?`<div class="itbulk"><b>${fmt(tr(T('{n}개 선택','{n} selected')),{n:itSel.size})}</b><span class="small muted">→</span>${[1,2,3,4,5,6,7].map(n=>`<button class="mini-btn" data-itbulk="${n}">T${n}</button>`).join('')}<button class="mini-btn" data-itbulk="0">${tr(T('자동으로','Automatic'))}</button><button class="mini-btn" data-it="selnone|1">${tr(T('선택 해제','Clear selection'))}</button></div>`:'';
   const rows=shown.map(x=>{const nm=itemNm(x),m=itMan(x);return `<tr class="${m?'man':''}${itSel.has(x.id)?' sel':''}${modOff(x)?' off':''}"><td><button class="ck" data-itsel="${x.id}" aria-label="${esc(tr(T('선택','Select')))}">${itSel.has(x.id)?'☑︎':'☐'}</button></td><td><b>${esc(nm)}</b>${needMark(x)}${x.section==='weapons'&&x.slot!=='scabbard'&&canAskNeeds()?` <button class="mini-btn" data-bundle="${x.id}" title="${esc(tr(T('이 총에 맞는 부품을 종류별로 골라 한 번에 옮깁니다','Pick this gun\'s compatible parts by kind and move them together')))}">${tr(T('부품 묶음','Parts'))}</button>`:''}${x.section==='weapons'&&x.slot!=='scabbard'&&canAskNeeds()?` <button class="mini-btn" data-it="gfor|${x.id}" title="${esc(tr(T('부착물 탭에서 이 총에 맞는 부착물만 봅니다','Open the Attachments tab showing only parts that fit this gun')))}">${tr(T('맞는 부착물','Fitting parts'))}</button>`:''}<div class="small muted">${srcPill(x.source||'vanilla')}${modOff(x)?' '+pill(tr(T('꺼진 모드','Disabled mod')),'bad'):''}${x.armorClass>0&&x.section==='armor'?' '+pill(tr(T('등급','Class'))+' '+x.armorClass,'gold'):''}</div></td><td class="num">${rub(x.price)}${x.section==='ammo'?`<div>${pill(tr(T('관통','Pen'))+' '+Math.round(x.pen),'gold')}</div>`:''}</td><td class="why small">${esc(itWhy(x))}${m&&m!==itAuto(x)?`<div class="man">✎ ${fmt(tr(T('직접 정함: 자동 T{a} → T{m}','Manual: auto T{a} → T{m}')),{a:itAuto(x),m})}</div>`:''}</td><td>${itTierSeg(x)}</td></tr>`;}).join('');
