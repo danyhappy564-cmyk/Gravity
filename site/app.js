@@ -31,6 +31,8 @@
       if (src && img.getAttribute('src') !== src) img.setAttribute('src', src);
     });
     document.querySelectorAll('a[data-href-ko]').forEach(a => a.setAttribute('href', a.getAttribute(`data-href-${next}`)));
+    document.querySelectorAll(`[data-ph-${next}]`).forEach(el => el.setAttribute('placeholder', el.getAttribute(`data-ph-${next}`)));
+    filterFaq();
     document.querySelectorAll('[data-language]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.language === next)));
     if (remember) { try { localStorage.setItem(key, next); } catch { /* 저장 없이도 동작 */ } }
   }
@@ -47,6 +49,30 @@
   }
   addEventListener('hashchange', openFaqFromHash);
   /*FAQ_HASH_END*/
+
+  // 1.2.0: FAQ 검색 — 지금 언어의 질문·답에서 찾고 맞는 질문만 남긴다(3개 이하면 펼침). 빈 묶음 제목은 숨긴다.
+  function filterFaq() {
+    const q = document.getElementById('faqQ'); if (!q) return;
+    const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const items = [...document.querySelectorAll('.faq details')];
+    let shown = 0;
+    for (const d of items) {
+      const txt = [...d.querySelectorAll('.' + lang)].map(n => n.textContent).join(' ').toLowerCase();
+      const hit = words.every(w => txt.includes(w));
+      d.hidden = !hit;
+      if (hit) shown++;
+      if (words.length && hit) { d.open = shown <= 3; d.dataset.searchOpened = '1'; }
+      else if (d.dataset.searchOpened) { d.open = false; delete d.dataset.searchOpened; }
+    }
+    document.querySelectorAll('.faq .faq-group').forEach(h => {
+      let n = h.nextElementSibling, any = false;
+      while (n && !n.classList.contains('faq-group')) { if (n.tagName === 'DETAILS' && !n.hidden) any = true; n = n.nextElementSibling; }
+      h.hidden = !any;
+    });
+    const c = document.getElementById('faqCount');
+    if (c) c.textContent = words.length ? (lang === 'ko' ? `${shown} / ${items.length}개` : `${shown} of ${items.length}`) : (lang === 'ko' ? `질문 ${items.length}개` : `${items.length} questions`);
+    const empty = document.getElementById('faqEmpty'); if (empty) empty.hidden = !(words.length && !shown);
+  }
 
   function init() {
     document.querySelectorAll('[data-language]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.language, true)));
@@ -67,6 +93,12 @@
     }));
     if (tabs[0]) pick(tabs[0].dataset.target);
     openFaqFromHash();
+    const fq = document.getElementById('faqQ');
+    if (fq) {
+      fq.addEventListener('input', filterFaq);
+      fq.addEventListener('keydown', e => { if (e.key === 'Escape') { fq.value = ''; filterFaq(); } });
+      filterFaq();
+    }
 
     // 스크롤 진행 막대·나타나기·현재 구역
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
