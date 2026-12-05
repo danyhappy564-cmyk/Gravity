@@ -379,7 +379,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             entries = (loc.BossLocationSpawn ?? []).Select(e => new
             {
                 role = e.BossName, chance = e.BossChance, zone = e.BossZone, time = e.Time, escorts = e.BossEscortAmount,
-                escortType = e.BossEscortType, difficulty = e.BossDifficulty,
+                escortType = e.BossEscortType, difficulty = e.BossDifficulty, trigger = e.TriggerName, triggerId = e.TriggerId,
                 supports = e.Supports?.Select(sp => new { type = sp.BossEscortType, amount = sp.BossEscortAmount, difficulty = sp.BossEscortDifficulty })
             }).ToList()
         };
