@@ -4844,8 +4844,15 @@ const STEPS=()=>[
 let tourI=0,tourBox=null,tourPrev=null;
 const tourDue=()=>readLocal(TOUR_KEY,'')!==TOUR_VER;
 function maybeTour(){if(tourDue())openTour();}
+/* 저장 바 자리 표시(빈 점선)는 처음 그린 자리를 문서 좌표로 기억해 스크롤하면 내용과 함께 움직인다.
+   화면 기준으로 매번 다시 잡으면 점선이 화면에 붙어 휠을 따라 내려왔다(사용자 12-06). */
+let tourAnchor=null;
 function tourTarget([sel,,,up,empty],stay){
-  if(empty){const sb=$('#savebar');if(sb&&!sb.hidden&&sb.getBoundingClientRect)return sb.getBoundingClientRect();const mn=$('#main');if(!mn||!mn.getBoundingClientRect)return null;const m=mn.getBoundingClientRect(),h=window.innerHeight||800;return {left:m.left+16,top:h-76,width:Math.min(m.width-32,900),height:56,bottom:h-20};}
+  if(empty){const sb=$('#savebar');if(sb&&!sb.hidden&&sb.getBoundingClientRect){tourAnchor=null;return sb.getBoundingClientRect();}
+    const sy=window.scrollY||0;
+    if(!stay||!tourAnchor){const mn=$('#main');if(!mn||!mn.getBoundingClientRect)return null;const m=mn.getBoundingClientRect(),h=window.innerHeight||800;tourAnchor={left:m.left+16,top:h-76+sy,width:Math.min(m.width-32,900),height:56};}
+    const a=tourAnchor,t=a.top-sy;return {left:a.left,top:t,width:a.width,height:a.height,bottom:t+a.height};}
+  tourAnchor=null;
   let el=document.querySelector(sel);if(el&&up&&el.closest)el=el.closest(up)||el;
   if(!el||!el.getBoundingClientRect)return null;if(!stay&&el.scrollIntoView)el.scrollIntoView({block:'center'});
   const r=el.getBoundingClientRect();return r.width||r.height?r:null;
