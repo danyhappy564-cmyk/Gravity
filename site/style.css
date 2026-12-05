@@ -36,6 +36,14 @@ html[data-lang="ko"] .en, html[data-lang="en"] .ko { display: none !important; }
 .language-switch button { background: none; border: 0; color: var(--muted); font: 600 13px var(--font); padding: 7px 12px; cursor: pointer; }
 .language-switch button[aria-pressed="true"] { background: var(--blue); color: #07101f; }
 @media (max-width: 900px) { .main-nav { display: none; } .language-switch { margin-left: auto; } }
+/* 2026-12-05: 모바일은 페이지가 화면 45장 길이인데 구역 메뉴가 없었음 → 머리 아래 옆으로 미는 메뉴 줄 */
+@media (max-width: 900px) {
+  .header-inner { flex-wrap: wrap; row-gap: 0; }
+  .main-nav { display: flex; order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 12px 8px; gap: 2px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent); }
+  .main-nav::-webkit-scrollbar { display: none; }
+  .main-nav a { flex: none; white-space: nowrap; padding: 6px 10px; }
+  main section[id] { scroll-margin-top: 48px; }
+}
 
 .progress { position: fixed; top: 0; left: 0; height: 2px; width: 100%; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); background: linear-gradient(90deg, var(--blue), var(--gold)); z-index: 60; }
 
@@ -223,3 +231,5 @@ p, li { text-wrap: pretty; }
 
 /* 1.1.4: FAQ 답 안 설정 바로가기는 웹 설정 화면에서만 링크(사이트에서는 평범한 글자) */
 .faq a[data-jump]{color:inherit;text-decoration:none}
+/* 모바일 메뉴 줄 때문에 머리가 85px → FAQ 바로가기 여백도 늘림(위 .faq details 84px 규칙보다 뒤에 있어야 이김) */
+@media (max-width: 900px) { .faq details { scroll-margin-top: 124px; } }
