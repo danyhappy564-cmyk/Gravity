@@ -260,8 +260,6 @@ p, li { text-wrap: pretty; }
 /* 1.2.0: 새 화면 사진 */
 .new-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
 .new-shot { margin: 0; }
-.new-shot figcaption { margin-top: 8px; color: var(--muted); font-size: 14px; }
 @media (max-width: 720px) { .new-shots { grid-template-columns: minmax(0, 1fr); } }
-.new-shot .shot-frame { display: block; }
 .section-heading > .more { grid-column: 2; margin-top: -12px; }
 @media (max-width: 860px) { .section-heading > .more { grid-column: auto; margin-top: 0; } }
