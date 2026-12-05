@@ -1000,6 +1000,12 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .tl-acts{display:flex;justify-content:center;margin:-4px 0}.tl-acts .sw-row{justify-content:center}
 /* 화면 위 안내(서버 연결 등)가 아래 칸에 붙던 것: 모드 안내와 같은 간격(사용자 12-06) */
 #main>.notice{margin:0 0 18px}
+/* 왼쪽 메뉴 "고급 설정": 보라 상자로 눈에 띄게(자주 묻는 질문 금색 상자와 같은 꼴, 사용자 12-06) */
+#navAdv>summary.nav-cap{border:1px solid var(--violet);background:#a78bfa14;color:#c4b5fd;font-size:13px;font-weight:700;letter-spacing:.2px;padding:9px 12px;margin:6px 0;border-radius:8px}
+#navAdv>summary.nav-cap:hover{background:#a78bfa26}
+#navAdv[open]>summary.nav-cap{background:#a78bfa22;box-shadow:inset 3px 0 var(--violet)}
+#navAdv>summary.nav-cap::marker,#navAdv>summary.nav-cap::before{color:var(--violet)}
+#navAdv>summary .adv-n{color:#c4b5fd;margin-right:0}
 </style>
 </head>
 <body class="easy">
