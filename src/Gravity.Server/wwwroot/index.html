@@ -960,6 +960,28 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 /* 머리 줄 중간 폭(12-06): 1101~1180px은 칸 폭을 줄이고, 561~1100px은 모바일처럼 두 줄로 접는다(영어에서 언어 버튼이 화면 밖으로 잘리던 것) */
 @media(min-width:1101px) and (max-width:1180px){.brand-text small{display:none}.appbar .tool select{max-width:116px}}
 @media(min-width:561px) and (max-width:1100px){:root{--appbar:96px}.appbar{height:auto;min-height:var(--appbar);padding:6px 16px}.appbar .tools{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px 10px}}
+/* 한눈에 맵 표(사용자 12-06 "맵 글씨 너무 작아 · 표 항목 글씨 작고 구분선 없어"): 소제목·머리 칸 크게, 칸마다 세로 구분선, 가운데 정렬 */
+.maptable th{font-size:13px;font-weight:650;color:var(--text);letter-spacing:0;padding:10px 12px}
+.maptable th small{font-size:11.5px;color:var(--muted);margin-top:2px}
+@media(min-width:701px){
+ .maptable th,.maptable td{border-right:1px solid var(--line)}.maptable th:last-child,.maptable td:last-child{border-right:0}
+ .maptable th,.maptable td{text-align:center}
+ .maptable th:last-child,.maptable td.mt-boss{width:40%}
+ .maptable td{padding:9px 12px}
+}
+/* 선택 카드(스폰 방식 한 번에 바꾸기·봇 티어 정하기 등, 사용자 12-06 "아이콘 너무 작고 구분선, 중앙 정렬"):
+   아이콘 크게 → 제목(개수는 같은 줄) → 구분선 → 설명, 모두 가운데 */
+.opt{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 14px 13px}
+.opt .oi{font-size:28px;line-height:1;margin-bottom:9px}
+.opt b{align-self:stretch;font-size:14px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.opt.on b{border-bottom-color:#6ea8ff40}
+.opt b small{display:inline;font-size:12px}
+.opt>small{word-break:keep-all;text-wrap:balance}
+.opt[data-allstyle="waves"] .oi,.opt[data-v="waves"] .oi{font-size:42px;height:28px;line-height:28px} /* ⌁ 글자는 원래 작게 그려져 다른 아이콘과 크기를 맞춤 */
+/* 보스 칸(사용자 12-06 "보스마다 구분선, 늘어나도 칸이 이상하게 차지하지 않게"): 폭 40%로 묶고 넘치면 다음 줄, 보스 사이 세로 구분선 */
+.mt-boss{text-align:center}.mt-boss .mb{display:inline-block;white-space:nowrap;margin:1px 0;padding:0 10px;border-left:1px solid var(--line-2)}
+.mt-boss .mb:first-child{border-left:0}
+@media(max-width:700px){.mt-boss .mb{padding:0 8px 0 0;margin-right:8px;border-left:0;border-right:1px solid var(--line-2)}.mt-boss .mb:last-child{border-right:0}}
 </style>
 </head>
 <body class="easy">
@@ -2073,7 +2095,7 @@ function modsOnCtl(){return sw('mods.on',T('모드 무기 · 장비 · 부품을
 function dashMapCards(est){const detect=state.spawn.raid.mode==='detect',
     th=(l,s,c)=>`<th${c?' class="'+c+'"':''}>${tr(l)}${s?`<small>${tr(s)}</small>`:''}</th>`;
   const rows=est.map(([m,e])=>{const o=state.maps[m.id],st={waves:[T('웨이브','Waves'),'blue'],infinite:[T('무한 보충','Endless'),'gold'],start:[T('시작만','Start only'),'']}[o.style];
-    const bs=e&&e.bosses.length?e.bosses.map(b=>`<span>★ ${tr(b.name)} <em>${bossChance(b,m.id)}%</em></span>`).join(' '):`<span class="muted">${tr(T('없음','None'))}</span>`;
+    const bs=e&&e.bosses.length?e.bosses.map(b=>`<span class="mb">★ ${tr(b.name)} <em>${bossChance(b,m.id)}%</em></span>`).join(''):`<span class="muted">${tr(T('없음','None'))}</span>`;
     return `<tr class="maprow" data-gomap="${m.id}" role="link" tabindex="0" title="${esc(tr(T('눌러서 이 맵 설정 열기','Click to open this map')))}"><td class="mt-name" data-l=""><b>${tr(m.name)}</b></td>
      <td class="mt-style" data-l="${esc(tr(T('스폰 방식','Spawn style')))}"><button class="pill ${st[1]} stylebtn" data-cyclestyle="${m.id}" title="${tr(T('눌러서 이 맵 스폰 방식 바꾸기','Click to change this map’s spawn style'))}">${tr(st[0])} ⇄</button></td>
      <td class="num" data-l="PMC"><button class="mcj" data-jump="maps.${m.id}.startPmcPct" title="${esc(tr(T('시작 PMC 비율로','Go to starting PMC share')))}">${e?e.pmin+'–'+e.pmax:'—'}</button></td>
@@ -2313,7 +2335,7 @@ P.dashboard={desc:T('지금 설정이 레이드에서 어떻게 보일지 요약
    <div class="grid g2">${card(T('모듈','Modules'),modRow('spawn',T('스폰 모듈','Spawn module'),T('끄면 SPT 기본 스폰','Off = SPT default spawns'))+modRow('gear',T('장비 모듈','Loadout module'),T('끄면 SPT 기본 장비','Off = SPT default gear')),{icon:'◈'})}
    ${card(T('함께 쓰는 모드','Detected mods'),`<div class="chips">${detectedMods().map(n=>pill('✓ '+esc(n),'good')).join('')||`<span class="muted small">${tr(T('없음','None'))}</span>`}${qbDemo?pill('Questing Bots',state.compat.lockWithQuestingBots?'bad':'warn'):''}${isbOn()?pill('! ISB Special Forces → '+tr(T('일부 겹침','partly overlaps')),'warn'):''}${abpsDemo?pill('✕ ABPS → '+tr(T('스폰 꺼짐','spawns off')),'bad'):''}${apbsDemo?pill('✕ APBS → '+tr(T('장비 꺼짐','loadouts off')),'bad'):''}</div><p class="muted small" style="margin-top:10px">${tr(T('겹치는 기능은 자동으로 비켜 갑니다. 자세한 내용은 호환 · 진단.','Overlapping features step aside automatically. See Compatibility.'))}</p>`,{icon:'⊙',right:`<button class="mini-btn" data-nav="diag">${tr(T('자세히','Details'))} →</button>`})}</div>
    ${card(T('스폰 방식 한 번에 바꾸기','Set spawn style for all maps'),`<div class="choice c3">${[['waves','⌁',T('웨이브','Waves'),T('정해진 간격으로 무리 지어 들어옵니다.','Groups arrive at intervals.')],['infinite','∞',T('무한 보충','Endless refill'),T('동시 상한까지 계속 채웁니다.','Keeps filling up to the cap.')],['start','▶',T('시작 스폰만','Start spawns only'),T('레이드 시작 때만 넣습니다.','Spawns once at raid start.')]].map(([v,ic,l,d])=>{const n=MAPS.filter(m=>state.maps[m.id].style===v).length;return `<button class="opt ${n===MAPS.length?'on':''}" data-allstyle="${v}"><span class="oi">${ic}</span><b>${tr(l)} <small class="muted">· ${n}/${MAPS.length}</small></b><small>${tr(d)}</small></button>`;}).join('')}</div><p class="muted small" style="margin-top:10px">${tr(T('누르면 13개 맵 전부 그 방식이 됩니다. 맵마다 다르게 하려면 아래 맵 표의 스폰 방식 표시를 누르세요.','Applies to all 13 maps. To vary per map, click the style tag in the map table below.'))}</p>`,{icon:'⇄',cls:abpsDemo?'off':''})}
-   <div class="sub" style="margin-top:4px">${tr(T('맵','MAPS'))}</div>${cards}</div>`;}};
+   ${card(T('맵','Maps'),cards,{icon:'▦',nofold:true})}</div>`;}};
 function flowPath(mid,p){return mid&&cardFor(p)?localPath(mid,p):p;}
 function scopedControls(mid){
   // 1.1.4: 공통을 따르는 카드의 칸도 막지 않는다 — 바꾸면 writeSetting이 '이 맵만 / 모든 맵' 막대를 띄운다(ovrAsk).
