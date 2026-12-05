@@ -1006,6 +1006,10 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 #navAdv[open]>summary.nav-cap{background:#a78bfa22;box-shadow:inset 3px 0 var(--violet)}
 #navAdv>summary.nav-cap::marker,#navAdv>summary.nav-cap::before{color:var(--violet)}
 #navAdv>summary .adv-n{color:#c4b5fd;margin-right:0}
+/* 왼쪽 메뉴 선택 상자 미끄러짐(JS navGlide): 움직이는 상자는 글자 아래, 도착할 칸은 그동안 바탕을 비움 */
+#nav{position:relative;z-index:0}
+.nav-glide{position:absolute;z-index:-1;pointer-events:none}
+#nav .nav-btn.on.glide-to{background:transparent;box-shadow:none}
 /* 시작하기 카드 안 구분선(사용자 12-06): 막대 줄 사이, 요약 숫자·막대 묶음 사이, "이 버튼이 바꾸는 값" 위 */
 .qbars,.qflow{gap:0}
 .qbars .qb,.qflow .qb{padding:5px 0;border-bottom:1px solid var(--line)}
@@ -4333,6 +4337,31 @@ function animNoteChange(el){if(el&&el.type==='checkbox'&&el.isConnected!==false&
 function animFlipMark(m){if(!animFlip||!m||!m.querySelector)return;const i=m.querySelector(`input[data-p="${animFlip}"]`);animFlip='';const w=i&&i.closest&&i.closest('.sw');if(w&&w.classList)w.classList.add('flip');}
 document.addEventListener('input',e=>animNoteChange(e.target),true);document.addEventListener('change',e=>animNoteChange(e.target),true);
 document.addEventListener('pointerdown',e=>{if(!animOn||e.button>0)return;const t=e.target&&e.target.closest&&e.target.closest('button,.sw,.bigtile,.maprow,.tlc,summary,a.btn');if(t)gvDrop(e.clientX,e.clientY);},true);
+/* 왼쪽 메뉴 움직임(사용자 12-06): ① 접기 메뉴는 펼칠 때 주르륵 내려오고 닫을 때 거꾸로 말려 올라감 ② 누른 메뉴로 선택 상자가 스르륵 옮겨 감. 모션 끔이면 둘 다 없음. */
+const NAV_SLIDE_MS=260,NAV_GLIDE_MS=320;
+function navSlide(d){if(!animOn||!d||!d.animate||!d.querySelector)return false;const s=d.querySelector(':scope>summary');if(!s)return false;
+  const cur=d.getBoundingClientRect(),opening=d._na?d._naClosing:!d.open;
+  if(d._na){d._na.oncancel=null;d._na.cancel();}
+  d.open=true;const full=d.getBoundingClientRect().height,shut=s.getBoundingClientRect().bottom-cur.top;
+  d.style.overflow='clip';
+  const a=d.animate([{height:cur.height+'px'},{height:(opening?full:shut)+'px'}],{duration:NAV_SLIDE_MS,easing:opening?'cubic-bezier(.2,.7,.2,1)':'cubic-bezier(.5,0,.8,.3)'});
+  d._na=a;d._naClosing=!opening;
+  a.onfinish=()=>{if(d._na!==a)return;d._na=null;d.style.overflow='';if(!opening)d.open=false;};
+  a.oncancel=()=>{if(d._na===a){d._na=null;d.style.overflow='';}};return true;}
+document.addEventListener('click',e=>{if(e.button>0)return;const s=e.target&&e.target.closest&&e.target.closest('#nav details>summary');if(s&&navSlide(s.parentElement))e.preventDefault();},true);
+let navPrev=null;
+/** 메뉴 칸의 #nav 안 자리(스크롤 포함) */
+function navBox(n,el){const nr=n.getBoundingClientRect(),r=el.getBoundingClientRect();return {x:r.left-nr.left+(n.scrollLeft||0),y:r.top-nr.top+(n.scrollTop||0),w:r.width,h:r.height};}
+document.addEventListener('click',e=>{if(!animOn||e.button>0)return;const b=e.target&&e.target.closest&&e.target.closest('[data-nav]'),n=$('#nav');if(!b||!n||!n.querySelector)return;
+  const o=n.querySelector('.nav-btn.on');if(!o||!o.offsetParent)return;navPrev=navBox(n,o);requestAnimationFrame(navGlide);},true);
+function navGlide(){const p=navPrev;navPrev=null;const n=$('#nav');if(!p||!n)return;const o=n.querySelector('.nav-btn.on');if(!o||!o.offsetParent)return;
+  const q=navBox(n,o);if(Math.abs(q.y-p.y)<2&&Math.abs(q.x-p.x)<2)return;
+  n.querySelectorAll('.nav-glide').forEach(g=>g.remove());
+  const cs=getComputedStyle(o),g=document.createElement('span');g.className='nav-glide';
+  Object.assign(g.style,{left:q.x+'px',top:q.y+'px',width:q.w+'px',height:q.h+'px',background:cs.background,boxShadow:cs.boxShadow,borderRadius:cs.borderRadius});
+  n.appendChild(g);o.classList.add('glide-to');
+  const a=g.animate([{transform:`translate(${p.x-q.x}px,${p.y-q.y}px)`,width:p.w+'px',height:p.h+'px'},{transform:'none',width:q.w+'px',height:q.h+'px'}],{duration:NAV_GLIDE_MS,easing:'cubic-bezier(.2,.8,.2,1)'});
+  const end=()=>{g.remove();o.classList.remove('glide-to');};a.onfinish=end;a.oncancel=end;}
 function animAfter(){syncIntroBtn();{const tb=$('#tourBtn');if(tb&&tb.setAttribute){const t=tr(T('사용법 다시 보기','Show the guide again'));tb.setAttribute('aria-label',t);tb.setAttribute('title',t);}}const b=document.body;if(b&&b.classList)b.classList.toggle('noanim',!animOn);
   const ab=$('#animBtn');if(ab&&ab.classList){ab.classList.toggle('on',animOn);if(ab.setAttribute){ab.setAttribute('aria-pressed',String(animOn));ab.setAttribute('title',tr(animOn?T('애니메이션 끄기','Turn animations off'):T('애니메이션 켜기','Turn animations on')));}ab.innerHTML='✦<span class="animtxt"> '+esc(tr(animOn?T('모션','Motion'):T('모션 끔','Motion off')))+'</span>';}
   if(!animOn){animFlip='';return;}const m=$('#main');if(!m||!m.querySelectorAll)return;animFlipMark(m);
