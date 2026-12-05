@@ -2740,7 +2740,7 @@ P.itemtiers={desc:T('무기·방어구·탄약이 몇 티어부터 나오는지 
   if(!GEAR_CATALOG)return `<div class="stack">${gearOff()}${notice(T('서버에 연결하면 설치된 아이템(바닐라·모드) 목록이 여기 나옵니다.','Installed items (vanilla + mods) appear here once the server is connected.'),'flat')}</div>`;
   needsAuto();
   const man=state.gear.itemTier||{},manCount=Object.keys(man).length;
-  const how=`<details class="card fold how"${itHowOpen?' open':''} data-ithow><summary><h2>ⓘ ${tr(T('티어는 이렇게 정해집니다','How tiers are decided'))}</h2></summary><ul class="small howshort">
+  const how=`<details class="card fold how"${itHowOpen?' open':''} data-ithow><summary><h2>${tr(T('티어는 이렇게 정해집니다','How tiers are decided'))}</h2></summary><ul class="small howshort">
     <li>${tr(T('상인이 파는 아이템은 상인 레벨 구간 안에서 가격순(1레벨 T1~T2, 2레벨 T2~T4, 3레벨 T3~T5, 4레벨 T4~T6), 상인이 안 파는 아이템은 같은 종류끼리 가격순 7등분, 탄약은 구경 안 관통력순입니다.','Trader items are ranked by price inside their trader-level band (LL1 T1–T2, LL2 T2–T4, LL3 T3–T5, LL4 T4–T6); items no trader sells are split by price into 7 within their type; ammo goes by penetration within its caliber.'))}</li>
     <li>${tr(T('탄약은 관통 상한, 헬멧·방탄복은 판 등급 상한을 넘으면 그 티어에 나오지 않습니다.','Ammo above the pen cap and armor above the plate-class cap never appear at that tier.'))}</li>
     <li>${tr(T('아래에서 T1~T7을 고르면 자동 대신 그 값을 씁니다.','Pick T1–T7 below to override the automatic tier.'))}</li></ul>
