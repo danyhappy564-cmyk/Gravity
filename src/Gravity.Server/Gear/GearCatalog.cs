@@ -20,6 +20,13 @@ public static class GearCatalog
         ("617f1ef5e8b54b0998387733", "holster"), ("5447bedf4bdc2d87278b4568", "launcher"),
         ("67446d4f04141c10630604e7", "launcher"), ("5447e1d04bdc2dff2f8b4567", "scabbard")
     ];
+    /// <summary>상점(핸드북) 분류 → 돌격소총·카빈. 다른 분류는 null(클래스 분류 그대로).</summary>
+    public static string? HandbookGunKind(string handbookCategory) => handbookCategory switch
+    {
+        "5b5f78fc86f77409407a7f90" => "ar",
+        "5b5f78e986f77447ed5636b1" => "carbine",
+        _ => null
+    };
     public static (string Section, string Slot, string Cat, string[] Slots) Classify(Func<string, bool> isA, bool armoredRig, string caliber)
     {
         foreach (var (b, k) in GunClasses)

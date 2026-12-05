@@ -221,6 +221,7 @@ public static class GearItemsBuilder
         var prices = templates.Prices;
         var hb = templates.Handbook.Items.Where(h => h.Price.HasValue).GroupBy(h => h.Id.ToString()).ToDictionary(g => g.Key, g => g.First().Price!.Value);
         double PriceOf(string id) => prices.TryGetValue(new MongoId(id), out var pp) ? pp : hb.GetValueOrDefault(id);
+        var hbCat = templates.Handbook.Items.GroupBy(h => h.Id.ToString()).ToDictionary(g => g.Key, g => g.First().ParentId.ToString());
         // 총은 몸통만의 가격이 매우 낮다(SCAR-H 2만대 → 자동 T1). 기본 조립(기본 프리셋) 부품 가격을 모두 더한 값을 쓴다.
         var assembled = new Dictionary<string, double>(StringComparer.Ordinal);
         if (defaultPresets != null)
@@ -267,6 +268,10 @@ public static class GearItemsBuilder
             var pr = t.Properties;
             var plateSlots = pr?.Slots?.Any(s => s.Name != null && PlateSlotNames.Contains(s.Name.ToLowerInvariant())) ?? false;
             var cls = GearCatalog.Classify(b=>IsA(id,b), plateSlots || (pr?.ArmorClass ?? 0) > 0, pr?.Caliber ?? pr?.AmmoCaliber ?? "");
+            // 1.2.1(외부 제보): EFT 클래스는 SAG AK-545·ADAR·TX-15·VPO-136·VPO-209를 돌격소총, AS VAL을 카빈으로 둔다.
+            // 사람이 보는 분류는 상점(핸드북)이므로 돌격소총·카빈 둘 사이에서는 핸드북을 따른다(핸드북 없는 모드 총은 클래스 그대로).
+            if (cls.Slot is "ar" or "carbine" && hbCat.TryGetValue(id, out var hc) && GearCatalog.HandbookGunKind(hc) is { } hk)
+                cls = cls with { Slot = hk };
             double price = prices.TryGetValue(mid, out var p) ? p : hb.GetValueOrDefault(id);
             if (assembled.TryGetValue(id, out var full) && full > price) price = full;
             info[id] = new ItemInfo(price, pr?.ArmorClass ?? 0, pr?.PenetrationPower ?? 0, pr?.QuestItem ?? false,
