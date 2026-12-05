@@ -1,7 +1,7 @@
 /* Gravity 소개 페이지 — 로고 색(남색 바탕·궤도 파랑·별 금색) */
 :root {
   --bg: #0b0f1a; --bg-2: #0f1524; --panel: #131b2d; --panel-2: #18223a; --line: #24304a; --line-2: #2f3d5c;
-  --text: #e6ecf7; --muted: #9aa8c2; --dim: #6c7a96;
+  --text: #e6ecf7; --muted: #9aa8c2; --dim: #7886a2; /* 12-05: #6c7a96은 바탕 대비 4.4:1 → 4.5:1 넘게 */
   --blue: #6ea8ff; --blue-2: #3d7be0; --gold: #e8b04b; --green: #59c48b; --red: #e06c6c;
   --radius: 14px; --wrap: 1160px;
   --font: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -149,8 +149,8 @@ td:first-child { min-width: 9.5em; }
 .footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .site-footer a { color: var(--muted); text-decoration: none; }
 
-/* 나타나기 */
-.rv { opacity: 0; transform: translateY(14px); transition: opacity .6s ease var(--d, 0s), transform .6s ease var(--d, 0s); }
+/* 나타나기 (2026-12-05: .6s → .45s, 끝을 부드럽게 멈추는 곡선) */
+.rv { opacity: 0; transform: translateY(12px); transition: opacity .45s cubic-bezier(.2, .7, .2, 1) var(--d, 0s), transform .45s cubic-bezier(.2, .7, .2, 1) var(--d, 0s); }
 .rv.in { opacity: 1; transform: none; }
 
 /* 기능 줄: 글(왼쪽)과 잘라 찍은 화면(오른쪽) */
@@ -195,5 +195,31 @@ td:first-child { min-width: 9.5em; }
 .faq details[open] summary::after { content: "−"; }
 .faq details p { color: var(--muted); margin: 0 0 16px; }
 .sub-heading { font-size: 15px; font-weight: 700; color: var(--blue); letter-spacing: .08em; text-transform: uppercase; margin: 40px 0 0; }
+/* 2026-12-05 다듬기: 한글 작은 제목은 자간을 좁게(영어 대문자용 넓은 자간이 한글을 '스 폰 모 듈'처럼 벌림) */
+.eyebrow, .kicker, .copy h3 small, .sub-heading { letter-spacing: .03em; }
+.eyebrow [lang="en"], .kicker [lang="en"], .copy h3 small [lang="en"], .sub-heading [lang="en"] { letter-spacing: .14em; }
+h1, h2, h3, .hero-lead, .section-heading p { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+/* 달라진 점: 판마다 한 줄, 최신 판만 펼치고 이전 판은 접기 */
+.release-log { display: grid; gap: 14px; margin: -8px 0 28px; }
+.rel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rel-list li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.rel-list li p { margin: 0; color: var(--muted); max-width: 860px; }
+.rel-list li p b { color: var(--text); font-weight: 600; }
+.rel-ver { justify-self: start; font: 700 13px/1 "Cascadia Code", Consolas, monospace; color: var(--blue); background: rgba(110, 168, 255, .12); border-radius: 999px; padding: 6px 10px; margin-top: 2px; }
+.rel-latest { border-color: rgba(232, 176, 75, .45) !important; background: linear-gradient(180deg, rgba(232, 176, 75, .07), var(--panel) 70%) !important; }
+.rel-latest .rel-ver { color: #1a1406; background: var(--gold); }
+.rel-latest p { color: var(--text) !important; }
+.rel-older { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); }
+.rel-older > summary { cursor: pointer; list-style: none; padding: 14px 18px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
+.rel-older > summary::-webkit-details-marker { display: none; }
+.rel-older > summary::after { content: "+"; color: var(--blue); font-weight: 800; }
+.rel-older[open] > summary::after { content: "−"; }
+.rel-older > summary:hover { color: var(--text); }
+.rel-older .rel-list { padding: 0 10px 10px; }
+.rel-older .rel-list li { background: var(--panel); }
+@media (max-width: 600px) { .rel-list li { grid-template-columns: 1fr; gap: 8px; padding: 14px; } }
+
 /* 1.1.4: FAQ 답 안 설정 바로가기는 웹 설정 화면에서만 링크(사이트에서는 평범한 글자) */
 .faq a[data-jump]{color:inherit;text-decoration:none}
