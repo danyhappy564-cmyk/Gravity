@@ -1006,6 +1006,12 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 #navAdv[open]>summary.nav-cap{background:#a78bfa22;box-shadow:inset 3px 0 var(--violet)}
 #navAdv>summary.nav-cap::marker,#navAdv>summary.nav-cap::before{color:var(--violet)}
 #navAdv>summary .adv-n{color:#c4b5fd;margin-right:0}
+/* 시작하기 카드 안 구분선(사용자 12-06): 막대 줄 사이, 요약 숫자·막대 묶음 사이, "이 버튼이 바꾸는 값" 위 */
+.qbars,.qflow{gap:0}
+.qbars .qb,.qflow .qb{padding:5px 0;border-bottom:1px solid var(--line)}
+.qbars .qb:last-child,.qflow .qb:last-child{border-bottom:0}
+.qvals{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+#main .kv+.small.muted,#main .kv~.tdist+.small.muted,#main .kv~.qdiff+p,.tlegend+p.small{border-top:1px solid var(--line);padding-top:10px;margin-top:12px!important}
 </style>
 </head>
 <body class="easy">
