@@ -291,6 +291,7 @@ svg.tl-ed text[text-anchor=end]{paint-order:stroke;stroke:#0d131d;stroke-width:4
 @keyframes sbOut{to{opacity:0;transform:translateY(-12px)}}
 .savebar.sb-in{animation:sbIn .38s cubic-bezier(.2,.8,.2,1) both}.savebar.sb-in .btn.pri{animation:gvTrackRing .7s ease-out .28s 2}
 .savebar.sb-out{animation:sbOut .16s ease-in both;pointer-events:none}
+.savebar.sb-demo{pointer-events:none}.savebar.sb-demo details{display:none}
 @media (prefers-reduced-motion:reduce){.savebar.sb-in,.savebar.sb-out,.savebar.sb-in .btn.pri{animation:none}}
 .savebar .row b{color:#d8e6ff}
 .savebar .row .sp{flex:1}
@@ -4844,15 +4845,15 @@ const STEPS=()=>[
 let tourI=0,tourBox=null,tourPrev=null;
 const tourDue=()=>readLocal(TOUR_KEY,'')!==TOUR_VER;
 function maybeTour(){if(tourDue())openTour();}
-/* 저장 바 자리 표시(빈 점선)는 처음 그린 자리를 문서 좌표로 기억해 스크롤하면 내용과 함께 움직인다.
-   화면 기준으로 매번 다시 잡으면 점선이 화면에 붙어 휠을 따라 내려왔다(사용자 12-06). */
-let tourAnchor=null;
+/* '저장해야 적용' 단계: 저장 바는 머리 줄 바로 아래에 붙어 나타난다. 바뀐 값이 없으면 그 단계 동안만
+   실제 저장 바를 '예시'로 띄워(누를 수 없음) 가리킨다. 예전에는 화면 맨 아래 빈자리를 점선으로 가리켜
+   내용 위 엉뚱한 곳에 걸리고 휠을 따라 내려왔다(사용자 12-06). */
+function tourDemoBar(on){const sb=$('#savebar');if(!sb||!sb.classList)return null;
+  if(on){if(sb.hidden){sb.classList.add('sb-demo');sb.hidden=false;const d=$('#dirty');if(d)d.textContent=tr(T('예시 · 값을 바꾸면 이 바가 나타납니다','Example · this bar appears once you change a value'));}return sb;}
+  if(sb.classList.contains('sb-demo')){sb.classList.remove('sb-demo');updateSavebar();}return sb;}
 function tourTarget([sel,,,up,empty],stay){
-  if(empty){const sb=$('#savebar');if(sb&&!sb.hidden&&sb.getBoundingClientRect){tourAnchor=null;return sb.getBoundingClientRect();}
-    const sy=window.scrollY||0;
-    if(!stay||!tourAnchor){const mn=$('#main');if(!mn||!mn.getBoundingClientRect)return null;const m=mn.getBoundingClientRect(),h=window.innerHeight||800;tourAnchor={left:m.left+16,top:h-76+sy,width:Math.min(m.width-32,900),height:56};}
-    const a=tourAnchor,t=a.top-sy;return {left:a.left,top:t,width:a.width,height:a.height,bottom:t+a.height};}
-  tourAnchor=null;
+  if(empty){const sb=tourDemoBar(true);if(!sb||!sb.getBoundingClientRect)return null;if(!stay&&window.scrollY>0&&window.scrollTo)window.scrollTo(0,0);const r=sb.getBoundingClientRect();return r.width||r.height?r:null;}
+  if(!stay)tourDemoBar(false);
   let el=document.querySelector(sel);if(el&&up&&el.closest)el=el.closest(up)||el;
   if(!el||!el.getBoundingClientRect)return null;if(!stay&&el.scrollIntoView)el.scrollIntoView({block:'center'});
   const r=el.getBoundingClientRect();return r.width||r.height?r:null;
@@ -4875,7 +4876,7 @@ function placeTour(r){if(!tourBox)return;const all=STEPS(),st=all[tourI];if(!r)r
 let tourRaf=0,tourScrollT=0;
 if(typeof window.addEventListener==='function')window.addEventListener('scroll',()=>{if(!tourBox||tourRaf)return;tourBox.classList.add('follow');clearTimeout(tourScrollT);tourScrollT=setTimeout(()=>tourBox&&tourBox.classList.remove('follow'),200);tourRaf=requestAnimationFrame(()=>{tourRaf=0;placeTour();});},{passive:true,capture:true});
 function closeTour(){
-  if(tourBox){tourBox.remove();tourBox=null;}writeLocal(TOUR_KEY,TOUR_VER);
+  if(tourBox){tourBox.remove();tourBox=null;}tourDemoBar(false);writeLocal(TOUR_KEY,TOUR_VER);
   if(tourPrev){const pv=tourPrev;tourPrev=null;mode=pv.mode;if(pv.page!=='quick')selectPage(pv.page,pv.sub);else page='quick';rerender();if(pv.focus&&pv.focus.focus)pv.focus.focus();}
 }
 function openTour(){
