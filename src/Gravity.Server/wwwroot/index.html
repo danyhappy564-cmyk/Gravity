@@ -859,6 +859,17 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 #nav .nav-group[data-nav-group]>summary.nav-cap{font-size:13px;font-weight:700;letter-spacing:.2px;color:var(--gold);padding:12px 12px 8px}
 #nav .nav-group[data-nav-group]>summary.nav-cap::marker{color:var(--gold)}
 #nav .nav-group[data-nav-group]>summary.nav-cap:hover{color:#f3c873}
+
+/* 위 도구 줄: 묶음 사이 넓히고 세로 구분선(12-05 "오른쪽에 몰려있는거 ㅣ로 구분") — 넓은 화면만 */
+@media(min-width:1101px){
+  .appbar .tools{gap:0}
+  .appbar .tools>*+*{position:relative;margin-left:33px}
+  .appbar .tools>*+*::before{content:"";position:absolute;left:-17px;top:50%;width:1px;height:26px;transform:translateY(-50%);background:var(--line-2);pointer-events:none}
+  .appbar .tool{gap:10px;font-size:12.5px}
+}
+
+/* 아이템 티어 표: 가격 칸 가운데(12-05) */
+.ittable tbody td.num{text-align:center}
 </style>
 </head>
 <body class="easy">
