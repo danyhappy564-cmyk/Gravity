@@ -163,7 +163,7 @@ main{margin-left:var(--drawer);padding:26px 32px 60px;max-width:1500px}
 .sub:first-child{margin-top:0}
 
 /* controls */
-.ctl{padding:10px 0;border-top:1px dashed #1e2733}
+.ctl{padding:12px 0;border-top:1px solid var(--line-2)}
 .ctl:first-of-type{border-top:0}
 .ctl.dis{opacity:.45}
 .ctl.dis *{cursor:not-allowed}
@@ -259,7 +259,7 @@ tbody tr:hover td{background:#6ea8ff07}
 .tl svg{display:block;width:100%;height:auto}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--muted);margin-top:10px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.zone{display:grid;grid-template-columns:auto 1fr auto 150px 52px;gap:10px;align-items:center;padding:8px 0;border-top:1px dashed #1e2733}
+.zone{display:grid;grid-template-columns:auto 1fr auto 150px 52px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .zone:first-child{border-top:0}
 .zone.dis{opacity:.45}
 .module{overflow:hidden}
@@ -399,7 +399,7 @@ body.easy .adv{display:none!important}
 .bigtile b{display:block;font-size:30px;font-weight:760;color:var(--c);letter-spacing:-.5px}
 .bigtile span{display:block;font-size:13.5px;margin-top:2px;color:var(--text);font-weight:600}
 .bigtile small{display:block;font-size:11.5px;color:var(--muted);margin-top:4px}
-.modrow2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px dashed #1e2733}
+.modrow2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .modrow2:first-of-type{border-top:0}
 .modrow2 b{display:block;font-size:14px}.modrow2 small{color:var(--muted);font-size:12px}
 .maptable th small{display:block;font-weight:400;font-size:10.5px;letter-spacing:0;color:var(--dim)}
@@ -415,7 +415,7 @@ body.easy .adv{display:none!important}
 @media(max-width:1100px){.bigtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stylebtn{cursor:pointer;font:inherit;font-size:11px}
 .stylebtn:hover{filter:brightness(1.25);box-shadow:0 0 0 1px currentColor inset}
-.irow{display:grid;grid-template-columns:minmax(150px,1fr) auto auto auto 110px 44px 64px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed #1e2733}
+.irow{display:grid;grid-template-columns:minmax(150px,1fr) auto auto auto 110px 44px 64px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .irow:first-child{border-top:0}
 .iname{font-size:13px}
 .ibar{height:6px;border-radius:4px;background:#1c2431;overflow:hidden}
@@ -466,10 +466,10 @@ body.tl-dragging{cursor:ew-resize;user-select:none}
 .tl-hint{margin-top:8px}
 .tlpop{position:fixed;z-index:120;width:340px;background:#121925;border:1px solid var(--line-2);border-radius:14px;padding:12px 14px;box-shadow:0 18px 50px #000000a0}
 .tp-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}.tp-h b{font-size:14px}.tp-h .mini-btn{margin-left:auto}
-.tp-row{border-top:1px dashed #1e2733;padding-top:6px;margin-top:6px}
+.tp-row{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
 .tp-scope{font-size:11px;color:var(--dim);margin-bottom:-2px}
 .tltip{position:fixed;z-index:130;pointer-events:none;background:#0b0f1a;border:1px solid var(--primary);color:#dbe7ff;font-size:12.5px;padding:5px 9px;border-radius:8px;white-space:nowrap}
-.sp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px dashed #1e2733}
+.sp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
 .sp-n{flex:1;min-width:180px}.sp-n b{display:block}.sp-n small{color:var(--muted);font-size:12px}
 .lvtbl td,.lvtbl th{padding:6px 8px;white-space:nowrap}
 .lvtbl input[type=number]{width:60px}
@@ -606,9 +606,9 @@ body.noanim #gTour .hole{transition:none}
 .trig-h b{font-weight:600;color:var(--text)}
 .trig>.notice{margin-top:10px}
 .trig-g,.trig-swap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px}
-.trig-swap{grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px dashed #1e2733}
+.trig-swap{grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
 .trig-g>.ctl,.trig-swap>.ctl{border-top:0}
-@media(max-width:900px){.trig-g,.trig-swap{grid-template-columns:minmax(0,1fr)}.trig-g>.ctl+.ctl,.trig-swap>.ctl+.ctl{border-top:1px dashed #1e2733}}
+@media(max-width:900px){.trig-g,.trig-swap{grid-template-columns:minmax(0,1fr)}.trig-g>.ctl+.ctl,.trig-swap>.ctl+.ctl{border-top:1px solid var(--line)}}
 /* 특수 봇 탭(사용자 12-05): 큰 글자, 칸마다 투명 상자, 사이에 세로 구분선 */
 .tabs:not(.spawn-tabs){gap:0;align-items:center;border:1px solid var(--line);border-radius:12px;background:#0f1520;padding:8px 10px}
 .tabs:not(.spawn-tabs) button{font-size:14px;font-weight:600;padding:8px 16px;border:1px solid var(--line-2);border-radius:8px;background:#ffffff06;color:var(--muted)}
@@ -665,6 +665,41 @@ section.card>.card-h{padding-bottom:12px;border-bottom:1px solid var(--line)}
 
 /* 티어 분포 표: 티어 칸마다 세로 구분선(사용자 12-05 "표 마다 구분선") */
 .itdist2 td,.itdist2 thead th:not(.rl){border-left:1px solid var(--line)}
+
+/* 탭 줄 오른쪽 끝 팁 버튼 + 누르면 열리는 상자(사용자 12-05) */
+.tabs.spec-tabs{overflow:visible;flex-wrap:wrap}
+.tabtip{position:relative;margin-left:auto;flex:none;padding-left:16px}
+.tabtip-btn{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);border:1px solid var(--line-2);border-radius:8px;padding:6px 12px;cursor:pointer;user-select:none;white-space:nowrap}
+.tabtip-btn:hover,.tabtip-btn[aria-expanded="true"]{color:var(--text);background:#ffffff0c}
+.tabtip-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.tabtip-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:70;width:min(480px,86vw);background:#1b2433;border:1px solid var(--line-2);border-radius:10px;padding:12px 14px;box-shadow:0 10px 28px #000a;font-size:12.5px;line-height:1.65;color:var(--text);white-space:normal}
+.tabtip-pop[hidden]{display:none}
+.tabtip-pop b{display:block;margin-bottom:6px;font-size:13px}
+.tabtip-pop ul{margin:0;padding-left:18px;color:#c3cfdf}
+.tabtip-pop li+li{margin-top:4px}
+
+/* 트리거 탭 줄(사용자 12-05): 여러 줄로 감김, 고른 트리거 상자만 보임 */
+.tabs.trig-tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;margin:4px 0 0;padding-bottom:6px;scrollbar-width:auto;scrollbar-color:#3d5070 #0b1018;cursor:grab;user-select:none}.tabs.trig-tabs.dragging{cursor:grabbing}.tabs.trig-tabs.dragging button{pointer-events:none}.tabs.trig-tabs button{flex:none}
+.tabs.trig-tabs button{font-size:13px}
+.trig-pane[hidden]{display:none}
+
+/* 트리거 탭 줄 아래 가로 슬라이더(크롬 계열) */
+.tabs.trig-tabs::-webkit-scrollbar{height:10px}
+.tabs.trig-tabs::-webkit-scrollbar-thumb{background:#3d5070;border-radius:6px}
+.tabs.trig-tabs::-webkit-scrollbar-track{background:#0b1018;border-radius:6px}
+
+/* 카드 제목 선 바로 밑 첫 칸은 선을 또 긋지 않음(두 줄로 보이던 것) */
+.card-h+.ctl,.fold-body>.ctl:first-child,.fold-body>.fold-right+.ctl{border-top:0}
+
+/* '자세히' 접기 버튼(사용자 12-05 "너무 왼쪽에 박혀있고 눈에 잘 안띔"): 목록 글줄에 맞춰 들여쓰고, 테두리 있는 작은 버튼 모양 + 파란 글 */
+.howmore{margin:10px 0 0 22px}
+.howmore>summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;color:var(--primary)!important;font-size:12.5px;font-weight:600;border:1px solid #5b8def55;background:#5b8def12;border-radius:8px;padding:5px 12px}
+.howmore>summary::-webkit-details-marker{display:none}
+.howmore>summary::before{content:'▸';font-size:11px}
+.howmore[open]>summary::before{content:'▾'}
+.howmore>summary:hover{background:#5b8def22}
+.howmore>summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.howmore[open]>summary{margin-bottom:10px}
 </style>
 </head>
 <body class="easy">
@@ -2319,6 +2354,15 @@ function bossMapChanceBox(b,bb,base,previewMid){const ms=MAPS.filter(m=>bb.maps[
 const SPEC_DESC={raiders:T('연구소·리저브의 정예 무장 집단. 레버·스위치로도 나옵니다.','Elite groups on Lab/Reserve; also lever-triggered.'),rogues:T('등대 수처리장을 지키는 전직 USEC.','Ex-USEC guarding Lighthouse water treatment.'),cultists:T('밤에 나오는 칼잡이 무리.','Knife-wielding night groups.'),bloodhounds:T('나이트 3인방 주변에 나오는 사냥꾼.','Hunters around the Goons.'),snipers:T('맵 기본 저격 자리의 스캐브.','Scavs in default sniper spots.'),infected:T('할로윈 감염자. 이벤트가 켜졌을 때만 나옵니다.','Halloween infected; only during the event.')};
 /** 특수 봇이 이 맵에 원래 있는지(서버 맵 자료 roster, 없으면 웹 기본 확률). */
 function specVan(id,m){const meta=serverMeta&&(serverMeta.maps||[]).find(x=>x.id===m.id);if(meta&&meta.roster)return Object.keys(meta.roster).some(r=>r.toLowerCase()===String(SPEC_ROLE[id]).toLowerCase());const d=SPECIALS.find(x=>x[0]===id);return ((d&&d[2][m.id])||0)>0;}
+/** 탭 줄 오른쪽 끝 팁 버튼: 누르면 아래에 문장별 목록으로 펼침(바깥 클릭·Esc로 닫힘). button이 아닌 span이라 전역 클릭 처리와 안 겹침(12-05). */
+const tipList=t=>`<ul>${tr(t).split(/(?<=\.)\s+(?=\S)/).map(x=>`<li>${x}</li>`).join('')}</ul>`;
+const tabTip=(label,title,t)=>`<span class="tabtip"><span class="tabtip-btn" role="button" tabindex="0" aria-expanded="false" data-tabtip>ⓘ ${tr(label)}</span><span class="tabtip-pop" role="note" hidden><b>${tr(title)}</b>${tipList(t)}</span></span>`;
+const SPEC_TIP=T('레이더·로그는 맵에 원래 있는 무리(레버·탈출구 이벤트 포함)를 그대로 두고, 맵 확률은 판 시작 때 더 넣는 "추가 스폰"에만 씁니다(상한을 지킴). 컬티스트·블러드하운드는 원래 무리의 확률·인원을 바꿉니다. 저격 스캐브도 지금 적용됩니다(웨이브마다 맵 확률로 남김). 감염자는 할로윈 이벤트가 켜졌을 때 판마다 "감염 판" 확률로 적용됩니다(켜면 이 맵 확률, 끄면 이벤트 페이지의 좀비 확률). 감염자 인원 칸은 적용되지 않습니다(SPT가 감염 정도로 정함).','Raiders and rogues keep the map’s own groups (incl. lever/exfil events) as they are; the map chance is used only for an "extra spawn" added at raid start (respects the cap). Cultists and bloodhounds change the original groups’ chance and size. Sniper scavs apply too (each wave kept by the map chance). Infected apply during Halloween as a per-raid "infected raid" chance (the map chance when on, otherwise the Events zombie chance). Infected size is not applied.');
+/** 트리거 탭: 카드마다 고른 칸 번호를 기억(다시 그려도 유지). 탭 누르면 화면만 바꿈(12-05). */
+let trigSel={};
+const trigName=(g,pre)=>`${pre?pre+' · ':''}${mname(g.mid)} · ${trigLabel(g.trig)}${g.n>1?' ×'+g.n:''}`;
+function trigTabs(key,items){if(items.length<2)return items.map(x=>x.html).join('');let s=trigSel[key];if(!(s>=0&&s<items.length))s=0;
+  return `<div class="tabs trig-tabs" role="tablist" data-trigkey="${esc(key)}">${items.map((x,i)=>`<button role="tab" aria-selected="${i===s}" class="${i===s?'on':''}" data-trigtab="${esc(key)}|${i}">${esc(x.label)}</button>`).join('')}</div>${items.map((x,i)=>`<div class="trig-pane" role="tabpanel" data-trigpane="${esc(key)}|${i}"${i===s?'':' hidden'}>${x.html}</div>`).join('')}`;}
 /** 트리거 한 줄: 확률·인원·(플레이어 조작 레이더만) 역할. */
 function trigRow(g,pre){const P1=`triggers.${g.mid}.${g.trig}.${g.role}.`,r=trigRule(g.mid,g.trig,g.role),swap=g.kind==='interactObject'&&g.role==='pmcBot';
   // 12-05: 트리거마다 상자 하나, 확률·인원·지연은 한 줄에 세 칸(좁은 화면은 한 칸씩)
@@ -2330,15 +2374,15 @@ function trigRow(g,pre){const P1=`triggers.${g.mid}.${g.trig}.${g.role}.`,r=trig
     +(swap?`<div class="trig-swap">`+seg(P1+'role',T('레버가 부르는 무리','Group the trigger calls'),'',[['',T('레이더 (원래)','Raiders (original)')],['exUsec',T('로그','Rogues')],...(facInst('blackdiv')?[['blackDivAssault',T('블랙 디비전','Black Division')]]:[])],{val:r.role||''})
       +(r.role?slider(P1+'rolePct',T('바꾼 무리로 나올 비율','Share as the swapped group'),T('무리마다 판 시작 때 굴립니다. 100% = 늘 바꿈, 50% = 절반은 원래 레이더.','Rolled per group at raid start. 100% = always, 50% = half stay raiders.'),{min:0,max:100,step:5,unit:UI.pct,val:g.rolePct}):'')+`</div>`:'')+`</div>`;}
 function specTrigCard(id,previewMid){const ms=MAPS.filter(m=>!previewMid||m.id===previewMid),rows=[];let any=false;
-  ms.forEach(m=>{const e=mapEntries(m);if(e)any=true;trigGroups(m,(e||[]).filter(x=>x.trigger&&x.role===SPEC_ROLE[id])).forEach(g=>rows.push(trigRow(g)));});
-  const body=rows.length?rows.join(''):notice(any?T('이 맵에는 레버·스위치로 나오는 무리가 없습니다.','No lever/switch groups on this map.'):T('서버에 연결하면 맵마다 레버·스위치 무리가 보입니다.','Connect to the server to list lever/switch groups per map.'),'flat');
+  ms.forEach(m=>{const e=mapEntries(m);if(e)any=true;trigGroups(m,(e||[]).filter(x=>x.trigger&&x.role===SPEC_ROLE[id])).forEach(g=>rows.push({label:trigName(g),html:trigRow(g)}));});
+  const body=rows.length?trigTabs('spec:'+id+(previewMid?':'+previewMid:''),rows):notice(any?T('이 맵에는 레버·스위치로 나오는 무리가 없습니다.','No lever/switch groups on this map.'):T('서버에 연결하면 맵마다 레버·스위치 무리가 보입니다.','Connect to the server to list lever/switch groups per map.'),'flat');
   return card(T('레버·스위치·탈출구 무리','Lever / switch / exfil groups'),body,{icon:'↯',desc:T('플레이어가 레버·스위치·탈출구를 작동하면 나오는 원래 무리입니다. 게임은 판 시작 때 확률을 굴리고 작동하면 그때 내보내므로, 이 확률이 "작동했을 때 나올 확률"입니다. 트리거·구역·지연은 바꾸지 않습니다. 블랙 디비전 모드가 차지한 게이트는 팩션 페이지 설정을 따릅니다.','Original groups released when a player uses a lever, switch or exfil. The game rolls the chance at raid start and releases the group on trigger, so this is the "chance when triggered". Trigger, zone and delay stay unchanged. Gates taken by Black Division follow the Factions page.')});}
-function otherTrigCard(){const rows=[];MAPS.forEach(m=>trigOther(m).forEach(g=>{if(g.role==='bossPartisan')return;rows.push(trigRow(g,spawnRoleName(g.role)));}));
-  return rows.length?card(T('그 밖의 트리거 스폰 (미궁·스트리트 등)','Other trigger spawns (Labyrinth, Streets…)'),rows.join(''),{icon:'↯',desc:T('게임 이벤트로 나오는 무리(미궁 킬라·타길라 부하, 카반 저격수)의 확률·인원입니다. 이벤트 장면이 있어 역할은 바꾸지 않습니다. 파르티잔은 보스 페이지에서 정합니다.','Chance and size for groups released by game events (Labyrinth Killa and Tagilla helpers, Kaban snipers). Roles stay as-is because these are scripted. Partisan is set on the Bosses page.')}):'';}
+function otherTrigCard(){const rows=[];MAPS.forEach(m=>trigOther(m).forEach(g=>{if(g.role==='bossPartisan')return;rows.push({label:trigName(g,spawnRoleName(g.role)),html:trigRow(g,spawnRoleName(g.role))});}));
+  return rows.length?card(T('그 밖의 트리거 스폰 (미궁·스트리트 등)','Other trigger spawns (Labyrinth, Streets…)'),trigTabs('other',rows),{icon:'↯',desc:T('게임 이벤트로 나오는 무리(미궁 킬라·타길라 부하, 카반 저격수)의 확률·인원입니다. 이벤트 장면이 있어 역할은 바꾸지 않습니다. 파르티잔은 보스 페이지에서 정합니다.','Chance and size for groups released by game events (Labyrinth Killa and Tagilla helpers, Kaban snipers). Roles stay as-is because these are scripted. Partisan is set on the Bosses page.')}):'';}
 P.specials={desc:T('특수 봇마다 탭을 골라 맵별 등장 확률과 무리 인원을 정합니다.','Pick a special bot tab to set per-map chance and group size.'),render(previewMid=''){
   const relevant=previewMid?previewEntities(mapById(previewMid),'spec').map(x=>x.id):null;if(relevant&&!relevant.includes(specSel)){if(!relevant.length)return notice(T('이 맵에 해당하는 특수 봇이 없습니다.','No relevant special bots on this map.'));specSel=relevant[0];}
   const id=specSel,sp=state.specials[id],def=SPECIALS.find(x=>x[0]===id),p='specials.'+id+'.';
-  const tabs=`<div class="tabs spec-tabs">${SPECIALS.filter(([k])=>!relevant||relevant.includes(k)).map(([k,n])=>`<button data-spec="${k}" class="${k===specSel?'on':''}">${tr(n)}${state.specials[k].on?'':` <small class="muted">(${u('off')})</small>`}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs spec-tabs">${SPECIALS.filter(([k])=>!relevant||relevant.includes(k)).map(([k,n])=>`<button data-spec="${k}" class="${k===specSel?'on':''}">${tr(n)}${state.specials[k].on?'':` <small class="muted">(${u('off')})</small>`}</button>`).join('')}${tabTip(T('적용 방식','How it applies'),T('맵 확률은 종류마다 적용 방식이 다릅니다','Map chances apply differently per type'),SPEC_TIP)}</div>`;
   const ex=SPEC_EXTRA.includes(id),key=ex?'extra.':'chance.';
   const on=MAPS.filter(m=>specChance(id,m.id)>0).length;
   const maps=MAPS.filter(m=>!previewMid||m.id===previewMid).map(m=>{const van=specVan(id,m);
@@ -4135,6 +4179,18 @@ function applyInfo(id,groups){
   const count=groups.filter(g=>!g.pending).reduce((n,g)=>n+g.items.length,0),open=readLocal('gravity.applyInfo.'+id)==='1';
   return `<details class="apply-info" data-apply-info="${id}" ${open?'open':''}><summary>${fmt(tr(T('지금 적용 중인 항목 {n}개','{n} items currently applied')),{n:count})} <span class="muted">· ${tr(T('자세히 ▾','Details ▾'))}</span></summary><div class="tw"><table><tbody>${groups.map(g=>`<tr><th>${esc(tr(g.label))}</th><td><ul>${g.items.map(x=>`<li>${esc(tr(x))}</li>`).join('')}</ul></td></tr>`).join('')}</tbody></table></div></details>`;
 }
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tabtip]'),inPop=e.target.closest&&e.target.closest('.tabtip-pop');document.querySelectorAll('.tabtip-pop').forEach(p=>{const btn=p.previousElementSibling;if(b&&btn===b){p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden));}else if(!inPop&&!p.hidden){p.hidden=true;btn&&btn.setAttribute('aria-expanded','false');}});});
+document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[data-tabtip]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();b.click();return;}if(e.key==='Escape')document.querySelectorAll('.tabtip-pop').forEach(p=>{if(!p.hidden){p.hidden=true;const btn=p.previousElementSibling;btn&&btn.setAttribute('aria-expanded','false');}});});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-trigtab]');if(!b)return;const [k,i]=b.dataset.trigtab.split('|');trigSel[k]=+i;document.querySelectorAll('[data-trigtab]').forEach(x=>{const [k2,i2]=x.dataset.trigtab.split('|');if(k2===k){x.classList.toggle('on',i2===i);x.setAttribute('aria-selected',String(i2===i));}});document.querySelectorAll('[data-trigpane]').forEach(p=>{const [k2,i2]=p.dataset.trigpane.split('|');if(k2===k)p.hidden=i2!==i;});});
+/* 트리거 탭 줄: 마우스로 잡아 옆으로 끌기(5px 넘게 움직이면 클릭 대신 끌기), 다시 그려지면 고른 탭을 가운데로(12-05) */
+let tgDrag=null;
+document.addEventListener('pointerdown',e=>{const s=e.target.closest&&e.target.closest('.trig-tabs');if(!s||e.button!==0||s.scrollWidth<=s.clientWidth)return;const r=s.getBoundingClientRect();if(e.clientY>r.bottom-14)return;tgDrag={s,x:e.clientX,l:s.scrollLeft,moved:false};});
+document.addEventListener('pointermove',e=>{if(!tgDrag)return;const dx=e.clientX-tgDrag.x;if(!tgDrag.moved&&Math.abs(dx)>5){tgDrag.moved=true;tgDrag.s.classList.add('dragging');}if(tgDrag.moved)tgDrag.s.scrollLeft=tgDrag.l-dx;});
+document.addEventListener('pointerup',()=>{if(tgDrag&&tgDrag.moved){const s=tgDrag.s;s.classList.remove('dragging');s.dataset.dragged='1';setTimeout(()=>{delete s.dataset.dragged;},0);}tgDrag=null;});
+document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('.trig-tabs');if(s&&s.dataset.dragged){e.stopPropagation();e.preventDefault();}},true);
+const trigScroll={};document.addEventListener('scroll',e=>{const s=e.target;if(s&&s.classList&&s.classList.contains('trig-tabs'))trigScroll[s.dataset.trigkey]=s.scrollLeft;},true);
+function centerTrigTab(s){const k=s.dataset.trigkey;if(trigScroll[k]!=null){s.scrollLeft=trigScroll[k];return;}const b=s.querySelector('button.on');if(!b)return;const sr=s.getBoundingClientRect(),br=b.getBoundingClientRect();s.scrollLeft+=br.left-sr.left-(s.clientWidth-br.width)/2;}
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.matches('.trig-tabs'))centerTrigTab(n);else if(n.querySelectorAll)n.querySelectorAll('.trig-tabs').forEach(centerTrigTab);}}).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('toggle',e=>{const d=e.target.dataset||{};if(e.target.id==='navAdv')writeLocal('gravity.nav.adv',e.target.open?'1':'0');if(d.sum!==undefined){e.target.open?sumOpen.add(d.sum):sumOpen.delete(d.sum);}if(d.ithow!==undefined)itHowOpen=e.target.open;if(d.applyInfo)writeLocal('gravity.applyInfo.'+d.applyInfo,e.target.open?'1':'0');if(d.navGroup!==undefined)writeLocal('gravity.nav.'+d.navGroup,e.target.open?'1':'0');if(d.fold)writeLocal('gravity.fold.'+d.fold,e.target.open?'1':'0');},true);
 function applyTable(){
   const link=clientLink(),ready=link==='ok',off=spawnLocked()||!state.modules.spawn;
@@ -4158,7 +4214,6 @@ function liveBanner(pg){
   let h='';
   h+=questingWarning();if(pg!=='orbit')h+=orbitManagementWarning();
   if(serverWarn)h+=notice(T(serverWarn,serverWarn),'warn');
-  if(pg==='specials')h+=notice(T('레이더·로그는 맵에 원래 있는 무리(레버·탈출구 이벤트 포함)를 그대로 두고, 맵 확률은 판 시작 때 더 넣는 "추가 스폰"에만 씁니다(상한을 지킴). 컬티스트·블러드하운드는 원래 무리의 확률·인원을 바꿉니다. 저격 스캐브도 지금 적용됩니다(웨이브마다 맵 확률로 남김). 감염자는 할로윈 이벤트가 켜졌을 때 판마다 "감염 판" 확률로 적용됩니다(켜면 이 맵 확률, 끄면 이벤트 페이지의 좀비 확률). 감염자 인원 칸은 적용되지 않습니다(SPT가 감염 정도로 정함).','Raiders and rogues keep the map’s own groups (incl. lever/exfil events) as they are; the map chance is used only for an "extra spawn" added at raid start (respects the cap). Cultists and bloodhounds change the original groups’ chance and size. Sniper scavs apply too (each wave kept by the map chance). Infected apply during Halloween as a per-raid "infected raid" chance (the map chance when on, otherwise the Events zombie chance). Infected size is not applied.'),'flat');
   const GM=serverMeta&&serverMeta.gear;
   if(GEAR_NOTE[pg]){if(GM&&GM.locked)h+=notice(T('APBS가 설치되어 있어 Gravity 장비는 적용되지 않습니다. 값은 저장됩니다.','APBS is installed, so Gravity loadouts are not applied. Values are saved.'),'warn');else h+=applyInfo(pg,[{label:T('적용','Applied'),items:[GEAR_NOTE[pg].applied]},{label:T('미적용','Not applied'),pending:true,items:[GEAR_NOTE[pg].pending]}]);}
   if(GM&&!GM.locked&&pg==='items')h+=notice(T(`서버 자료: 설치된 모드 무기 ${GM.mods.weapons} · 장구류 ${GM.mods.equipment} · 부착물 ${GM.mods.attachments} · 기타 ${GM.mods.other??'?'} · 의상 ${GM.mods.clothing??'?'}개. 지난 판에 쓴 묶음: 무기 ${GM.raid.weapons} · 장구류 ${GM.raid.equipment} · 부착물 ${GM.raid.attachments}(+필수 부품 ${GM.raid.required??0}) · 기타 ${GM.raid.other??0} · 의상 ${GM.raid.clothing??'제한 없음'}.`,`Server: installed mod weapons ${GM.mods.weapons} · gear ${GM.mods.equipment} · attachments ${GM.mods.attachments} · other ${GM.mods.other??'?'} · clothing ${GM.mods.clothing??'?'}. Last raid subset: ${GM.raid.weapons} · ${GM.raid.equipment} · ${GM.raid.attachments} (+${GM.raid.required??0} required parts) · ${GM.raid.other??0} · ${GM.raid.clothing??'no limit'}.`),'flat');
