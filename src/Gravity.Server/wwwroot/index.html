@@ -988,6 +988,14 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .rolesw .rsstate{margin-left:0;text-align:center;white-space:nowrap}
 @media(max-width:560px){.rolesw .sw{grid-template-columns:36px minmax(0,1fr) auto}.rolesw .rsname{margin:0 10px;padding:2px 6px}}
 @media(max-width:700px){.mt-boss .mb{padding:0 8px 0 0;margin-right:8px;border-left:0;border-right:1px solid var(--line-2)}.mt-boss .mb:last-child{border-right:0}}
+/* 미리보기 카드(12-06 "중앙 정렬·구분선·아이콘"): 아이콘 → 제목 → 구분선 → 값 → 설명, 모두 가운데 */
+.preview-overview button{align-items:center;text-align:center}
+.preview-overview button>b{align-self:stretch;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.preview-overview .po-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.preview-overview .po-ic svg{width:18px;height:18px;fill:none;stroke:var(--c);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* 팝업 스폰 방식 버튼(12-06 "글씨 잘려서 내려간다"): 네 개를 2×2로, 낱말 안에서 끊지 않음 */
+.tp-style .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.tp-style .seg button{margin:0!important;word-break:keep-all}.tp-style .seg button::before{display:none}
 </style>
 </head>
 <body class="easy">
@@ -1836,7 +1844,10 @@ function previewDetails(kind,arg,m){
     return '';
   }finally{previewRendering=false;FOLD=fold;}
 }
-function previewOverview(m){const e=estimate(m);if(!e)return '';const c=e.c,st=state.maps[m.id],tips=capTips(m);return `<div class="preview-overview"><button data-pop="start"><b>PMC</b><span>${tr(T('시작','Start'))} ${startPmcOf(m,c)} · ${tr(T('상한','Cap'))} ${capOf(m.id)}</span><small>${tr(st.style==='start'?T('시작만','Start only'):st.style==='infinite'?T('무한 보충','Endless refill'):T('웨이브','Waves'))} · ${c.waveMin}–${c.waveMax} / ${c.interval}${u('min_')}</small></button>${m.scav>0||(m.id==='laboratory'&&state.spawn.allowScavLab)?`<button data-pop="scav"><b>${tr(T('스캐브','Scavs'))}</b><span>${tr(T('시작','Start'))} ${c.scav.startOn?startScavOf(m,c):0} · +${c.scav.delay}${u('min_')}</span><small>${c.scavStyle==='list'?fmt(tr(T('웨이브 목록 {n}개 · 총 {a}~{b}마리','Wave list {n} · {a}–{b} scavs')),{n:e.sn??scavListOf(m.id).length,a:e.smin-(c.scav.startOn?startScavOf(m,c):0),b:e.smax-(c.scav.startOn?startScavOf(m,c):0)}):tr(T('동시 소프트 캡','Soft cap'))+' '+c.scav.softCap+' · '+tr(T('보충 확인','Check'))+' '+c.scav.refill+u('sec')}</small></button>`:''}<button data-pop="panel|limits" class="${tips.length?'warn':''}"><b>${tr(T('맵 동시 상한','Map bot cap'))}${st.capAuto?` <i class="capauto">${tr(T('자동','auto'))}</i>`:''}</b><span>${capOf(m.id)}${u('ppl')}</span><small>${tips.length?fmt(tr(T('걸릴 수 있음 {n}건 · 눌러서 확인','{n} possible issue(s) · tap to review')),{n:tips.length}):tr(T('시작·보충·종류별 상한·그룹 제한','Start, refill, per-kind & group limits'))}</small></button></div>${capTipBox(m,true)}`;}
+/* 12-06 피드백: 미리보기 카드 3개에 아이콘 하나씩(파일 없이 SVG, 줄 색) */
+const PO_IC={pmc:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1-4.2 3.8-6.2 7-6.2s6 2 7 6.2"/></svg>',scav:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M3 20c.8-3.6 3.2-5.6 6-5.6s5.2 2 6 5.6"/><path d="M15.6 14.5c2.4.3 4.3 2.2 4.9 5.5"/></svg>',cap:'<svg viewBox="0 0 24 24"><path d="M4 17.5a8 8 0 1 1 16 0"/><path d="M12 17.5l4.2-5.6"/><circle cx="12" cy="17.5" r="1.3"/></svg>'};
+const poIc=(k,c)=>`<span class="po-ic" style="--c:${c}" aria-hidden="true">${PO_IC[k]}</span>`;
+function previewOverview(m){const e=estimate(m);if(!e)return '';const c=e.c,st=state.maps[m.id],tips=capTips(m);return `<div class="preview-overview"><button data-pop="start">${poIc('pmc','#6ea8ff')}<b>PMC</b><span>${tr(T('시작','Start'))} ${startPmcOf(m,c)} · ${tr(T('상한','Cap'))} ${capOf(m.id)}</span><small>${tr(st.style==='start'?T('시작만','Start only'):st.style==='infinite'?T('무한 보충','Endless refill'):T('웨이브','Waves'))} · ${c.waveMin}–${c.waveMax} / ${c.interval}${u('min_')}</small></button>${m.scav>0||(m.id==='laboratory'&&state.spawn.allowScavLab)?`<button data-pop="scav">${poIc('scav','#5fd4a6')}<b>${tr(T('스캐브','Scavs'))}</b><span>${tr(T('시작','Start'))} ${c.scav.startOn?startScavOf(m,c):0} · +${c.scav.delay}${u('min_')}</span><small>${c.scavStyle==='list'?fmt(tr(T('웨이브 목록 {n}개 · 총 {a}~{b}마리','Wave list {n} · {a}–{b} scavs')),{n:e.sn??scavListOf(m.id).length,a:e.smin-(c.scav.startOn?startScavOf(m,c):0),b:e.smax-(c.scav.startOn?startScavOf(m,c):0)}):tr(T('동시 소프트 캡','Soft cap'))+' '+c.scav.softCap+' · '+tr(T('보충 확인','Check'))+' '+c.scav.refill+u('sec')}</small></button>`:''}<button data-pop="panel|limits" class="${tips.length?'warn':''}">${poIc('cap','#e8b04b')}<b>${tr(T('맵 동시 상한','Map bot cap'))}${st.capAuto?` <i class="capauto">${tr(T('자동','auto'))}</i>`:''}</b><span>${capOf(m.id)}${u('ppl')}</span><small>${tips.length?fmt(tr(T('걸릴 수 있음 {n}건 · 눌러서 확인','{n} possible issue(s) · tap to review')),{n:tips.length}):tr(T('시작·보충·종류별 상한·그룹 제한','Start, refill, per-kind & group limits'))}</small></button></div>${capTipBox(m,true)}`;}
 function previewTools(m){
   const button=(k,label)=>`<button class="mini-btn" data-pop="panel|${k}">${tr(label||PREVIEW_PANELS[k])}</button>`;
   if(!isSpawnMap()){
