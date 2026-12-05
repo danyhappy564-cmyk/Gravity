@@ -1874,7 +1874,7 @@ function shortDescRules(){
   if(_shortLang===lang&&_shortRe)return _shortRe;
   const en=lang==='en';
   _shortRe=(lang==='ko'||en)?SHORT_DESC.map(([ko,e,sk,se])=>{const o=en?e:ko,sh=en?se:sk,names=[];
-    const src=o.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{(\w+)\\\}/g,(_,n)=>{names.push(n);return '(.+?)';});
+    const src=o.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{(\w+)\\\}/g,(_,n)=>{names.push(n);return '([^<>]+?)';});
     return {re:names.length?new RegExp('>'+src+'<','g'):null,o,sh,names};}):[];
   _shortLang=lang;return _shortRe;
 }
