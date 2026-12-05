@@ -839,6 +839,9 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 @media(max-width:900px){.grid.rmgrid{grid-template-columns:1fr!important}.rmgrid>.rm-cell{box-shadow:none}.rmgrid>.rm-cell:nth-child(-n+3){border-top:1px solid var(--line-2)}.rmgrid>.rm-cell:first-child{border-top:0}}
 
 @media(max-width:900px){.rm-cell.rm-empty{display:none}}
+
+/* 모드 켜기 목록: 빈자리 칸(선만 그림) */
+.modlist>.gpad{pointer-events:none;min-height:1px}
 </style>
 </head>
 <body class="easy">
@@ -4369,6 +4372,11 @@ document.addEventListener('click',e=>{const s=e.target.closest&&e.target.closest
 const trigScroll={};document.addEventListener('scroll',e=>{const s=e.target;if(s&&s.classList&&s.classList.contains('trig-tabs'))trigScroll[s.dataset.trigkey]=s.scrollLeft;},true);
 function centerTrigTab(s){const k=s.dataset.trigkey;if(trigScroll[k]!=null){s.scrollLeft=trigScroll[k];return;}const b=s.querySelector('button.on');if(!b)return;const sr=s.getBoundingClientRect(),br=b.getBoundingClientRect();s.scrollLeft+=br.left-sr.left-(s.clientWidth-br.width)/2;}
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.matches('.trig-tabs'))centerTrigTab(n);else if(n.querySelectorAll)n.querySelectorAll('.trig-tabs').forEach(centerTrigTab);}}).observe(document.documentElement,{childList:true,subtree:true});
+/* 칸 격자(모드 켜기 목록) 빈자리 채움: 줄 칸 수가 화면 폭 따라 바뀌므로 그려진 뒤 실제 칸 수로 맞춤 — 빈자리에 선이 안 그려지던 문제(12-05) */
+function padGrid(el){const cols=getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length||1;const pads=el.querySelectorAll(':scope>.gpad');const n=el.children.length-pads.length;const need=cols>1?(cols-n%cols)%cols:0;if(pads.length===need)return;pads.forEach(p=>p.remove());for(let i=0;i<need;i++){const d=document.createElement('div');d.className='modsrc gpad';d.setAttribute('aria-hidden','true');el.appendChild(d);}}
+const padAll=()=>document.querySelectorAll('.modlist:has(>.modsrc)').forEach(padGrid);
+new MutationObserver(ms=>{if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&!n.classList.contains('gpad'))))padAll();}).observe(document.documentElement,{childList:true,subtree:true});
+window.addEventListener('resize',padAll);
 document.addEventListener('toggle',e=>{const d=e.target.dataset||{};if(e.target.id==='navAdv')writeLocal('gravity.nav.adv',e.target.open?'1':'0');if(d.sum!==undefined){e.target.open?sumOpen.add(d.sum):sumOpen.delete(d.sum);}if(d.ithow!==undefined)itHowOpen=e.target.open;if(d.applyInfo)writeLocal('gravity.applyInfo.'+d.applyInfo,e.target.open?'1':'0');if(d.navGroup!==undefined)writeLocal('gravity.nav.'+d.navGroup,e.target.open?'1':'0');if(d.fold)writeLocal('gravity.fold.'+d.fold,e.target.open?'1':'0');},true);
 function applyTable(){
   const link=clientLink(),ready=link==='ok',off=spawnLocked()||!state.modules.spawn;
