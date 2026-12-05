@@ -610,7 +610,7 @@ body.noanim #gTour .hole{transition:none}
 .trig-g>.ctl,.trig-swap>.ctl{border-top:0}
 @media(max-width:900px){.trig-g,.trig-swap{grid-template-columns:minmax(0,1fr)}.trig-g>.ctl+.ctl,.trig-swap>.ctl+.ctl{border-top:1px dashed #1e2733}}
 /* 특수 봇 탭(사용자 12-05): 큰 글자, 칸마다 투명 상자, 사이에 세로 구분선 */
-.tabs:not(.spawn-tabs){gap:0;align-items:center;border-bottom:0;padding:2px 2px 6px}
+.tabs:not(.spawn-tabs){gap:0;align-items:center;border:1px solid var(--line);border-radius:12px;background:#0f1520;padding:8px 10px}
 .tabs:not(.spawn-tabs) button{font-size:14px;font-weight:600;padding:8px 16px;border:1px solid var(--line-2);border-radius:8px;background:#ffffff06;color:var(--muted)}
 .tabs:not(.spawn-tabs) button+button{margin-left:25px}
 .tabs:not(.spawn-tabs) button+button::before{content:"";position:absolute;left:-13px;top:50%;width:1px;height:18px;transform:translateY(-50%);background:var(--line-2)}
