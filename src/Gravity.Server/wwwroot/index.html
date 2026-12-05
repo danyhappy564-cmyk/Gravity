@@ -479,6 +479,7 @@ body.tdrag .brow,body.tdrag .bg-h{background:#6ea8ff08}
 .dropover{background:#6ea8ff2e !important;outline:2px solid var(--primary) !important}
 .blpick td{background:#0b1017}
 .blscope{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.bl-tiers{display:flex;flex-direction:column;gap:8px;padding:10px 0 6px;border-top:1px solid var(--line)}.bl-pivot{padding:4px 8px}
 .bls-g{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .bls-g .grp{font-weight:600;min-width:110px}
 .iname .pill.warn{font-size:10.5px;margin-left:6px;vertical-align:middle}
@@ -2411,6 +2412,16 @@ function blHit(e,tk){const B=e.bots||['all'];if(B.includes('all'))return 'full';
   return !hit.length?null:hit.length===users.length?'full':hit;}
 function blPartial(it,tk){const out=[];state.blacklist.entries.forEach(e=>{if(e.id!==it.id)return;const h=blHit(e,tk);if(Array.isArray(h))out.push(...h);});return out;}
 const scopeChips=e=>{const B=e.bots||['all'];return B.includes('all')?pill(tr(T('모든 봇','All bots')),'blue'):B.map(k=>isGroup(k)?pill(fmt(tr(T('{g} 전체','All {g}')),{g:tr(TBOTS.find(x=>x[0]===k)[1])}),'blue'):pill(roleName(k))).join('');};
+/* 1.2.0 #12: 블랙리스트 항목을 고른 티어에서만 막기(tiers는 1부터, 없으면 모든 티어) */
+const tierChips=e=>{const S=(e.tiers||[]).slice().sort((a,b)=>a-b);return S.length?pill(S.map(x=>'T'+x).join(' · '),'blue'):'';};
+function tierPicker(e,i){
+  const S=e.tiers||[],n=state.gear.tiers.length,on=k=>S.includes(k);
+  const sum=S.length?fmt(tr(T('고른 봇은 {t}에서 이 아이템을 들고 나오지 않습니다. 나머지 티어에서는 나옵니다.','Chosen bots never carry this item in {t}. Other tiers still get it.')),{t:S.map(x=>'T'+x).join(' · ')}):tr(T('티어를 고르지 않았습니다 — 모든 티어에서 빠집니다.','No tier picked — removed from every tier.'));
+  return `<div class="bl-tiers"><div class="bls-g"><b class="small">${tr(T('어느 티어','Which tiers'))}</b><span class="small muted">${tr(T('아무것도 안 고르면 모든 티어','None picked = every tier'))}</span></div>
+   <div class="bls-g">${Array.from({length:n},(_,k)=>`<button class="mini-btn ${on(k+1)?'on':''}" data-bltier="${i}|${k+1}" aria-pressed="${on(k+1)}">T${k+1}</button>`).join('')}</div>
+   <div class="bls-g"><span class="small muted">${tr(T('빠르게','Quick'))}</span><select id="blPivot${i}" class="bl-pivot" aria-label="${esc(tr(T('기준 티어','Pivot tier')))}">${Array.from({length:n},(_,k)=>`<option value="${k+1}" ${k===Math.min(3,n-1)?'selected':''}>T${k+1}</option>`).join('')}</select><button class="mini-btn" data-blrange="${i}|up">${tr(T('부터 위로 전부','and every tier above'))}</button><button class="mini-btn" data-blrange="${i}|down">${tr(T('부터 아래로 전부','and every tier below'))}</button><button class="mini-btn" data-blrange="${i}|clear">${tr(T('비우기 (모든 티어)','Clear (every tier)'))}</button></div>
+   <p class="small" style="margin:6px 0 0">${sum}</p></div>`;
+}
 function scopePicker(e,i){const B=e.bots||['all'],all=B.includes('all');
   return `<div class="blscope"><div class="bls-g"><button class="mini-btn ${all?'on':''}" data-blbot="${i}|all">${tr(T('모든 봇','All bots'))}</button><span class="small muted">${tr(T('또는 아래에서 그룹 전체나 봇을 여러 개 고르세요.','Or pick whole groups and/or single bots below.'))}</span></div>${ROLE_GROUPS.map(([cap,items],gi)=>{const g=GKEYS[gi],gOn=B.includes(g);return `<div class="bls-g"><button class="mini-btn grp ${gOn?'on':''}" data-blbot="${i}|${g}">${fmt(tr(T('{g} 전체','All {g}')),{g:tr(cap)})}</button>${items.map(([id,ko,en])=>`<button class="mini-btn ${gOn||B.includes(id)?'on':''}" data-blbot="${i}|${id}" ${gOn?'disabled':''}>${tr(T(ko,en))}</button>`).join('')}</div>`;}).join('')}<p class="muted small">${tr(T('그룹 전체를 고르면 그 그룹의 모든 봇에 적용됩니다. 봇 하나만 고르면 그 봇에게만 금지되고, 같은 그룹 표를 쓰는 다른 봇은 계속 받습니다.','A whole group bans it for every bot in the group; a single bot bans it only for that bot.'))}</p></div>`;}
 const MODKEY={'WTT Armory':'wtt-armory','Eco Attachment Emporium':'eco-emporium','Epic Gun Pack':'epic-guns'};
@@ -2430,7 +2441,7 @@ function blockOf(it,sec,bot,t){const tk=bot;bot=grpOf(bot);
   if(it.mod&&!belt){const m=state.mods,cat=sec==='weapons'?'weapons':sec==='parts'?'attachments':sec==='armor'?'equipment':null;
     if(m.subset&&cat&&!(m[cat]>0))return {k:'mod',l:{weapons:T('모드 무기 0개 설정','Mod weapons set to 0'),attachments:T('모드 부착물 0개 설정','Mod attachments set to 0'),equipment:T('모드 장비 0개 설정','Mod gear set to 0')}[cat]};
     if(m.pmcOnly&&bot!=='pmc')return {k:'mod',l:T('모드 아이템은 PMC만','Mod items: PMC only')};}
-  if(state.blacklist.entries.some(x=>x.id===it.id&&blHit(x,tk)==='full'))return {k:'bl',l:T('블랙리스트','Blacklisted')};
+  if(state.blacklist.entries.some(x=>x.id===it.id&&blHit(x,tk)==='full'&&(t==null||!x.tiers||x.tiers.includes(+t+1))))return {k:'bl',l:T('블랙리스트','Blacklisted')};
   if(sec==='ammo'&&bot==='scavs'&&it.x!=null&&it.x>state.blacklist.scavPenCap)return {k:'pen',l:T('스캐브 관통 상한','Scav pen cap')};
   // 서버와 같게(Codex 6차 6번): 이 표(티어 t)보다 높게 직접 정한 티어는 표에 넣어도 빠지고, 탄은 이 티어 관통 상한을 넘으면 빠진다
   if(t!=null){const mt=state.gear.itemTier?.[it.id];
@@ -2637,7 +2648,7 @@ function tierDiffHtml(){
 /* 빈 칸 경고 */
 const GAP_KINDS=[['FirstPrimaryWeapon',T('주무기','Primary')],['Holster',T('권총','Pistol')],['Headwear',T('헬멧·머리','Headwear')],['ArmorVest',T('방탄복','Body armor')],['TacticalVest',T('리그','Rig')],['Backpack',T('가방','Backpack')],['scope',T('조준경','Scopes')]];
 const GAP_MIN=3;
-function gapUsable(x){if(modOff(x))return false;if(x.mod&&state.mods&&state.mods.on===false)return false;return !((state.blacklist&&state.blacklist.entries)||[]).some(e=>e.id===x.id&&(e.bots||['all']).includes('all'));}
+function gapUsable(x){if(modOff(x))return false;if(x.mod&&state.mods&&state.mods.on===false)return false;return !((state.blacklist&&state.blacklist.entries)||[]).some(e=>e.id===x.id&&(e.bots||['all']).includes('all')&&!e.tiers);}
 function gapCounts(){
   const range=state.gear.tierRange||'near',res={};GAP_KINDS.forEach(([k])=>{res[k]=[0,0,0,0,0,0,0];});
   (GEAR_CATALOG||[]).forEach(x=>{
@@ -3061,7 +3072,7 @@ P.blacklist={desc:T('봇이 절대 들고 나오지 않을 무기·탄약·장�
   if(serverMeta&&BLSRV===null){BLSRV=[];setTimeout(blFetch,0);}
   const res=serverMeta?BLSRV:BLDB().filter(([id,n,c])=>(blCat==='all'||c===blCat)&&(!q||n.toLowerCase().includes(q)||id.includes(q)));
   const scopes=[['all',T('모든 봇','All bots')],['pmc',T('PMC만','PMC only')],['scav',T('스캐브만','Scavs only')],['boss',T('보스·호위만','Bosses & guards')],['faction',T('팩션 모드 봇만','Faction bots')]];
-  const rows=B.entries.map((e,i)=>{const it=BLDB().find(x=>x[0]===e.id)||[e.id,e.id,'loot'],open=blOpen===i;return `<tr><td><b>${esc(itemName(e.id))}</b></td><td>${pill(tr(ICAT[it[2]]))}</td><td><div class="chips">${scopeChips(e)}<button class="mini-btn" data-blopen="${i}">${open?tr(T('닫기','Close')):tr(T('범위 바꾸기','Change scope'))}</button></div></td><td class="num"><button class="mini-btn" data-blrm="${i}">${tr(T('빼기','Remove'))}</button></td></tr>${open?`<tr class="blpick"><td colspan="4">${scopePicker(e,i)}</td></tr>`:''}`;}).join('');
+  const rows=B.entries.map((e,i)=>{const it=BLDB().find(x=>x[0]===e.id)||[e.id,e.id,'loot'],open=blOpen===i;return `<tr><td><b>${esc(itemName(e.id))}</b></td><td>${pill(tr(ICAT[it[2]]))}</td><td><div class="chips">${scopeChips(e)}${tierChips(e)}<button class="mini-btn" data-blopen="${i}">${open?tr(T('닫기','Close')):tr(T('범위 바꾸기','Change scope'))}</button></div></td><td class="num"><button class="mini-btn" data-blrm="${i}">${tr(T('빼기','Remove'))}</button></td></tr>${open?`<tr class="blpick"><td colspan="4">${scopePicker(e,i)}${tierPicker(e,i)}</td></tr>`:''}`;}).join('');
   return `<div class="stack">${gearOff()}<div class="grid g2">
    ${card(T('아이템 찾아서 추가','Find & add items'),`<div class="tabs">${Object.keys(ICAT).map(k=>`<button data-blcat="${k}" class="${k===blCat?'on':''}">${tr(ICAT[k])}</button>`).join('')}</div><input type="text" id="blSearch" placeholder="${tr(T('이름 또는 ID로 검색','Search by name or ID'))}" value="${esc(blSearch)}"><div class="modlist" style="margin-top:10px">${res.map(([id,,c,src])=>`<div class="modrow"><span>${esc(itemName(id))}</span><span class="mono muted small idcell" title="${id}">${id}</span>${pill(tr(ICAT[c]))}${src?srcPill(src):''}<button class="mini-btn" style="margin-left:auto" data-bladd="${id}" ${inList(id)?'disabled':''}>${inList(id)?tr(T('추가됨','Added')):'＋ '+tr(T('추가','Add'))}</button></div>`).join('')||`<div class="modrow muted">${tr(T('검색 결과 없음','No results'))}</div>`}</div>`,{icon:'⊘',desc:T('실제 모드에서는 설치된 모든 아이템(모드 아이템 포함)을 검색합니다. 여기에 넣은 아이템은 봇별 아이템 표에서 줄이 그어지고 봇에게 주지 않습니다.','The real mod searches every installed item. Items here are struck out in the per-bot item table and never given to bots.')})}
    ${card(T('규칙','Rules'),slider('blacklist.scavPenCap',T('스캐브 탄약 관통 상한','Scav ammo pen cap'),T('이보다 관통력이 높은 탄은 스캐브가 쓰지 않습니다.','Scavs never use ammo above this pen.'),{min:10,max:70,unit:''})+sw('blacklist.blockDev',T('개발·테스트 전용 아이템 금지','Block dev/test-only items'),T('SPT가 개발·시험 전용 아이템을 봇 목록에서 늘 뺍니다(끌 수 없음).','SPT always removes dev/test-only items from bot pools (fixed).'),{dis:true,val:true})+sw('blacklist.blockQuest',T('퀘스트 전용 아이템 금지','Block quest-only items'),'')+notice(T('블랙리스트로 필수 칸(총열·탄창 등)이 비면 바닐라 부품으로 채워 총이 깨지지 않게 합니다.','If a required slot empties, a vanilla part fills it so weapons never break.'),'flat'),{icon:'⚖︎'})}</div>
@@ -3558,6 +3569,8 @@ document.addEventListener('click',e=>{
   if(d.sp){const[op,id]=d.sp.split('|');spAct(op,id);return;}
   if(d.cscope){tCopyScope=d.cscope;rerender();return;}
   if(d.blopen!=null){blOpen=blOpen===+d.blopen?-1:+d.blopen;rerender();return;}
+  if(d.bltier){const[i,k]=d.bltier.split('|'),e=state.blacklist.entries[+i],S=new Set(e.tiers||[]);S.has(+k)?S.delete(+k):S.add(+k);e.tiers=[...S].sort((a,b)=>a-b);if(!e.tiers.length)delete e.tiers;rerender();return;}
+  if(d.blrange){const[i,k]=d.blrange.split('|'),e=state.blacklist.entries[+i],n=state.gear.tiers.length,p=Math.min(n,Math.max(1,+(($('#blPivot'+i)||{}).value||Math.min(4,n)))),S=new Set(e.tiers||[]);if(k==='clear')S.clear();else for(let x=(k==='up'?p:1);x<=(k==='up'?n:p);x++)S.add(x);e.tiers=[...S].sort((a,b)=>a-b);if(!e.tiers.length)delete e.tiers;rerender();return;}
   if(d.blbot){const[i,k]=d.blbot.split('|'),e=state.blacklist.entries[+i];let B=(e.bots||['all']).filter(x=>x!=='all');if(k==='all')B=[];else if(B.includes(k))B=B.filter(x=>x!==k);else{B.push(k);if(isGroup(k)){const ids=roleIdsOf(k);B=B.filter(x=>!ids.includes(x));}}e.bots=B.length?B:['all'];rerender();return;}
   if(d.tkey){const k=d.tkey;if(isGroup(k)){tRole='';tBot=k;}else{tRole=k;tBot=state.tierOwn[k]?k:grpOf(k);}if(tCopyTo===tBot)tCopyTo=tableKeys().find(x=>x!==tBot);pickOpen='';rerender();return;}
   if(d.grpon!=null){const items=ROLE_GROUPS[+d.grpon][1],all=items.every(([id])=>state.roles[id].on);items.forEach(([id])=>state.roles[id].on=!all);rerender();return;}
