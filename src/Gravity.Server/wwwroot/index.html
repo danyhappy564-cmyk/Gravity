@@ -1689,18 +1689,18 @@ function dashMapCards(est){return est.map(([m,e])=>{const o=state.maps[m.id],st=
     return `<div class="mapcard" data-gomap="${m.id}" role="link" tabindex="0"><div class="mc-h"><b>${tr(m.name)}</b><button class="pill ${st[1]} stylebtn" data-cyclestyle="${m.id}" title="${tr(T('눌러서 이 맵 스폰 방식 바꾸기','Click to change this map’s spawn style'))}">${tr(st[0])} ⇄</button></div>
      <div class="mc-n"><button class="mcj" data-jump="maps.${m.id}.startPmcPct" title="${esc(tr(T('시작 PMC 비율로','Go to starting PMC share')))}"><em>${e?e.pmin+'–'+e.pmax:'—'}</em><small>PMC</small></button><button class="mcj" data-jump="maps.${m.id}.scav.softCap" title="${esc(tr(T('스캐브 소프트 캡으로','Go to scav soft cap')))}"><em>${e?e.smin+'–'+e.smax:'—'}</em><small>${tr(T('스캐브','Scavs'))}</small></button><button class="mcj" data-jump="${state.spawn.raid.mode==='detect'?'spawn.raid.mode':'maps.'+m.id+'.raidSet'}"><em>${raidOf(m)}</em><small>${tr(T('분','min'))}${m.src&&state.spawn.raid.mode==='detect'?' · '+m.src:''}</small></button></div>
      <div class="mc-b">${e&&e.bosses.length?e.bosses.slice(0,2).map(b=>`<span>★ ${tr(b.name)} ${bossChance(b,m.id)}%</span>`).join('')+(e.bosses.length>2?`<span>+${e.bosses.length-2}</span>`:''):`<span class="muted">${tr(T('보스 없음','No bosses'))}</span>`}</div></div>`;}).join('');}
-/* ===== 1.2.0 쉬움 메뉴: 쉬움 모드에서만 위에 4개(시작하기·레이드·장비·저장 · 백업), 기존 17화면은 '고급 설정' 접기 안에 그대로 ===== */
-const NAV_EASY_IC={start:'<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>',raid:'<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',gear:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>',save:'<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>'};
+/* ===== 1.2.0 쉬움 메뉴: 쉬움 모드에서만 위에 5개(시작하기·한눈에·레이드·장비·저장 · 백업), 나머지 15화면은 '고급 설정' 접기 안(위와 겹치는 빠른 설정·한눈에는 뺌, 사용자 12-05) ===== */
+const NAV_EASY_IC={start:'<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>',overview:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',raid:'<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',gear:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/></svg>',save:'<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>'};
 /** 쉬움 전용 화면 → 고급 모드에서 갈 원래 화면 */
 const EASY_PAGES={easyRaid:'dashboard',easyGear:'tiers'};
-function navEasyList(){return [['quick',T('시작하기','Start here'),NAV_EASY_IC.start],['easyRaid',T('레이드','Raids'),NAV_EASY_IC.raid],['easyGear',T('장비','Gear'),NAV_EASY_IC.gear],['presets',T('저장 · 백업','Save & backup'),NAV_EASY_IC.save]];}
+function navEasyList(){return [['quick',T('시작하기','Start here'),NAV_EASY_IC.start],['dashboard',T('한눈에','Overview'),NAV_EASY_IC.overview],['easyRaid',T('레이드','Raids'),NAV_EASY_IC.raid],['easyGear',T('장비','Gear'),NAV_EASY_IC.gear],['presets',T('저장 · 백업','Save & backup'),NAV_EASY_IC.save]];}
 function easyNav(){
   if(mode!=='easy')return;
   const n=$('#nav');if(!n)return;
-  const L=navEasyList(),fi=n.innerHTML.indexOf('<hr class="nav-sep"><button class="nav-btn nav-faq'),adv=fi<0?n.innerHTML:n.innerHTML.slice(0,fi),faq=fi<0?'':n.innerHTML.slice(fi),open=readLocal('gravity.nav.adv','0')==='1'||(!L.some(x=>x[0]===page)&&adv.includes('data-nav="'+page+'"')); // 위 메뉴 4개에 없고 고급 설정 안에만 있는 화면일 때만 펼침(자주 묻는 질문·시작하기·저장 · 백업은 펼치지 않음)
-  const cnt=NAV.reduce((a,[,l])=>a+l.length,0);
+  const L=navEasyList(),fi=n.innerHTML.indexOf('<hr class="nav-sep"><button class="nav-btn nav-faq'),adv=fi<0?n.innerHTML:n.innerHTML.slice(0,fi),faq=fi<0?'':n.innerHTML.slice(fi),open=readLocal('gravity.nav.adv','0')==='1'||(!L.some(x=>x[0]===page)&&adv.includes('data-nav="'+page+'"')); // 위 메뉴 5개에 없고 고급 설정 안에만 있는 화면일 때만 펼침(자주 묻는 질문·시작하기·저장 · 백업은 펼치지 않음)
+  const cnt=NAV.slice(1).reduce((a,[,l])=>a+l.length,0);
   n.innerHTML=L.map(([id,t,ic])=>`<button class="nav-btn ${page===id?'on':''}" data-nav="${id}"><span class="ic ic-svg" aria-hidden="true">${ic}</span>${tr(t)}</button>`).join('')
-    +`<hr class="nav-sep"><details class="nav-group nav-adv" id="navAdv" ${open?'open':''}><summary class="nav-cap">${tr(T('고급 설정','Advanced settings'))}<span class="adv-n">${cnt}</span></summary><div class="nav-adv-in">${adv}</div></details>${faq}`;
+    +`<hr class="nav-sep"><details class="nav-group nav-adv" id="navAdv" ${open?'open':''}><summary class="nav-cap">${tr(T('고급 설정','Advanced settings'))}<span class="adv-n">${cnt}</span></summary><div class="nav-adv-in">${adv.slice(Math.max(0,adv.indexOf('<hr class="nav-sep">')))}</div></details>${faq}`;
 }
 /** 단계 버튼의 지금 단계 이름(직접 고쳤으면 '사용자 지정') */
 function quickLevelName(id){const q=quickDef(id),c=quickLevel(id);return c<0?tr(T('사용자 지정','Custom')):tr(q.levels[c][0]);}
@@ -4283,7 +4283,7 @@ document.addEventListener('keydown',e=>{if(!introEnd)return;const t=e.target;if(
    투어 동안만 쉬움 모드·시작하기로 보여 주고, 닫으면 원래 모드·페이지로 돌린다(사용자 설정을 바꾸지 않음). */
 const TOUR_KEY='gravity.tour',TOUR_VER='1.2.0';
 const STEPS=()=>[
- ['#modeSeg',T('쉬움과 고급','Easy and Advanced'),T('쉬움에서는 자주 쓰는 메뉴 4개만 보입니다. 모든 설정은 왼쪽 아래 ‘고급 설정’ 안에 그대로 있습니다.','Easy shows four common menus. Every setting is still under ‘Advanced settings’ at the bottom left.')],
+ ['#modeSeg',T('쉬움과 고급','Easy and Advanced'),T('쉬움에서는 자주 쓰는 메뉴 5개만 보입니다. 모든 설정은 왼쪽 아래 ‘고급 설정’ 안에 그대로 있습니다.','Easy shows five common menus. Every setting is still under ‘Advanced settings’ at the bottom left.')],
  ['#qRaidSel',T('프리셋으로 시작','Start from a preset'),T('레이드 프리셋과 장비 프리셋을 고르면 바로 적용됩니다. 둘은 따로 골라 섞어 쓸 수 있습니다.','Pick a raid preset and a loadout preset — they apply at once. Mix them as you like.'),'.card'],
  ['.qseg',T('강도는 버튼으로','Tune with steps'),T('봇 인원·난이도·보스 빈도를 단계 버튼으로 맞춥니다. 버튼 하나가 관련 값 여러 개를 함께 바꿉니다.','Set bot count, difficulty and boss frequency with step buttons. One step changes several related values.'),'.card'],
  ['#savebar',T('저장해야 적용','Save to apply'),T('값을 바꾸면 여기에 저장 바가 나타납니다. 저장해야 다음 레이드부터 적용됩니다.','A save bar appears here once you change something. Save to apply from the next raid.'),null,true],
