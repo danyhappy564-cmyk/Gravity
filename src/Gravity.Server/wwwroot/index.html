@@ -85,6 +85,8 @@ select:focus{border-color:var(--primary)}
 .faq-a a[data-jump]{color:#9cc2ff;cursor:pointer;text-decoration:underline dotted}
 .flash{outline:2px solid var(--gold);outline-offset:3px;border-radius:8px;transition:outline-color .3s}
 .nav-btn:hover{background:#ffffff08;color:var(--text)}
+/* 메뉴 항목 사이 작은 구분선(사용자 12-05 "각 탭마다 작은 구분선으로 분간"): 글 시작점부터, 버튼 사이 틈에 1px */
+.nav-btn{position:relative}.nav-btn+.nav-btn:not(.nav-faq)::before{content:"";position:absolute;left:12px;right:12px;top:-3px;height:1px;background:#ffffff12;pointer-events:none}
 .nav-btn .ic{width:18px;text-align:center;opacity:.8}
 .nav-btn.on{background:linear-gradient(90deg,#6ea8ff26,#6ea8ff06);color:#d8e6ff;box-shadow:inset 3px 0 var(--primary)}
 .nav-btn.nav-faq{border:1px solid var(--gold);color:var(--gold);background:#e8b04b10;margin-top:6px;font-weight:600}.nav-btn.nav-faq:hover{background:#e8b04b22}.nav-btn.nav-faq.on{background:#e8b04b26;color:#ffd98a;box-shadow:inset 3px 0 var(--gold)}
@@ -284,6 +286,12 @@ tbody tr:hover td{background:#6ea8ff07}
 svg.tl-ed text[text-anchor=end]{paint-order:stroke;stroke:#0d131d;stroke-width:4px;stroke-linejoin:round}
 .savebar{position:sticky;top:var(--appbar);z-index:34;margin-left:var(--drawer);background:linear-gradient(90deg,#14223af4,#1a1f35f4);border-bottom:1px solid #6ea8ff55;box-shadow:0 8px 24px #0006;padding:10px 32px;backdrop-filter:blur(12px)}
 .savebar .row{display:flex;align-items:center;gap:12px}
+/* 저장 바 팝업 모션(사용자 12-05): 나타날 때 위에서 튀어나오고 저장 버튼에 파란 고리 한 번, 사라질 때 짧게 위로. 모션 끄기(body.noanim)·움직임 줄이기면 없음 */
+@keyframes sbIn{0%{opacity:0;transform:translateY(-16px) scale(.985)}60%{opacity:1;transform:translateY(3px) scale(1.002)}100%{opacity:1;transform:none}}
+@keyframes sbOut{to{opacity:0;transform:translateY(-12px)}}
+.savebar.sb-in{animation:sbIn .38s cubic-bezier(.2,.8,.2,1) both}.savebar.sb-in .btn.pri{animation:gvTrackRing .7s ease-out .28s 2}
+.savebar.sb-out{animation:sbOut .16s ease-in both;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.savebar.sb-in,.savebar.sb-out,.savebar.sb-in .btn.pri{animation:none}}
 .savebar .row b{color:#d8e6ff}
 .savebar .row .sp{flex:1}
 .savebar details{margin-top:6px;font-size:12px;color:var(--muted)}
@@ -321,7 +329,7 @@ body.easy .adv{display:none!important}
 .tp-full[data-preview-map] .preview-common-only{display:none}
 /* 1.2.0 쉬움 메뉴 */
 .nav-btn .ic-svg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
-.nav-adv>summary{display:flex;align-items:center;gap:8px}.nav-adv .adv-n{margin-left:auto;margin-right:18px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.nav-adv>summary{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:0;font-weight:600;color:#a9b3c4;padding:9px 12px;margin:2px 0;border-radius:8px;cursor:pointer;transition:background .15s,color .15s}.nav-adv>summary:hover{background:#ffffff08;color:var(--text)}.nav-adv .adv-n{margin-left:auto;margin-right:18px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
 .nav-adv-in{padding-left:6px;border-left:1px solid var(--line);margin-left:6px}
 .easy-h{display:flex;align-items:center;gap:10px}.easy-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line-2);font-size:12px;color:var(--text)}
 .easy-steps{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}.easy-step{display:flex;flex-direction:column;gap:2px}.easy-step b{font-weight:600}.easy-steps .mini-btn{margin-left:auto}
@@ -3630,7 +3638,13 @@ function changes(){const a=flatten(state),b=flatten(saved),nt=k=>{const x=k.spli
 function scavListText(src,mid){const L=(src.maps?.[mid]?.scavList||[]).filter(w=>w&&typeof w.t==='number').slice().sort((x,y)=>x.t-y.t);if(!L.length)return undefined;
   const ts=L.map(w=>+(+w.t).toFixed(1)),n=k=>L.reduce((a,w)=>a+(w[k]??(k==='max'?w.min??1:1)),0);
   return fmt(tr(T('{n}개 · {t}분 · {a}~{b}마리','{n} waves · {t} min · {a}–{b} scavs')),{n:L.length,t:ts.slice(0,8).join('·')+(ts.length>8?'…':''),a:n('min'),b:n('max')});}
-function updateSavebar(){const ch=changes(),a=flatten(state),b=flatten(saved);ch.forEach(p=>{const m=/^maps\.([^.]+)\.scavList$/.exec(p);if(m){a[p]=scavListText(state,m[1]);b[p]=scavListText(saved,m[1]);}});$('#savebar').hidden=!ch.length;$('#dirty').textContent=fmt(u('unsaved'),{n:ch.length});
+let sbT=0;
+/** 저장 바를 보이거나 숨긴다. 숨김→보임일 때만 팝업 모션(값을 바꿀 때마다 다시 튀지 않음). */
+function showSavebar(on){const sb=$('#savebar');if(!sb)return;const still=!document.body||document.body.classList.contains('noanim');clearTimeout(sbT);
+  if(on){if(sb.hidden||sb.classList.contains('sb-out')){sb.classList.remove('sb-out','sb-in');sb.hidden=false;if(!still){void sb.offsetWidth;sb.classList.add('sb-in');}}return;}
+  if(sb.hidden)return;sb.classList.remove('sb-in');if(still){sb.hidden=true;return;}
+  sb.classList.add('sb-out');sbT=setTimeout(()=>{sb.hidden=true;sb.classList.remove('sb-out');},170);}
+function updateSavebar(){const ch=changes(),a=flatten(state),b=flatten(saved);ch.forEach(p=>{const m=/^maps\.([^.]+)\.scavList$/.exec(p);if(m){a[p]=scavListText(state,m[1]);b[p]=scavListText(saved,m[1]);}});showSavebar(!!ch.length);$('#dirty').textContent=fmt(u('unsaved'),{n:ch.length});
   $('#changes').innerHTML=ch.slice(0,40).map(p=>`<li>${esc(labelFor(p))}: <span class="mono">${esc(String(b[p]??'—'))}</span> → <b class="mono" style="color:#cfe0ff">${esc(String(a[p]??'—'))}</b></li>`).join('')+(ch.length>40?`<li>… +${ch.length-40}</li>`:'');}
 const LIVE={timeline:a=>timeline(mapById(a),true),stat:a=>statBox(mapById(a)),lvprev:()=>lvPreview(),gcprev:()=>gcPreview()};
 function refreshLive(){document.querySelectorAll('[data-live]').forEach(el=>{el.innerHTML=LIVE[el.dataset.live](el.dataset.arg);});}
