@@ -1531,7 +1531,7 @@ function specGroups(m){const ents=mapEntries(m),lane=specLane(m),ids=[...new Set
     if(timed.length>1){const mg=[];timed.forEach(b=>{const o=mg.find(x=>Math.abs(x.t-b.t)<0.25&&x.t1===b.t1);if(o){o.n++;o.size+=b.size;if(b.chance!=null){o.lo=Math.min(o.lo,b.chance);o.hi=Math.max(o.hi,b.chance);}o.dim=o.dim&&b.dim;o.fresh=o.fresh&&b.fresh;}else mg.push({...b,n:1,lo:b.chance,hi:b.chance});});timed=mg;}
     const trig=ex?trigGroups(m,mine).map(g=>({...g,dim:!kept})):[];
     const xl=lane.find(x=>x[2]===id&&x[3]==='extra'),extra=ex&&xl&&c>0?{chance:c,count:Math.max(1,sp.extraCount||1),t0:sp.xFrom||0,t1:Math.max(sp.xFrom||0,sp.xTo||0),fresh:ents?!mine.length:false}:null;
-    const sum=[timed.length?fmt(tr(T('원래 {n}','orig {n}')),{n:timed.length}):'',trig.length?fmt(tr(T('레버 {n}','trigger {n}')),{n:trig.reduce((a,g)=>a+g.n,0)}):'',extra?fmt(tr(T('추가 {n} · {p}%','extra {n} · {p}%')),{n:extra.count,p:extra.chance}):''].filter(Boolean).join(' · ');
+    const sum=[timed.length?fmt(tr(T('기본 스폰 {n}번','Default spawn ×{n}')),{n:timed.length}):'',trig.length?fmt(tr(T('레버 스폰 {n}번','Lever spawn ×{n}')),{n:trig.reduce((a,g)=>a+g.n,0)}):'',extra?fmt(tr(T('추가 무리 {n} · {p}%','Extra groups {n} · {p}%')),{n:extra.count,p:extra.chance}):''].filter(Boolean).join(' · ');
     return {id,name:def[1],col:ex?'#c4a7ff':'#9fc3ff',ex,open:!!tlOpen['spec:'+id],timed,trig,extra,sum,fresh:(ents&&!mine.length&&(c>0))||false};});}
 const escSize=s=>{const a=String(s||'0').split(',').map(x=>parseInt(x,10)).filter(x=>x>=0);return a.length?Math.round(a.reduce((p,q)=>p+q,0)/a.length):0;};
 /** 특수 봇이 아닌 역할의 트리거 스폰(미궁 킬라·타길라 부하, 카반 저격수, 파르티잔). */
@@ -1543,19 +1543,22 @@ function trigLaneH(tg,W,L,R){return tlOpen.trig?34+tlChipRows(tg.length,W,L,R)*2
 function tlChips(list,x0,y,W,L,R,ed,col){const per=Math.max(1,Math.floor((W-L-R)/TL_CHIP));return list.map((g,i)=>{const cx=x0+(i%per)*TL_CHIP,cy=y+Math.floor(i/per)*24,boss=g.role==='bossPartisan',pop=boss?'boss|partisan':'trig|'+g.key,off=!boss&&!!g.mid&&trigKeepOffNote(g.mid,g.role)!=='',
   txt=`${trigLabel(g.trig)}${g.n>1?' ×'+g.n:''} · ${boss?tr(T('보스 설정','boss setting')):(off?0:g.chance)+'%'}${g.swap?' → '+spawnRoleName(g.swap):''}`;
   return `<g${ed?` data-pop="${pop}" class="tlc"`:''} opacity="${g.dim||off?.4:1}"><rect x="${cx}" y="${cy-10}" width="${TL_CHIP-6}" height="20" rx="6" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-opacity=".55"/><text x="${cx+7}" y="${cy+4}" fill="#e8eefa" font-size="11">${esc(txt.length>26?txt.slice(0,25)+'…':txt)}<title>${esc(spawnRoleName(g.role)+' · '+trigLabel(g.trig)+' · '+g.n+' · '+(off?'0% ('+tr(T('원래 스폰 유지 꺼짐','original spawns off'))+')':g.chance+'%'))}</title></text></g>`;}).join('');}
-function specLaneSvg(g,x,y0,h,ed,L,W,R){const sp=state.specials[g.id];let s='',row=0;const bubble=(t,yy,ch,size,dim,col,drag,label)=>{const r=5+Math.min(7,size);
+function specLaneSvg(g,x,y0,h,ed,L,W,R){const sp=state.specials[g.id];let s='',row=0;const bubble=(t,yy,ch,size,dim,col,drag,label)=>{const r=8; // 12-06: 무리 크기마다 원 크기가 달라 '지멋대로'로 보여 하나로
     return `<g opacity="${dim?.38:1}"><circle cx="${x(t)}" cy="${yy}" r="${r}" fill="${col}" fill-opacity=".85" stroke="#e3edff" stroke-opacity=".5"${drag&&ed?` data-drag="${drag}" class="tlc tld"`:ed?` data-pop="spec|${g.id}" class="tlc"`:''}><title>${esc(label)}</title></circle>${ch!=null?`<text x="${x(t)+r+3}" y="${yy+4}" fill="#cfdcf5" font-size="11">${typeof ch==='string'?ch:ch+'%'}</text>`:''}</g>`;};
   const timedRow=yy=>g.timed.map((b,i)=>(b.t1!=null&&b.t1>b.t?`<line x1="${x(b.t)}" x2="${x(b.t1)}" y1="${yy}" y2="${yy}" stroke="${g.col}" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>`:'')
     +bubble(b.t,yy,b.n>1?(b.lo===b.hi?b.lo+'%':b.lo+'~'+b.hi+'%')+' ×'+b.n:b.chance,b.size,b.dim,b.fresh?'#7fd1b9':g.col,i===0?'spec|'+g.id:'',b.n>1?fmt(tr(T('{n} · {t}분 · 무리 {k}개 · 각 {a}~{b}%','{n} · {t} min · {k} groups · {a}–{b}% each')),{n:tr(g.name),t:(+b.t).toFixed(1),k:b.n,a:b.lo??'?',b:b.hi??'?'}):fmt(tr(T('{n} · {t}분 · {p}%','{n} · {t} min · {p}%')),{n:tr(g.name),t:(+b.t).toFixed(1),p:b.chance??'?'}))).join('');
   const extraRow=yy=>{const e=g.extra;if(!e)return '';const xs=[];for(let i=0;i<e.count;i++)xs.push(e.t1>e.t0?e.t0+(e.t1-e.t0)*(e.count===1?0:i/(e.count-1)):e.t0);
     return (e.t1>e.t0?`<line x1="${x(e.t0)}" x2="${x(e.t1)}" y1="${yy}" y2="${yy}" stroke="#c4a7ff" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>`:'')+xs.map((t,i)=>bubble(t,yy,i===0?e.chance:null,Math.max(1,sp.extraMax||1),false,'#c4a7ff',i===0?'specx|'+g.id:'',fmt(tr(T('추가 무리 {i}/{n} · {p}%','Extra group {i}/{n} · {p}%')),{i:i+1,n:e.count,p:e.chance}))).join('');};
+  // 12-06 피드백 '원래 1 — 설명 대충이고 눈에 안 띔': 요약을 줄 색 투명 상자에, 글자 12px 밝게
+  const sumPill=()=>{if(!g.sum)return '';const t=g.sum+(g.fresh?' · '+tr(T('Gravity가 새로 넣음','added by Gravity')):''),w=Math.round(tlTextW(t,12)+18),x1=W-R-6;
+    return `<g${ed?` data-pop="spec|${g.id}" class="tlc"`:''}><rect x="${x1-w}" y="${y0+5}" width="${w}" height="20" rx="10" fill="${g.fresh?'#7fd1b9':g.col}" fill-opacity=".14" stroke="${g.fresh?'#7fd1b9':g.col}" stroke-opacity=".5"/><text x="${x1-w/2}" y="${y0+19}" fill="#e8eefa" font-size="12" font-weight="600" text-anchor="middle">${esc(t)}</text></g>`;};
   const sub=(yy,txt)=>`<text x="${L-8}" y="${yy+4}" fill="#8f9bb0" font-size="11" text-anchor="end">${tr(txt)}</text>`;
-  if(!g.open){const yy=y0+h/2;s+=timedRow(yy)+extraRow(yy);if(g.sum)s+=`<text x="${W-R-6}" y="${y0+15}" fill="#9fb0cc" font-size="11" text-anchor="end"${ed?` data-pop="spec|${g.id}" class="tlc"`:''}>${esc(g.sum)}${g.fresh?' · '+tr(T('새로 넣음','added')):''}</text>`;return s;}
+  if(!g.open){const yy=y0+h/2;s+=timedRow(yy)+extraRow(yy);s+=sumPill();return s;}
   if(g.timed.length){const yy=y0+34+row*24;s+=sub(yy,T('시각','Timed'))+timedRow(yy);row++;}
   if(g.trig.length){const yy=y0+34+row*24;s+=sub(yy,T('레버','Trigger'))+tlChips(g.trig,L,yy,W,L,R,ed,g.col);row+=tlChipRows(g.trig.length,W,L,R);}
   if(g.extra){const yy=y0+34+row*24;s+=sub(yy,T('추가','Extra'))+extraRow(yy);row++;}
   // 1.0.7: 펼친 줄에서도 요약 글자를 누르면 설정 창이 열린다(1.0.6은 펼치면 창을 열 곳이 없었음 — 저격 스캐브 제보).
-  if(g.sum)s+=`<text x="${W-R-6}" y="${y0+15}" fill="#9fb0cc" font-size="11" text-anchor="end"${ed?` data-pop="spec|${g.id}" class="tlc"`:''}>${esc(g.sum)}${g.fresh?' · '+tr(T('새로 넣음','added')):''}</text>`;
+  s+=sumPill();
   return s;}
 /** 분대 크기 분포(spawn.squad s1~s5)로 뽑은 크기 목록(서버 PlanRefill처럼 시드가 같으면 같은 목록). */
 function squadList(c,n,sd){const w=[1,2,3,4,5].map(k=>Math.max(0,+(c.squad?.['s'+k]??0))),tot=w.reduce((a,b)=>a+b,0),r=rng(sd),res=[];
@@ -1626,11 +1629,11 @@ function timeline(m,big=false){
   ['early','mid','late'].forEach((k,i)=>{const x0=x(p.raid*i/3),x1=x(p.raid*(i+1)/3);
     s+=`<rect x="${x0}" y="${top-4}" width="${x1-x0}" height="${TH+8}" fill="#6ea8ff" opacity="${Math.min(.16,c[k]*.07)}"/><line x1="${x0}" x2="${x0}" y1="${top-24}" y2="${top+TH}" stroke="#2b3647" stroke-dasharray="2 4"/>${(()=>{const pt=tr([T('초반','Early'),T('중반','Mid'),T('후반','Late')][i])+' ×'+(+c[k]).toFixed(2),pw=Math.round(tlTextW(pt,14)+28);return `<rect x="${((x0+x1)/2-pw/2).toFixed(1)}" y="${top-33}" width="${pw}" height="26" rx="8" fill="#ffffff" fill-opacity=".05" stroke="#2b3647" class="tl-phasebox" pointer-events="none"/>`;})()}<text x="${(x0+x1)/2}" y="${top-14}" fill="#c3cede" font-size="14" text-anchor="middle"${pp('phase|'+k)}>${tr([T('초반','Early'),T('중반','Mid'),T('후반','Late')][i])} ×${(+c[k]).toFixed(2)}</text>`;});
   // 1.1.6 #106: 줄 이름(점·글자)은 따로 모아 맨 위 묶음(.tl-lab)으로 그린다 — 확대해 옆으로 밀어도 tlLabSync가 왼쪽에 붙여 둔다.
-  let labs='';
+  let labs='';const LFS=Math.max(11,Math.min(14,...lanes.map(([,l])=>{const w=tlTextW(tr(l),14);return w>72?+(14*72/w).toFixed(1):14;}))); // 12-06: 줄마다 글자 크기가 달라 보이던 것 → 하나로
   lanes.forEach(([id,l,col],i)=>{const y=Y0[id],tog=id.startsWith('spec:')||id==='trig',open=tog&&!!tlOpen[id],ly=open?y+22:Y[id]+5.5;s+=`<rect x="6" y="${y+5}" width="${W-12}" height="${LS[i]-10}" rx="9" fill="#ffffff" opacity="${i%2?0.025:0.045}"/>`;// 12-06 피드백: 이름표는 모두 같은 폭(x 5~101, 0분 물방울 106 앞), 글자 크기 하나(13), 점·글자를 상자 가운데에
-  let lfs;{const lt=(tog?'▸ ':'')+tr(l),f0=14,MX=62,w0=tlTextW(lt,f0);lfs=w0>MX?Math.max(11,+(f0*MX/w0).toFixed(1)):f0;labs+=`<rect x="5" y="${(ly-17.5).toFixed(1)}" width="96" height="24" rx="12" fill="#0b1017" fill-opacity=".8" stroke="${col}" stroke-opacity=".28" pointer-events="none" class="tl-labpill"/>`;
-    const tw=Math.min(MX,tlTextW(lt,lfs)),gx=+(53-(tw+14)/2).toFixed(1);
-    labs+=`<circle cx="${(gx+4).toFixed(1)}" cy="${ly-5.5}" r="4.5" fill="${col}"/><text x="${(gx+14).toFixed(1)}" y="${ly}" fill="#eef2f8" font-size="${lfs}" font-weight="600"${tlFit(lt,lfs,MX)}${tog?` data-tlopen="${id}" class="tlc" style="cursor:pointer"`:''}>${tog?(open?'▾ ':'▸ '):''}${tr(l)}</text>`;}});
+  {const lt=tr(l),MX=72,tw=Math.min(MX,tlTextW(lt,LFS)),gx=+(53-(tw+14)/2).toFixed(1);labs+=`<rect x="5" y="${(ly-17.5).toFixed(1)}" width="96" height="24" rx="12" fill="#0b1017" fill-opacity=".8" stroke="${col}" stroke-opacity=".28" pointer-events="none" class="tl-labpill"/>`;
+    labs+=(tog?`<text x="${(gx+4).toFixed(1)}" y="${ly}" fill="${col}" font-size="${LFS}" text-anchor="middle" data-tlopen="${id}" class="tlc" style="cursor:pointer">${open?'▾':'▸'}</text>`:`<circle cx="${(gx+4).toFixed(1)}" cy="${ly-5.5}" r="4.5" fill="${col}"/>`)
+      +`<text x="${(gx+14).toFixed(1)}" y="${ly}" fill="#eef2f8" font-size="${LFS}" font-weight="600"${tlFit(lt,LFS,MX)}${tog?` data-tlopen="${id}" class="tlc" style="cursor:pointer"`:''}>${tr(l)}</text>`;}});
   if(c.protect.on)s+=`<rect x="${x(0)}" y="${top+5}" width="${x(c.protect.sec/60)-x(0)}" height="${TH-10}" fill="url(#hatch${m.id})"/>`+hv('protect',x(c.protect.sec/60),top+5,TH-10,'#f0c070');
   const yp=Y.pmc;
   s+=`<rect x="${x(0)-6}" y="${yp-14}" width="12" height="28" rx="5" fill="#6ea8ff"/><text x="${x(0)+12}" y="${yp-10}" fill="#d8e6ff" font-size="13" font-weight="600"${pp('start')}>${tr(T('시작','Start'))} ${p.start}</text>`;
