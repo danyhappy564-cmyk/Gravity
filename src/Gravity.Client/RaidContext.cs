@@ -397,9 +397,13 @@ namespace Gravity.Client
         /// <summary>"레이드 전체" 그룹 제한 장부(1.0, Codex 검토 2번): 서버 계획 분대(S.PlannedGroups)로 시작해 클라 보충 분대를 더한다.</summary>
         internal readonly RaidGroupLedger Groups;
 
-        /// <summary>게임이 세는 점유: 생존·생성 중·로딩·대기열·프로필 받는 중. 두 집계가 겹칠 수 있어 큰 쪽을 쓴다.</summary>
-        internal static int Occupied(EFT.BotSpawner sp) =>
-            Math.Max(sp.AllBotsWithDelayed, sp.AllBotsWithLoaded + (sp.SpawnDelaysService?.WaitCount ?? 0));
+        /// <summary>게임이 세는 점유: 생존·생성 중·로딩·대기열·프로필 받는 중. 두 집계가 겹칠 수 있어 큰 쪽을 쓴다.
+        /// 대기열은 생성이 멈춘 자료의 항목을 뺀 인원(SpawnQueue.Live): 게임은 그 항목을 레이드 끝까지 남긴다.</summary>
+        internal static int Occupied(EFT.BotSpawner sp)
+        {
+            int queued = Directors.SpawnQueue.Live(sp);
+            return Math.Max(sp.AliveAndLoadingBotsCount + queued + BotCreationData.ProfilesLoadingProcess, sp.AllBotsWithLoaded + queued);
+        }
 
         /// <summary>맵 상한 빈자리 = 상한 − (점유 − 상한 제외 팩션) − 예약. 상한이 없으면 int.MaxValue.</summary>
         internal int Room(EFT.BotsController bc) =>
@@ -456,6 +460,17 @@ namespace Gravity.Client
         /// <summary>NearDirector가 넣은 웨이브. PMC 패치(지점·그룹 제한·대기열)가 근처 보충 웨이브를 알아보는 데 쓴다.</summary>
         internal readonly ConditionalWeakTable<BossLocationSpawn, Directors.NearDirector.Tag> NearWaves =
             new ConditionalWeakTable<BossLocationSpawn, Directors.NearDirector.Tag>();
+
+        /// <summary>
+        /// 근처 보충 웨이브의 생성 인자(BotBossSpawn.Spawn이 분대장·대원·대기열 재시도에 같은 객체를 넘긴다). 게임은 무리로 나오는 assault를
+        /// assaultGroup으로 바꾸는데(BotCreatorClient.method_0 → ProfileSettings.TryChangeRoleToAssaultGroup), 근처 스캐브는 한 마리여도
+        /// 보스 웨이브(SpawnBossAndFollowers가 늘 ShallBeGroup)로 나가 모두 assaultGroup이 됐다. ActivateBotPatch가 이 표로 알아보고 assault로 둔다.
+        /// </summary>
+        internal readonly ConditionalWeakTable<BotSpawnParams, object> NearSpawnParams = new ConditionalWeakTable<BotSpawnParams, object>();
+
+        /// <summary>근처 보충 웨이브가 만든 생성 자료인지(NearSpawnParams).</summary>
+        internal bool IsNearData(BotCreationData data) =>
+            data._profileData?.SpawnParams is { } p && NearSpawnParams.TryGetValue(p, out _);
 
         /// <summary>ZonePoints를 만들었는지 / PMC 구역 0개 맵 보충을 끝냈는지(PmcZones 내부용).</summary>
         internal bool PointsBuilt;
