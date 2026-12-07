@@ -351,20 +351,40 @@ public static class GearApply
     /// 단 필수 칸(required)은 절대 비우지 않는다(1.0 인게임: 묶음 밖 모드 방어구 내장 부품이 다 막혀 SPT가 "Nullable object must have a value"로 봇 생성 실패).
     /// 그때는 사용자 블랙리스트에 없는 것을, 그것도 없으면 원래 목록을 되살린다.
     /// </summary>
-    public static (int Removed, bool Restored) FilterModSet(HashSet<MongoId> set, string slotName, GearContext c, bool required = false, string? parentId = null)
+    /// <param name="known">아이템이 게임 DB에 있는지(기본: <see cref="GearRuntime.Templates"/>, 없으면 거르지 않음). 시험용으로 따로 줄 수 있다.</param>
+    public static (int Removed, bool Restored) FilterModSet(HashSet<MongoId> set, string slotName, GearContext c, bool required = false, string? parentId = null,
+        Func<MongoId, bool>? known = null)
     {
+        // 1.2.1: 다른 모드 아이템의 칸 필터에 게임 DB에 없는 ID가 있으면 먼저 뺀다(아래 필수 칸 되살리기에서도 돌아오지 않음).
+        // c11-tn-4 Type97 탄창 칸: 모드 아이템을 켜면 SPT가 탄창 후보를 크기로 거르다(GetFilteredMagazinePoolByCapacity) 없는 ID를 읽어
+        // NullReference → 그 봇 생성이 통째로 실패했다. 다 빠져 비면 SPT가 DB 호환 목록에서 대신 고른다(GearItemDbModPatch).
+        known ??= GearRuntime.Templates is { } all ? all.ContainsKey : null;
+        int unknown = known == null ? 0 : set.RemoveWhere(m => !known(m));
+        if (unknown > 0) NoteUnknown(parentId, slotName, unknown);
         // 1.1.5(1차 하네스 A-slot): 총의 약실이 받는 탄과 하나도 겹치지 않는 탄창은 뺀다(다른 후보가 남을 때만).
         // SalcosArmory는 .300 BLK AK 탄창을 5.45 AK 탄창 칸에도 넣어, 봇이 .300 탄창에 5.45 탄을 채운 채 들고 나왔다.
         if (slotName == "mod_magazine" && parentId != null && GearRuntime.Templates is { } tp) DropWrongCaliberMags(set, parentId, tp);
         var before = set.ToList();
         var res = FilterCore(set, slotName, c);
+        if (unknown > 0) res = (res.Removed + unknown, res.Restored);
         if (set.Count > 0 || !required || before.Count == 0) return res;
         var soft = before.Where(m => !c.Black.Contains(m.ToString())).ToList();
         foreach (var m in soft.Count > 0 ? soft : before) set.Add(m);
         var line = $"필수 칸 복원 / Required slot restored: {c.Pick.RoleId} T{c.Pick.Tier + 1} parent={parentId ?? "?"} slot={slotName} items={string.Join(",", set)} blacklistException={soft.Count == 0}";
         DiagLog.Remember("WARN", line);
         DiagLog.GearLine(line);
-        return (before.Count - set.Count, true);
+        return (before.Count - set.Count + unknown, true);
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> UnknownNoted = new();
+
+    /// <summary>DB에 없는 ID를 뺀 칸을 부모·칸마다 한 번만 진단 기록에 남긴다(봇마다 쌓이지 않게).</summary>
+    private static void NoteUnknown(string? parentId, string slotName, int n)
+    {
+        if (UnknownNoted.Count > 500 || !UnknownNoted.TryAdd((parentId ?? "?") + "/" + slotName, 0)) return;
+        var line = $"없는 아이템 ID를 부품 후보에서 뺌 / Dropped item IDs missing from the database: parent={parentId ?? "?"} slot={slotName} count={n}";
+        DiagLog.Remember("WARN", line);
+        DiagLog.GearLine(line);
     }
 
     /// <summary>
