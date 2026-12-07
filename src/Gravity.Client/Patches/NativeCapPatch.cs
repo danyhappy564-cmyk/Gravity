@@ -65,6 +65,8 @@ namespace Gravity.Client.Patches
             {
                 var c = RaidContext.Current;
                 if (c == null || wave == null) return true;
+                // 근처 보충 웨이브: 생성 인자를 기억해 두면 ActivateBotPatch가 그 스캐브를 assault로 둔다(RaidContext.NearSpawnParams).
+                if (spawnParams != null && c.NearWaves.TryGetValue(wave, out _)) c.NearSpawnParams.GetValue(spawnParams, _ => wave);
                 bool owned = c.Owns(wave);
                 var kind = c.KindOf(wave.BossType);
                 if (!owned && (c.S.Caps == null || Array.IndexOf(CapKinds.Table, kind) < 0)) return true;
@@ -318,10 +320,13 @@ namespace Gravity.Client.Patches
         }
 
         [PatchPrefix]
-        private static bool Prefix(BotCreationData data, ref Action<BotOwner> callback, ref Task __result, ref Activation? __state)
+        private static bool Prefix(BotCreationData data, ref bool shallBeGroup, ref Action<BotOwner> callback, ref Task __result, ref Activation? __state)
         {
             var c = RaidContext.Current;
-            if (c == null || data == null || !c.DataOf.TryGetValue(data, out var w)) return true;
+            if (c == null || data == null) return true;
+            // 근처 보충 스캐브는 assault 그대로: 이 경로의 shallBeGroup은 역할 바꾸기(assault → assaultGroup)에만 쓰이고 무리 묶기는 groupAction이 한다.
+            if (shallBeGroup && c.IsNearData(data)) shallBeGroup = false;
+            if (!c.DataOf.TryGetValue(data, out var w)) return true;
             bool leader = ReferenceEquals(w.LeaderData, data);
             if (w.Life.Terminal && (leader || !w.SupportsStarted)) data.StopSpawn();
             var state = __state = new Activation { Raid = c, Watch = w };
