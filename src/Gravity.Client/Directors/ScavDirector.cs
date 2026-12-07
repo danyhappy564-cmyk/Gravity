@@ -435,6 +435,7 @@ namespace Gravity.Client.Directors
         /// <summary>생성이 멈춘 자료의 항목을 게임 대기열에서 지운다(게임은 레이드 끝까지 남겨 대기 수·점유를 부풀렸다, SpawnQueue).</summary>
         private static void PruneQueue(RaidContext c, BotSpawner spawner)
         {
+            SpawnQueue.DropStaleEscorts(c, spawner); // 오래 기다린 PMC 대원 항목을 먼저 멈춰 아래에서 함께 지운다
             int n = SpawnQueue.Prune(spawner);
             if (n > 0) Log.Info($"{c.S.MapId} 생성이 멈춘 대기열 항목 {n}명을 게임 대기열에서 지움(경과 {c.Elapsed:0}초)");
         }

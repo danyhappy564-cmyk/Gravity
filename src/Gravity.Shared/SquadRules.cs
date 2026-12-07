@@ -28,6 +28,16 @@ namespace Gravity.Shared
 
         public static bool IsLate(double lateSec) => lateSec >= LateReportSec;
 
+        /// <summary>게임 대기열(SpawnDelaysService)에서 대원 항목(SimpleBotSpawnDelayModel)이 기다릴 수 있는 최대 시간. 게임은 이 항목을
+        /// 만료시키지 않고 재시도가 같은 결과면 항목을 그대로 두어, 맵 상한 자리를 레이드 끝까지 잡았다(인게임: 258·606초째 대기).
+        /// 분대 대기 만료(SpawnExpiry 기본 3분)와 같게 둔다.</summary>
+        public const double QueuedEscortMaxSec = 180;
+
+        /// <summary>대기열의 대원 항목을 포기할지: QueuedEscortMaxSec 이상 기다렸거나, 분대장이 죽었고 LateJudgeSec 이상 기다렸으면 포기한다
+        /// (그 대원은 나와도 JudgeEscort가 버리므로 그동안 자리만 잡는다).</summary>
+        public static bool QueuedEscortExpired(double waitedSec, bool leaderAlive) =>
+            waitedSec >= QueuedEscortMaxSec || (!leaderAlive && waitedSec >= LateJudgeSec);
+
         /// <summary>
         /// 대원 몸이 놓이는 순간의 판정. 분대장보다 LateJudgeSec 이상 늦었고, 분대장이 이미 죽었거나 그 자리가 사람에게서
         /// minHumanDist(분대장 지점을 고를 때 쓰는 완화된 PMC 거리) 안이면 버린다.

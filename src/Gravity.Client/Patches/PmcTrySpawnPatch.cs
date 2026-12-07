@@ -268,8 +268,9 @@ namespace Gravity.Client.Patches
     /// <summary>
     /// BotBossSpawn.DelayBossSpawn(BotBossSpawn.cs:292) 앞: 하드 스톱이 지난 Gravity 분대는 대기열에 다시 넣지 않고 버린다(Dropped["cap"]).
     /// 맵 상한이 차면 Spawn이 TrySpawn 없이 바로 DelayBossSpawn을 불러(BotBossSpawn.cs:259-262·279·286-288) PmcTrySpawnPatch의 만료가 돌지 않는다.
-    /// 하드 스톱 전에는 그대로 자리 날 때까지 기다린다. 대기 항목은 3초마다 CheckSpawnAfterDelay → Spawn(:297-300)으로 다시 오므로,
-    /// 하드 스톱 뒤 첫 재시도에서 여기로 와서 빠진다. DelayBossSpawn을 부르는 곳은 Spawn의 두 곳(:283·:288)뿐이고,
+    /// 하드 스톱 전에는 자리 날 때까지 기다리되, PMC 분대는 레이드 시작 뒤 첫 대기(또는 첫 실패)에서 3분이 지나면 버린다(SpawnExpiry.Expired).
+    /// 대기 항목은 3초마다 CheckSpawnAfterDelay → Spawn(:297-300)으로 다시 오므로(항목은 매번 새로 만들어져 CreatedTime으로는 못 잰다),
+    /// 만료 뒤 첫 재시도에서 여기로 와서 빠진다. DelayBossSpawn을 부르는 곳은 Spawn의 두 곳(:283·:288)뿐이고,
     /// TrySpawn 실패 경로(:283)는 하드 스톱이면 PmcTrySpawnPatch가 이미 true로 바꿔 여기까지 오지 않으므로 여기서 버리는 것은 상한 대기 몫이다.
     /// 근처 보충(F8) 웨이브(RaidContext.NearWaves, 역할 무관)는 대기열에 넣지 않고 바로 버린다: 나중에 내면 그때 플레이어 위치와 맞지 않는
     /// 낡은 지점에 나기 때문이다. 상한 때문이면 Dropped["nearCap"], 아니면(지점·구역 실패) Dropped["noPoint"], Spawned["near"]에서 뺀다.
@@ -297,7 +298,19 @@ namespace Gravity.Client.Patches
                 if (!c.Tracks(wave)) return true; // 다른 모드 PMC·보스는 바닐라 대기열 그대로
                 if (wave.BossType.IsPmcBot()) QueueDiag(c, __instance, wave);
                 int stop = wave.BossType.IsPmcBot() ? c.S.HardStopPmcSec : c.S.RaidSec;
-                if (!SpawnExpiry.PastHardStop(c.Elapsed, stop)) { Wait(c, wave); return true; }
+                bool expired = SpawnExpiry.PastHardStop(c.Elapsed, stop);
+                // PMC 분대는 상한 대기도 TrySpawn 실패와 같은 시계(FirstFail)로 3분이 지나면 버린다. 대기 중에는 분대 인원 전체 자리를
+                // (대기열 1 + 대원 예약) 잡으므로, 상한이 찬 판에서 레이드 끝까지 스캐브 빈자리를 줄였다(PR #7 뒤 인게임 관찰: 959초부터 계속 대기).
+                // 시작 전(로딩 중) 대기는 시계에 넣지 않는다.
+                if (!expired && wave.BossType.IsPmcBot() && c.Started)
+                {
+                    float now = Time.time;
+                    var first = c.FirstFail.GetValue(wave, _ => new StrongBox<float>(now));
+                    expired = SpawnExpiry.Expired(first.Value, now, c.Elapsed, stop);
+                }
+                if (!expired) { Wait(c, wave); return true; }
+                if (wave.BossType.IsPmcBot())
+                    Log.Info($"{c.S.MapId} 맵 상한 때문에 기다리던 PMC 분대({1 + Math.Max(0, wave.EscortCount)}명, {wave.Time:0}초 웨이브)를 버림, 경과 {c.Elapsed:0}초");
                 c.CancelWave(wave);
                 c.FirstFail.Remove(wave);
                 c.Drop(wave, "cap");
