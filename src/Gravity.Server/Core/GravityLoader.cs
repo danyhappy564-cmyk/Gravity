@@ -20,7 +20,7 @@ public class GravityLoader(
     PmcConfig pmcConfig, BotConfig botConfig, ProfileActivityService activity, SeasonalEventService seasonal, JsonUtil json,
     TemplateTable templates, BotTable bots, GlobalTable globals, SPTarkov.Server.Core.Models.Spt.Tables.TradersTable traders, SPTarkov.Server.Core.Services.Locales.LocaleService locales,
     SPTarkov.Server.Core.Utils.Cloners.ICloner cloner, SPTarkov.Server.Core.Services.Bot.BotInventoryContainerService containers,
-    SPTarkov.Server.Core.Helpers.Bot.BotGeneratorHelper botHelper, IServiceProvider services) : IOnLoad
+    SPTarkov.Server.Core.Helpers.Bot.BotGeneratorHelper botHelper, SPTarkov.Server.Core.Helpers.Bot.BotWeaponGeneratorHelper weaponHelper, IServiceProvider services) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -166,6 +166,7 @@ public class GravityLoader(
                 new Gravity.Gear.GearUnheardPatch().Enable();
                 // 1.1.0 무기 화면: 부품 개수 제한·밤 손전등·대용량 탄창·낱개 탄약(설정이 꺼져 있으면 패치는 아무것도 안 바꿈)
                 Gravity.Gear.GearMagPatch.Helper = botHelper;
+                Gravity.Gear.GearMagPatch.MagHelper = weaponHelper;
                 new Gravity.Gear.GearModLimitPatch().Enable();
                 new Gravity.Gear.GearEquipModPatch().Enable();
                 new Gravity.Gear.GearLightPatch().Enable();

@@ -20,7 +20,8 @@ public sealed record WeaponExtras(
     bool BigMagOn = false, int BigMagCount = 1,
     bool ModLimitOn = false, int ScopeLimit = 2, int TacLimit = 1,
     bool NightLightOn = false, double NightLight = 40,
-    bool LooseEftStack = true, double LooseMinPct = 50, double LooseMaxPct = 100)
+    bool LooseEftStack = true, double LooseMinPct = 50, double LooseMaxPct = 100,
+    bool SpareMagOn = false)
 {
     /// <summary>맵별 무기 성향(0 근거리 ~ 100 원거리). 웹에 저장된 맵만 들어 있다.</summary>
     public IReadOnlyDictionary<string, double> Range { get; init; } = new Dictionary<string, double>();
@@ -104,7 +105,8 @@ public sealed record WeaponExtras(
             v2 && r.Bool("weapons.bigMag.on", false), (int)r.Num("weapons.bigMag.count", 1, 0, 4),
             r.Bool("weapons.modLimit", false), (int)r.Num("weapons.scopeLimit", 2, 1, 3), (int)r.Num("weapons.tacLimit", 1, 0, 3),
             r.Bool("weapons.night.lightOn", false), r.Num("weapons.night.light", 40, 0, 100),
-            r.Str("weapons.looseAmmo.stack", "eft", "eft", "game") != "game", r.Num("weapons.looseAmmo.min", 50, 1, 100), r.Num("weapons.looseAmmo.max", 100, 1, 100))
+            r.Str("weapons.looseAmmo.stack", "eft", "eft", "game") != "game", r.Num("weapons.looseAmmo.min", 50, 1, 100), r.Num("weapons.looseAmmo.max", 100, 1, 100),
+            r.Bool("weapons.spareMag.on", false))
         { Range = range };
     }
 }
