@@ -464,7 +464,7 @@ namespace Gravity.Client
         /// <summary>
         /// 근처 보충 웨이브의 생성 인자(BotBossSpawn.Spawn이 분대장·대원·대기열 재시도에 같은 객체를 넘긴다). 게임은 무리로 나오는 assault를
         /// assaultGroup으로 바꾸는데(BotCreatorClient.method_0 → ProfileSettings.TryChangeRoleToAssaultGroup), 근처 스캐브는 한 마리여도
-        /// 보스 웨이브(SpawnBossAndFollowers가 늘 ShallBeGroup)로 나가 모두 assaultGroup이 됐다. ActivateBotPatch가 이 표로 알아보고 assault로 둔다.
+        /// 보스 웨이브(SpawnBossAndFollowers가 늘 ShallBeGroup)로 나가 모두 assaultGroup이 됐다. ActivateBotPatch가 이 표로 알아보고 한 마리면 assault로 둔다(2명 이상 무리는 바닐라처럼 assaultGroup).
         /// </summary>
         internal readonly ConditionalWeakTable<BotSpawnParams, object> NearSpawnParams = new ConditionalWeakTable<BotSpawnParams, object>();
 

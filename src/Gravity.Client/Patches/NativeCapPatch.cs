@@ -324,8 +324,9 @@ namespace Gravity.Client.Patches
         {
             var c = RaidContext.Current;
             if (c == null || data == null) return true;
-            // 근처 보충 스캐브는 assault 그대로: 이 경로의 shallBeGroup은 역할 바꾸기(assault → assaultGroup)에만 쓰이고 무리 묶기는 groupAction이 한다.
-            if (shallBeGroup && c.IsNearData(data)) shallBeGroup = false;
+            // 근처 보충 스캐브 한 마리는 assault 그대로: 이 경로의 shallBeGroup은 역할 바꾸기(assault → assaultGroup)에만 쓰이고 무리 묶기는 groupAction이 한다.
+            // 2명 이상 무리(StartCount = 호위 + 1)는 바닐라 무리 웨이브(BotSpawner의 ChanceGroup)처럼 assaultGroup으로 둔다.
+            if (shallBeGroup && c.IsNearData(data) && (data.SpawnParams?.ShallBeGroup?.StartCount ?? 1) <= 1) shallBeGroup = false;
             if (!c.DataOf.TryGetValue(data, out var w)) return true;
             bool leader = ReferenceEquals(w.LeaderData, data);
             if (w.Life.Terminal && (leader || !w.SupportsStarted)) data.StopSpawn();

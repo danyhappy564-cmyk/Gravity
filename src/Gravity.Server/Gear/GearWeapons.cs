@@ -21,12 +21,13 @@ public sealed record WeaponExtras(
     bool ModLimitOn = false, int ScopeLimit = 2, int TacLimit = 1,
     bool NightLightOn = false, double NightLight = 40,
     bool LooseEftStack = true, double LooseMinPct = 50, double LooseMaxPct = 100,
-    bool SpareMagOn = false)
+    bool SpareMagOn = false, int BigMagMin = WeaponExtras.BigMagRounds)
 {
     /// <summary>맵별 무기 성향(0 근거리 ~ 100 원거리). 웹에 저장된 맵만 들어 있다.</summary>
     public IReadOnlyDictionary<string, double> Range { get; init; } = new Dictionary<string, double>();
 
-    /// <summary>이 정도 이상 들어가는 탄창을 대용량으로 본다(드럼·4열·베타 C 등). 45발 RPK·50발 P90 표준 탄창은 제외.</summary>
+    /// <summary>대용량 탄창 기준 기본값: 이 정도 이상 들어가는 탄창을 대용량으로 본다(드럼·4열·베타 C 등). 45발 RPK·50발 P90 표준 탄창은 제외.
+    /// 1.2.1부터 웹 weapons.bigMag.rounds(31~100)로 바꿀 수 있다 → <see cref="BigMagMin"/>.</summary>
     public const int BigMagRounds = 60;
 
     /// <summary>웹 기본 맵별 무기 성향과 같은 값: 탁 트인 맵 65, 실내 맵 15, 나머지 40.</summary>
@@ -106,7 +107,7 @@ public sealed record WeaponExtras(
             r.Bool("weapons.modLimit", false), (int)r.Num("weapons.scopeLimit", 2, 1, 3), (int)r.Num("weapons.tacLimit", 1, 0, 3),
             r.Bool("weapons.night.lightOn", false), r.Num("weapons.night.light", 40, 0, 100),
             r.Str("weapons.looseAmmo.stack", "eft", "eft", "game") != "game", r.Num("weapons.looseAmmo.min", 50, 1, 100), r.Num("weapons.looseAmmo.max", 100, 1, 100),
-            r.Bool("weapons.spareMag.on", false))
+            r.Bool("weapons.spareMag.on", false), (int)r.Num("weapons.bigMag.rounds", BigMagRounds, 31, 100))
         { Range = range };
     }
 }

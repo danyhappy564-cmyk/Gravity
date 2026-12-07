@@ -70,7 +70,7 @@ public class GearLightPatch : AbstractPatch
 }
 
 /// <summary>
-/// 1.1.0(#66) 여분 탄창·낱개 탄약. 앞: 대용량 탄창(60발 이상)이면 여분 수를 최대치로 줄인다(스위치 켰을 때).
+/// 1.1.0(#66) 여분 탄창·낱개 탄약. 앞: 대용량 탄창(기준 발 수 이상, 기본 60)이면 여분 수를 최대치로 줄인다(스위치 켰을 때).
 /// 뒤: 여분 탄창 최소 1개(스위치 켰을 때), 주무기 탄을 낱개 묶음으로 조끼·주머니·가방에 넣는다(확률·최대 묶음). 자리가 없으면 넣지 않는다.
 /// </summary>
 public class GearMagPatch : AbstractPatch
@@ -99,7 +99,7 @@ public class GearMagPatch : AbstractPatch
             var mag = generatedWeaponResult.Weapon.FirstOrDefault(i => i.SlotId == "mod_magazine" && root != null && i.ParentId == root.Id.ToString());
             if (mag == null || GearRuntime.Templates?.GetValueOrDefault(mag.Template) is not { } t) return;
             var cap = t.Properties?.Cartridges?.FirstOrDefault()?.MaxCount ?? 0;
-            if (cap < WeaponExtras.BigMagRounds) return;
+            if (cap < w.BigMagMin) return;
             magWeights = magWeights with { Weights = WeaponExtras.ClampMagWeights(magWeights.Weights, w.BigMagCount) };
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
