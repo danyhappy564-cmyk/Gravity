@@ -201,10 +201,15 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             scavNote += " / " + L.T($"스캐브 웨이브 목록 {wl.Length}개(총 {wl.Sum(w => w.Min)}~{wl.Sum(w => w.Max)}마리)",
                 $"scav wave list {wl.Length} ({wl.Sum(w => w.Min)}–{wl.Sum(w => w.Max)})");
         }
-        var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, Factions.SptPmc.GetValueOrDefault(id));
+        // 2.0.0: 미궁에 Gravity PMC를 넣지 않는 판(pmcWhy)은 원본 PMC를 남긴다 — SPT 5.0 미궁은 게임 기본 이벤트 PMC가 있다.
+        // 공장(클라 없음)은 4.1과 같이 PMC를 비운다.
+        var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, Factions.SptPmc.GetValueOrDefault(id),
+            keepVanillaPmc: pmcWhy != null && id == "labyrinth");
         // 팩션을 보스보다 먼저: 되살린 연구소 게이트 레이더도 특수 봇 설정을 받게 한다.
         var facNote = Gravity.Factions.FactionRaid.Apply(loc, cfg, id, s, raidSec - simStart, Factions, Detect.Ruaf, Detect.BlackDiv, info.PmcZones, Detect.Untar);
-        RaidSpawnApplier.ApplyBosses(loc, cfg, id, s, raidSec - simStart, Catalog.BossTemplates, Weekly, realRaid ? BossProgress : null);
+        var gs = BotCfg?.GoonSpawnSystem;
+        var goonsAway = GoonRotation.AwayHere(gs?.Enabled ?? false, gs?.LocationPool, id, loc);
+        RaidSpawnApplier.ApplyBosses(loc, cfg, id, s, raidSec - simStart, Catalog.BossTemplates, Weekly, realRaid ? BossProgress : null, goonsAway);
         if (realRaid && cfg.BossProg.On) BossProgress.Save();
         // 1.0.6: 트리거 스폰(레버·탈출구·게임 이벤트) 조절은 BlackDiv 게이트·특수 봇 처리 뒤에 남은 항목에만.
         var trigChanged = RaidSpawnApplier.ApplyTriggers(loc, cfg, id, Detect.BlackDiv, new Random(s ^ 0x7A19));

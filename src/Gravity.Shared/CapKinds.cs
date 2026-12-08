@@ -19,7 +19,9 @@ namespace Gravity.Shared
             { "assault", "marksman", "assaultGroup", "cursedAssault" };
 
         private static readonly HashSet<string> Specials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "pmcBot", "exUsec", "sectantPriest", "sectantWarrior", "arenaFighterEvent", "arenaFighter" };
+            { "pmcBot", "exUsec", "sectantPriest", "sectantWarrior", "arenaFighterEvent", "arenaFighter",
+              // 2.0.0 SPT 5.0: 등대 별장 로그(exUsecFree). 해안선 탑 경비(sentry)는 BTR 사수처럼 other(바닐라).
+              "exUsecFree" };
 
         private static readonly HashSet<string> Events = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
