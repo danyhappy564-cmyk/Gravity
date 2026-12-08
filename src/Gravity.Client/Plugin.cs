@@ -129,8 +129,26 @@ namespace Gravity.Client
             GLog.Info($"클라 플러그인 {GravityVersion.Current} 준비");
         }
 
+#if SPT5
+        // 5.0 이식 시험 전용: BepInEx\config\gravity-skip.txt 에 적힌 패치 이름(한 줄에 하나)은 걸지 않는다 — 충돌 원인 좁히기(12-08)
+        private static readonly HashSet<string> Skip = LoadSkip();
+        private static HashSet<string> LoadSkip()
+        {
+            try
+            {
+                var f = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "gravity-skip.txt");
+                if (System.IO.File.Exists(f)) return new HashSet<string>(System.Linq.Enumerable.Where(System.Linq.Enumerable.Select(System.IO.File.ReadAllLines(f), l => l.Trim()), l => l.Length > 0 && !l.StartsWith("#")));
+            }
+            catch { }
+            return new HashSet<string>();
+        }
+#endif
+
         private static void Enable(ModulePatch patch)
         {
+#if SPT5
+            if (Skip.Contains(patch.GetType().Name)) { GLog.Warn($"시험: 패치 {patch.GetType().Name} 건너뜀(gravity-skip.txt)"); return; }
+#endif
             try
             {
                 patch.Enable();

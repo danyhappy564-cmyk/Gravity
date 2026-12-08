@@ -214,7 +214,7 @@ namespace Gravity.Client.Patches
             try
             {
                 var spawner = Singleton<IBotGame>.Instance?.BotsController?.BotSpawner;
-                all = (spawner?.BossSpawner?._spawnSystem as SpawnSystem)?._spawnPoints;
+                all = Cast.As<SpawnSystem>(spawner?.BossSpawner?._spawnSystem)?._spawnPoints;
             }
             catch { }
             if (all == null) return "지점 모음 없음";
@@ -242,6 +242,31 @@ namespace Gravity.Client.Patches
     /// </summary>
     internal sealed class ScavPointFilterPatch : ModulePatch
     {
+#if SPT5
+        // IL2CPP: Vector3? → Il2CppSystem.Nullable<Vector3>(클래스), 결과 = Il2Cpp List. 관리 목록으로 복사해 같은 처리 → 바뀌었으면 게임 목록으로.
+        protected override MethodBase GetTargetMethod() =>
+            typeof(SpawnSystem).GetMethod(nameof(SpawnSystem.SelectAISpawnPoints), BindingFlags.Instance | BindingFlags.Public, null,
+                new[] { typeof(BotCreationData), typeof(BotZone), typeof(int), typeof(float), typeof(Il2CppSystem.Nullable<Vector3>), typeof(ActionIfNotEnoughPoints) }, null)!;
+
+        [PatchPostfix]
+        private static void Postfix(SpawnSystem __instance, BotCreationData profileData, BotZone zone, int maxCount, Il2CppSystem.Nullable<Vector3> closestBossPos,
+            ActionIfNotEnoughPoints mode, ref Il2CppSystem.Collections.Generic.List<ISpawnPoint> __result)
+        {
+            try
+            {
+                if (__result == null) return;
+                Vector3? pp = closestBossPos != null && closestBossPos.HasValue ? closestBossPos.Value : null;
+                var m = __result.ToManagedList();
+                var before = m;
+                ScavPointFilter.After(__instance, profileData, zone, maxCount, pp, mode, ref m);
+                if (!ReferenceEquals(m, before)) __result = m == null ? null! : m.ToIl2CppList();
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("ScavPointFilter", ex);
+            }
+        }
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(SpawnSystem).GetMethod(nameof(SpawnSystem.SelectAISpawnPoints), BindingFlags.Instance | BindingFlags.Public, null,
                 new[] { typeof(BotCreationData), typeof(BotZone), typeof(int), typeof(float), typeof(Vector3?), typeof(ActionIfNotEnoughPoints) }, null)!;
@@ -259,6 +284,7 @@ namespace Gravity.Client.Patches
                 Log.ErrorOnce("ScavPointFilter", ex);
             }
         }
+#endif
     }
 
     internal static class ScavPointFilter

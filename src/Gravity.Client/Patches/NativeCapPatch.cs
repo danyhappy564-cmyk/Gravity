@@ -7,6 +7,14 @@ using EFT.Game.Spawning;
 using Gravity.Shared;
 using SPT.Reflection.Patching;
 using UnityEngine;
+#if SPT5
+// IL2CPP: 게임 함수의 Task·콜백은 Il2CppSystem 형식이라 패치 인자도 그 형식이어야 Harmony가 건다(12-08 실행 시험). 몸체는 관리 Task로 본다(NativeScope.M/G).
+using GTask = Il2CppSystem.Threading.Tasks.Task;
+using GOwnerCb = Il2CppSystem.Action<EFT.BotOwner>;
+#else
+using GTask = System.Threading.Tasks.Task;
+using GOwnerCb = System.Action<EFT.BotOwner>;
+#endif
 
 namespace Gravity.Client.Patches
 {
@@ -35,6 +43,15 @@ namespace Gravity.Client.Patches
             PmcWave = pmcWave;
         }
 
+        /// <summary>게임 Task ↔ 관리 Task(4.1은 같은 것).</summary>
+#if SPT5
+        internal static Task? M(GTask? t) => t?.AsManaged();
+        internal static GTask G(Task t) => t.ToIl2Cpp();
+#else
+        internal static Task? M(GTask? t) => t;
+        internal static GTask G(Task t) => t;
+#endif
+
         internal static void Clear()
         {
             Excluded = -1;
@@ -57,7 +74,7 @@ namespace Gravity.Client.Patches
 
         [PatchPrefix]
         private static bool Prefix(BotBossSpawn __instance, BossLocationSpawn wave, BotSpawnParams spawnParams,
-            BotCreationData data, ref Task __result, ref bool __state)
+            BotCreationData data, ref GTask __result, ref bool __state)
         {
             NativeScope.Clear();
             __state = wave != null && wave.IgnoreMaxBots;
@@ -71,7 +88,7 @@ namespace Gravity.Client.Patches
                 var kind = c.KindOf(wave.BossType);
                 if (!owned && (c.S.Caps == null || Array.IndexOf(CapKinds.Table, kind) < 0)) return true;
                 var watch = c.WatchWave(wave, spawnParams);
-                if (watch.Life.Terminal) { __result = Task.CompletedTask; return false; }
+                if (watch.Life.Terminal) { __result = NativeScope.G(Task.CompletedTask); return false; }
                 if (data != null) c.WatchSquad(data, wave);
                 c.SyncRequests();
                 bool blocked = wave.BossType.IsPmcBot() && c.PmcGroupsFull(wave);
@@ -126,14 +143,15 @@ namespace Gravity.Client.Patches
         }
 
         [PatchPostfix]
-        private static void Postfix(BossLocationSpawn wave, Task __result, bool __state)
+        private static void Postfix(BossLocationSpawn wave, GTask __result, bool __state)
         {
             NativeScope.Clear();
             if (wave != null) wave.IgnoreMaxBots = __state;
             var c = RaidContext.Current;
             if (c == null || wave == null || __result == null || !c.Tracks(wave)) return;
-            if (__result.IsCompleted) { if (__result.IsFaulted || __result.IsCanceled) c.CancelWave(wave); return; }
-            __result.ContinueWith(t => { if (t.IsFaulted || t.IsCanceled) c.CancelWave(wave); }, TaskContinuationOptions.ExecuteSynchronously);
+            var r = NativeScope.M(__result)!;
+            if (r.IsCompleted) { if (r.IsFaulted || r.IsCanceled) c.CancelWave(wave); return; }
+            r.ContinueWith(t => { if (t.IsFaulted || t.IsCanceled) c.CancelWave(wave); }, TaskContinuationOptions.ExecuteSynchronously);
         }
 
         [PatchFinalizer]
@@ -199,26 +217,26 @@ namespace Gravity.Client.Patches
             typeof(BotBossSpawn).GetMethod(nameof(BotBossSpawn.SpawnBossSupports), BindingFlags.Instance | BindingFlags.Public)!;
 
         [PatchPrefix]
-        private static bool Prefix(BossLocationSpawn wave, ref Task __result, out bool __state)
+        private static bool Prefix(BossLocationSpawn wave, ref GTask __result, out bool __state)
         {
             __state = false;
             var c = RaidContext.Current;
             if (c == null || wave == null || !c.WatchOf.TryGetValue(wave, out var w)) return true;
             if (w.Life.StartSupports()) { __state = true; return true; }
-            __result = Task.CompletedTask;
+            __result = NativeScope.G(Task.CompletedTask);
             return false;
         }
 
         [PatchPostfix]
-        private static void Postfix(BossLocationSpawn wave, Task __result, bool __state)
+        private static void Postfix(BossLocationSpawn wave, GTask __result, bool __state)
         {
             if (!__state) return; // 중복 호출을 건너뛴 Task로 진행 중인 예약을 풀지 않습니다.
             var c = RaidContext.Current;
             if (c == null || wave == null || !c.WatchOf.TryGetValue(wave, out var w) || w.EscortTask) return;
-            Finish(c, w, __result);
+            Finish(c, w, NativeScope.M(__result));
         }
 
-        internal static void Finish(RaidContext c, RaidContext.SquadWatch w, Task task)
+        internal static void Finish(RaidContext c, RaidContext.SquadWatch w, Task? task)
         {
             if (task == null || task.IsCompleted) { c.FinishSubmission(w); return; }
             task.ContinueWith(_ => c.FinishSubmission(w), TaskContinuationOptions.ExecuteSynchronously);
@@ -236,10 +254,10 @@ namespace Gravity.Client.Patches
             if (c != null && c.WatchOf.TryGetValue(wave, out var w)) w.EscortTask = true;
         }
         [PatchPostfix]
-        private static void Postfix(BossLocationSpawn wave, Task __result)
+        private static void Postfix(BossLocationSpawn wave, GTask __result)
         {
             var c = RaidContext.Current;
-            if (c != null && c.WatchOf.TryGetValue(wave, out var w)) BossSupportsPatch.Finish(c, w, __result);
+            if (c != null && c.WatchOf.TryGetValue(wave, out var w)) BossSupportsPatch.Finish(c, w, NativeScope.M(__result));
         }
     }
 
@@ -253,14 +271,15 @@ namespace Gravity.Client.Patches
             typeof(BotBossSpawn).GetMethod(nameof(BotBossSpawn.SpawnBossMain), BindingFlags.Instance | BindingFlags.Public)!;
 
         [PatchPrefix]
-        private static void Prefix(BotCreationData creationData, ref Action<BotOwner> callback)
+        private static void Prefix(BotCreationData creationData, ref GOwnerCb callback)
         {
             try
             {
                 var c = RaidContext.Current;
                 if (c == null || creationData == null || !c.SquadOf.TryGetValue(creationData, out var w)) return;
                 var inner = callback;
-                callback = owner =>
+                // 관리 람다 → GOwnerCb(5.0은 Il2CppSystem.Action 변환 연산자)
+                callback = (Action<BotOwner>)(owner =>
                 {
                     try
                     {
@@ -290,7 +309,7 @@ namespace Gravity.Client.Patches
                         w.PrepareStarts = null;
                         prepare?.Invoke();
                     }
-                };
+                });
             }
             catch (Exception ex)
             {
@@ -306,9 +325,17 @@ namespace Gravity.Client.Patches
     /// </summary>
     internal sealed class ActivateBotPatch : ModulePatch
     {
+#if SPT5
+        // 1.3.5: bool shallBeGroup → BotSpawnBossAndGroupParams(IsBoss·ShallBeGroup 구조체), 그룹 함수 Func`4, 콜백·취소 토큰은 Il2CppSystem 형식
+        protected override MethodBase GetTargetMethod() =>
+            typeof(BotCreatorClient).GetMethod(nameof(BotCreatorClient.ActivateBot), BindingFlags.Instance | BindingFlags.Public, null,
+                new[] { typeof(BotCreationData), typeof(BotZone), typeof(BotSpawnBossAndGroupParams), typeof(Il2CppSystem.Func<BotOwner, BotZone, BotSpawnBossAndGroupParams, BotsGroup>),
+                    typeof(Il2CppSystem.Action<BotOwner>), typeof(Il2CppSystem.Threading.CancellationToken) }, null)!;
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(BotCreatorClient).GetMethod(nameof(BotCreatorClient.ActivateBot), BindingFlags.Instance | BindingFlags.Public, null,
                 new[] { typeof(BotCreationData), typeof(BotZone), typeof(bool), typeof(Func<BotOwner, BotZone, BotsGroup>), typeof(Action<BotOwner>), typeof(System.Threading.CancellationToken) }, null)!;
+#endif
 
         internal sealed class Activation
         {
@@ -320,7 +347,19 @@ namespace Gravity.Client.Patches
         }
 
         [PatchPrefix]
-        private static bool Prefix(BotCreationData data, ref bool shallBeGroup, ref Action<BotOwner> callback, ref Task __result, ref Activation? __state)
+#if SPT5
+        private static bool Prefix(BotCreationData data, ref BotSpawnBossAndGroupParams groupParams, ref GOwnerCb callback, ref Activation? __state)
+        {
+            bool shallBeGroup = groupParams.ShallBeGroup;
+            bool run = Core(data, ref shallBeGroup, ref callback, ref __state);
+            groupParams.ShallBeGroup = shallBeGroup;
+            return run;
+        }
+
+        private static bool Core(BotCreationData data, ref bool shallBeGroup, ref GOwnerCb callback, ref Activation? __state)
+#else
+        private static bool Prefix(BotCreationData data, ref bool shallBeGroup, ref GOwnerCb callback, ref Task __result, ref Activation? __state)
+#endif
         {
             var c = RaidContext.Current;
             if (c == null || data == null) return true;
@@ -332,7 +371,7 @@ namespace Gravity.Client.Patches
             if (w.Life.Terminal && (leader || !w.SupportsStarted)) data.StopSpawn();
             var state = __state = new Activation { Raid = c, Watch = w };
             var inner = callback;
-            callback = owner =>
+            callback = (Action<BotOwner>)(owner =>
             {
                 if (owner == null) return;
                 if (w.Life.Terminal && (leader || !w.SupportsStarted))
@@ -379,7 +418,7 @@ namespace Gravity.Client.Patches
                 if (WaveMark.IsExtraSpecial(w.Wave.TriggerId, w.Wave.TriggerName)) c.ExtraSpecialProfiles.Add(owner.Profile.Id);
                 inner?.Invoke(owner);
                 if (w.Wave.EscortCount == 0 && leader) c.FinishSubmission(w);
-            };
+            });
             return true;
         }
 
@@ -475,7 +514,7 @@ namespace Gravity.Client.Patches
         }
 
         [PatchPostfix]
-        private static void Postfix(BotCreationData data, Task __result, Activation? __state)
+        private static void Postfix(BotCreationData data, GTask __result, Activation? __state)
         {
             if (__state == null) return;
             var a = __state;
@@ -485,8 +524,9 @@ namespace Gravity.Client.Patches
                 a.Raid.Requests.Fail(a.Watch.Wave, 1);
                 if (ReferenceEquals(data, a.Watch.LeaderData)) a.Raid.SquadFailed(a.Watch, "생성 실패·취소");
             }
-            if (__result == null || __result.IsCompleted) Done(__result!);
-            else __result.ContinueWith(Done, TaskContinuationOptions.ExecuteSynchronously);
+            var r = NativeScope.M(__result);
+            if (r == null || r.IsCompleted) Done(r!);
+            else r.ContinueWith(Done, TaskContinuationOptions.ExecuteSynchronously);
         }
     }
 

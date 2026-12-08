@@ -57,6 +57,15 @@ namespace Gravity.Client.Patches
                 // 로딩을 더 기다리는 동안 후속 웨이브 시계가 흘러 먼저 생성되지 않도록 보존합니다.
                 c.ResumeSpawnTimers = HoldLaterTimers(game, owner, c);
                 if (c.Startup.Expected == 0) return;
+#if SPT5
+                // 1.3.5: 이 초기화가 끝난 시점엔 보스 시나리오 타이머가 아직 0개(시작 PMC 타이머 등록이 이 단계 뒤로 옮겨짐, 12-08 진단).
+                // 기다려도 시작 PMC가 생길 수 없어 60초만 늘어나므로 건너뛴다. 시작 PMC는 레이드 시작 직후 기존 대기열로 생성된다.
+                if (BossTimersAtWait == 0)
+                {
+                    Log.InfoOnce("startwait5", $"SPT 5.0: 시작 PMC 로딩 중 준비 건너뜀(1.3.5는 이 단계에 시작 타이머가 없음) — 레이드 시작 뒤 생성");
+                    return;
+                }
+#endif
                 int scavs = c.S.Scav.StartDelaySec <= 0 ? c.S.Scav.InitialCount : 0;
                 if (c.S.Cap > 0 && c.Startup.Expected + scavs > c.S.Cap) return;
                 if (c.S.GroupCap.On && c.S.GroupCap.Scope == "alive") return;
@@ -79,6 +88,11 @@ namespace Gravity.Client.Patches
                 Log.ErrorOnce("StartupPmc", ex); // 추가 대기 실패가 레이드 진입을 막지 않게 합니다.
             }
         }
+
+#if SPT5
+        /// <summary>대기 시작 때 본 보스 시나리오 타이머 수(HoldLaterTimers가 채움).</summary>
+        private static int BossTimersAtWait = -1;
+#endif
 
         private static Action HoldLaterTimers(object game, Type owner, RaidContext c)
         {
@@ -128,6 +142,22 @@ namespace Gravity.Client.Patches
                 var list = typeof(WavesSpawnScenario).GetField("Timers", fields)?.GetValue(scavs) as List<TimerManager.ITimer>;
                 Hold(list, false);
                 var bosses = owner.GetField("_bossSpawnScenario", fields)?.GetValue(game) as BossSpawnScenario;
+#endif
+#if SPT5
+                // 진단(12-08): 1.3.5에서 시작 PMC가 대기 중에 안 만들어짐 — 보스 타이머 길이·남은 시간·활성 여부
+                try
+                {
+                    var bt = bosses?.Timers;
+                    var sb = new System.Text.StringBuilder();
+                    for (int i = 0; bt != null && i < bt.Count && i < 40; i++)
+                    {
+                        var t = bt[i];
+                        if (t != null) sb.Append($"{t.Duration:0.#}/{t.TimeLeft:0.#}{(t.IsActive ? "" : "x")} ");
+                    }
+                    BossTimersAtWait = bt?.Count ?? 0;
+                    Log.Verbose($"{c.S.MapId} 진단: 보스 시나리오 {(bosses == null ? "없음" : "있음")}, 타이머 {(bt == null ? "없음" : bt.Count + "개")} [길이/남음] {sb}, 시작 분대 예상 {c.Startup.Expected}, Time.time {Time.time:0.0}");
+                }
+                catch (Exception ex) { Log.Warn("진단 실패: " + ex.Message); }
 #endif
                 Hold(bosses?.Timers, true); // 시작 PMC 1~5초 타이머는 준비를 진행하게 둡니다.
                 return Resume;

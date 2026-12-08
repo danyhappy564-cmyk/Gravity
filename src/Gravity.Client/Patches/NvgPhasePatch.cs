@@ -54,8 +54,8 @@ namespace Gravity.Client.Patches
         internal static bool Remove(Profile p)
         {
             var eq = p.Inventory?.Equipment;
-            var helmet = eq?.GetSlot(EquipmentSlot.Headwear)?.ContainedItem as CompoundItem;
-            var slot = helmet?.Slots?.FirstOrDefault(s => s.ID == "mod_nvg");
+            var helmetC = Cast.As<CompoundItem>(eq?.GetSlot(EquipmentSlot.Headwear)?.ContainedItem);
+            var slot = helmetC?.Slots?.FirstOrDefault(s => s.ID == "mod_nvg");
             var item = slot?.ContainedItem;
             if (item?.CurrentAddress == null) return false;
             return !item.CurrentAddress.RemoveWithoutRestrictions(item).Failed;

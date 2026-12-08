@@ -26,7 +26,15 @@ namespace Gravity.Client.Patches
         /// <summary>____botsController·____botDifficultiesWights: Harmony가 넣어 주는 비공개 필드
         /// _botsController·_botDifficultiesWights(NonWavesSpawnScenario.cs:15·17, 레이드 난이도 설정이 반영된 가중치 ImplementWaveSettings :208).</summary>
         [PatchPrefix]
+#if SPT5
+        // IL2CPP: 게임 필드는 interop에서 속성이라 Harmony 필드 주입(____이름)이 안 된다 → __instance에서 읽는다
+        private static bool Prefix(NonWavesSpawnScenario __instance) =>
+            Run(__instance._botsController, __instance._botDifficultiesWights);
+
+        private static bool Run(BotsController ____botsController, WDictionary<BotDifficulty> ____botDifficultiesWights)
+#else
         private static bool Prefix(BotsController ____botsController, WDictionary<BotDifficulty> ____botDifficultiesWights)
+#endif
         {
             RaidContext? c = null;
             try

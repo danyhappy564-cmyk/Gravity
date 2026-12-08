@@ -58,6 +58,13 @@ namespace Gravity.Client.Patches
 
         private static int FixCustomization(Profile p, CustomizationSolver solver, string role)
         {
+#if SPT5
+            // 5.0에서 끔(12-08 실행 시험): Profile.Customization은 Dictionary<EBodyModelPart, MongoID>인데 1.3.5 interop의 MongoID는
+            // 비단순 값 형식(string 필드 포함) 래퍼라 제네릭 사전 TryGetValue·인덱서가 MongoID 값 바이트를 객체 주소로 읽어
+            // 게임이 접근 위반(GameAssembly+0x6BB5D6, 읽은 주소 = MongoID 시각값)으로 꺼진다. 안전한 읽기 API가 없어 외형 정리는 건너뛴다.
+            Log.InfoOnce("cust5", "SPT 5.0: 봇 외형 정리 꺼짐(외형 사전 interop 한계) — 장비 정리만 함");
+            return 0;
+#else
             var custom = p.Customization;
             if (custom == null) return 0;
             var n = 0;
@@ -66,15 +73,12 @@ namespace Gravity.Client.Patches
                 if (!custom.TryGetValue(part, out var id) || Known(solver, id)) continue;
                 var fb = Fallback(solver, p.Info.Side, part);
                 if (fb == null) continue; // 바꿀 외형이 없으면 그대로(바닐라와 같은 결과)
-#if SPT5
-                custom[part] = fb; // IL2CPP interop MongoID is a class wrapper: MongoID? is a nullable reference, no .Value
-#else
                 custom[part] = fb.Value;
-#endif
                 n++;
                 Log.InfoOnce("cust:" + id, $"프로필 정리: {role} {part} {id} → 기본");
             }
             return n;
+#endif
         }
 
         private static int FixEquipment(Profile p, string role)

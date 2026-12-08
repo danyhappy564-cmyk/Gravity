@@ -17,9 +17,16 @@ namespace Gravity.Client.Patches
         private static Task? _inFlight;
         private static string _lastState = "";
 
+#if SPT5
+        // 1.3.5: Show(MatchmakerPlayersController, ExpansionsPlayerInfo, GameModeDescriptor, Profile, SeasonalRewardController) — 인자 5개
+        protected override MethodBase GetTargetMethod() =>
+            typeof(MenuScreen).GetMethods(BindingFlags.Instance | BindingFlags.Public)
+                .First(m => m.Name == "Show" && m.GetParameters().Length == 5);
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(MenuScreen).GetMethods(BindingFlags.Instance | BindingFlags.Public)
                 .First(m => m.Name == "Show" && m.GetParameters().Length == 3);
+#endif
 
         [PatchPostfix]
         private static void Postfix()
