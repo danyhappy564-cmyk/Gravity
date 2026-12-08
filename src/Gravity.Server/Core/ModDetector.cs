@@ -14,8 +14,6 @@ public sealed record DetectResult(
     /// <summary>ORBIT 서버 모드 폴더 이름(설정 읽기용, 0.6). 없으면 null.</summary>
     public string? OrbitFolder { get; init; }
     public bool MapVariants { get; init; }
-    /// <summary>1.1.7 #109 fumscustoms(1.3 세관 백포트).</summary>
-    public bool Fums { get; init; }
     public bool Blackout { get; init; }
     /// <summary>SPT-Realism(체력·스킬을 스스로 바꿈, 1.0.6 봇 체력·스킬 안내용).</summary>
     public bool Realism { get; init; }
@@ -54,7 +52,7 @@ public static class ModDetector
             LockWithQuestingBots = compat?.LockWithQuestingBots ?? false,
             OrbitFolder = folders.FirstOrDefault(f => f.Equals("ORBIT", StringComparison.OrdinalIgnoreCase))
                 ?? folders.FirstOrDefault(f => f.Contains("orbit", StringComparison.OrdinalIgnoreCase)),
-            MapVariants = Has("mapvariants"), Fums = Has("fumscustoms"), Blackout = Has("blackout"), Realism = Has("realism"), Isb = Has("isbspecialforces"),
+            MapVariants = Has("mapvariants"), Blackout = Has("blackout"), Realism = Has("realism"), Isb = Has("isbspecialforces"),
             PackNStrap = Has("packnstrap", "wtt-packnstrapserver"),
             VariantMaps = variants.ToDictionary(kv => kv.Key, kv => kv.Value.Distinct().ToArray())
         };
@@ -72,9 +70,7 @@ public static class ModDetector
 
     internal static readonly (string Key, string Label, string[] Maps)[] VariantMods =
     [
-        ("manimalinterchange", "Manimal", ["interchange"]),
-        ("manimallighthouse", "Manimal", ["lighthouse"]),
-        ("manimallabsboiler", "Manimal", ["laboratory"]),
+        // 2.0.0: Manimal 백포트(인터체인지·등대·연구소)·fumscustoms(1.3 세관)는 SPT 5.0(EFT 1.3)에 이미 들어간 맵이라 5.0판이 나오지 않는다 → 목록에서 뺐다.
         ("factoryclassic", "FactoryClassic", ["factory4_day", "factory4_night"]),
         // 1.1.0: 세관 클래식(LennoxP90-CustomsClassic, MapVariants 1.1.0+). 클래식 판의 보스는 그 모드 config/bosses.json이 맡는다(VariantBossOwners).
         ("customsclassic", "CustomsClassic", ["bigmap"]),
