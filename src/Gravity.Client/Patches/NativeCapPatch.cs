@@ -287,14 +287,14 @@ namespace Gravity.Client.Patches
                         if (owner != null && !c.LeaderOf.TryGetValue(owner, out _))
                         {
                             c.LeaderOf.Add(owner, w);
-                            Action<EBotState>? onState = null;
-                            onState = state =>
+                            Action? unsubscribe = null;
+                            Action<EBotState> onState = state =>
                             {
-                                if (state == EBotState.Active) owner.OnBotStateChange -= onState;
-                                else if (state == EBotState.ActiveFail) { owner.OnBotStateChange -= onState; c.SquadFailed(w, "활성화 실패"); }
+                                if (state == EBotState.Active) unsubscribe?.Invoke();
+                                else if (state == EBotState.ActiveFail) { unsubscribe?.Invoke(); c.SquadFailed(w, "활성화 실패"); }
                             };
                             if (owner.BotState == EBotState.ActiveFail) c.SquadFailed(w, "활성화 실패");
-                            else if (owner.BotState != EBotState.Active) owner.OnBotStateChange += onState;
+                            else if (owner.BotState != EBotState.Active) unsubscribe = BotStateEvents.Subscribe(owner, onState);
                         }
                     }
                     catch (Exception ex)
@@ -393,17 +393,17 @@ namespace Gravity.Client.Patches
                 c.Requests.Register(w.Wave, owner.Profile.Id);
                 c.MarkStartBody(w.Wave, owner.Profile.Id);
                 if (leader && !c.LeaderOf.TryGetValue(owner, out _)) c.LeaderOf.Add(owner, w);
-                Action<EBotState>? onState = null;
-                onState = value =>
+                Action? unsubscribe = null;
+                Action<EBotState> onState = value =>
                 {
                     if (value == EBotState.Active)
                     {
-                        owner.OnBotStateChange -= onState;
+                        unsubscribe?.Invoke();
                         ReportActive(c, w, owner, leader);
                     }
                     else if (value == EBotState.ActiveFail)
                     {
-                        owner.OnBotStateChange -= onState;
+                        unsubscribe?.Invoke();
                         c.Requests.Retire(owner.Profile.Id);
                         if (leader) c.SquadFailed(w, "활성화 실패");
                     }
@@ -413,7 +413,7 @@ namespace Gravity.Client.Patches
                     c.Requests.Retire(owner.Profile.Id);
                     if (leader) c.SquadFailed(w, "활성화 실패");
                 }
-                else if (owner.BotState != EBotState.Active) owner.OnBotStateChange += onState;
+                else if (owner.BotState != EBotState.Active) unsubscribe = BotStateEvents.Subscribe(owner, onState);
                 else ReportActive(c, w, owner, leader);
                 if (WaveMark.IsExtraSpecial(w.Wave.TriggerId, w.Wave.TriggerName)) c.ExtraSpecialProfiles.Add(owner.Profile.Id);
                 inner?.Invoke(owner);
