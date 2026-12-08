@@ -37,7 +37,7 @@ namespace Gravity.Client.Patches
                 var ctx = PmcTrySpawnPatch.ActiveFor(creationData);
                 if (ctx == null || filteredPoints == null || zone == null) return true;
                 var c = RaidContext.Current;
-                if (c == null || !ReferenceEquals(c, ctx.Raid)) return true;
+                if (c == null || !Cast.Same(c, ctx.Raid)) return true;
                 var profiles = creationData.Profiles;
                 if (profiles == null || profiles.Count == 0) return true;
                 var role = profiles[0]?.Info?.Settings?.Role;
@@ -99,7 +99,7 @@ namespace Gravity.Client.Patches
             for (int i = 0; i < list.Count && i < 64; i++)
             {
                 var p = list[i];
-                if (p == null || ReferenceEquals(p.Wave, ctx.Wave) || p.PotentialSpawnPoint == null) continue;
+                if (p == null || Cast.Same(p.Wave, ctx.Wave) || p.PotentialSpawnPoint == null) continue;
                 if (c.InFlight.Add(p, PmcZones.V(p.PotentialSpawnPoint.Position), now, SquadRules.InFlightMaxSec, into)) n++;
             }
             return n;

@@ -59,11 +59,30 @@ namespace Gravity.Client.Patches
         private static int FixCustomization(Profile p, CustomizationSolver solver, string role)
         {
 #if SPT5
-            // 5.0에서 끔(12-08 실행 시험): Profile.Customization은 Dictionary<EBodyModelPart, MongoID>인데 1.3.5 interop의 MongoID는
-            // 비단순 값 형식(string 필드 포함) 래퍼라 제네릭 사전 TryGetValue·인덱서가 MongoID 값 바이트를 객체 주소로 읽어
-            // 게임이 접근 위반(GameAssembly+0x6BB5D6, 읽은 주소 = MongoID 시각값)으로 꺼진다. 안전한 읽기 API가 없어 외형 정리는 건너뛴다.
-            Log.InfoOnce("cust5", "SPT 5.0: 봇 외형 정리 꺼짐(외형 사전 interop 한계) — 장비 정리만 함");
-            return 0;
+            // Profile.Customization(BodyCustomization : Dictionary<EBodyModelPart, MongoID>)의 제네릭 TryGetValue·인덱서는 쓰지 않는다:
+            // 1.3.5 interop의 MongoID는 비단순 값 형식(string 필드 포함) 래퍼라 제네릭 경로가 값 바이트를 객체 주소로 읽어
+            // 게임이 접근 위반(GameAssembly+0x6BB5D6, 읽은 주소 = MongoID 시각값)으로 꺼졌다(12-08 실행 시험).
+            // → 비제네릭 IDictionary(키·값이 상자 객체 포인터로 오감)로 읽고 쓴다. 키는 Keys에서 상자째 받아 그대로 다시 쓴다(값을 바꾸면 열거자가 무효라 먼저 모음).
+            var custom = p.Customization;
+            if (custom == null) return 0;
+            Il2CppSystem.Collections.IDictionary dict = custom;
+            var keys = new List<Il2CppSystem.Object>();
+            var e = dict.Keys.GetEnumerator();
+            while (e.MoveNext()) if (e.Current != null) keys.Add(e.Current);
+            var n = 0;
+            foreach (var key in keys)
+            {
+                var part = key.Unbox<EBodyModelPart>();
+                if (Array.IndexOf(VisualParts, part) < 0) continue;
+                var id = dict[key]?.TryCast<MongoID>();
+                if (id == null || Known(solver, id)) continue;
+                var fb = Fallback(solver, p.Info.Side, part);
+                if (fb == null) continue; // 바꿀 외형이 없으면 그대로(바닐라와 같은 결과)
+                dict[key] = fb;
+                n++;
+                Log.InfoOnce("cust:" + id, $"프로필 정리: {role} {part} {id} → 기본");
+            }
+            return n;
 #else
             var custom = p.Customization;
             if (custom == null) return 0;
@@ -88,7 +107,7 @@ namespace Gravity.Client.Patches
             List<Item>? bad = null;
             foreach (var item in eq.GetAllItemsFromCollection())
             {
-                if (item == null || ReferenceEquals(item, eq)) continue;
+                if (item == null || Cast.Same(item, eq)) continue;
                 if (item.Template?.Prefab != null) continue;
                 (bad ??= new List<Item>()).Add(item);
             }
@@ -118,7 +137,7 @@ namespace Gravity.Client.Patches
         {
             lock (Gate)
             {
-                if (!ReferenceEquals(_cachedFor, solver))
+                if (!Cast.Same(_cachedFor, solver))
                 {
                     Fallbacks.Clear();
                     _cachedFor = solver;

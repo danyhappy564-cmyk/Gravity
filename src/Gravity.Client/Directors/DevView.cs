@@ -35,7 +35,7 @@ namespace Gravity.Client.Directors
         internal static void Update()
         {
             var c = RaidContext.Current;
-            if (!ReferenceEquals(c, _ctx))
+            if (!Cast.Same(c, _ctx))
             {
                 _ctx = c; _preloaded = false; _built = false; _poll = null; Todo.Clear(); Points.Clear(); ZoneInfo.Clear();
                 _nextPoll = 0;

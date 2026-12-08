@@ -12,6 +12,21 @@ namespace Gravity.Client
 #else
         internal static T? As<T>(object? o) where T : class => o as T;
 #endif
+
+        /// <summary>
+        /// 같은 객체인가. 4.1은 ReferenceEquals 그대로.
+        /// 5.0(IL2CPP)은 같은 게임 객체가 다른 래퍼로 올 수 있다(TryCast·인터페이스 형식으로 받은 래퍼는 캐시를 바꿔 끼움)
+        /// → 래퍼가 달라도 네이티브 포인터가 같으면 같다. interop의 ==·Equals·GetHashCode는 이미 포인터 기준이라 사전 키는 괜찮다(2026-12-08 확인).
+        /// </summary>
+#if SPT5
+        internal static bool Same(object? a, object? b) =>
+            ReferenceEquals(a, b)
+            || (a is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase x
+                && b is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase y
+                && x.Pointer == y.Pointer);
+#else
+        internal static bool Same(object? a, object? b) => ReferenceEquals(a, b);
+#endif
     }
 
     /// <summary>

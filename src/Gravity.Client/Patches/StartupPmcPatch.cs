@@ -17,9 +17,11 @@ namespace Gravity.Client.Patches
     internal sealed class StartupPmcPatch : ModulePatch
     {
 #if SPT5
-        // 1.3.5 IL2CPP names it (same parameters as 4.1 vmethod_1).
-        protected override MethodBase GetTargetMethod() => typeof(LocalGame).GetMethod(nameof(LocalGame.LocalBotsControllerInitialization),
-            BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(BotControllerSettings), typeof(ISpawnSystem) }, null)!;
+        // 1.3.5는 4.1 vmethod_1을 둘로 나눴다: LocalBotsControllerInitialization(봇 시스템) 다음에 LocalBotsSpawnInitialization
+        // (WavesSpawnScenario.Run → BossSpawnScenario.Run = 시작 PMC 타이머 등록; interop MethodXrefScanCache·Fika 5.0 HostGameController.StartBotsSystem 순서, 12-08).
+        // 앞 단계 끝에서 기다리면 뒤 단계가 막혀 타이머가 0개 → 60초 헛대기였다. 그래서 뒤 단계 끝에서 기다린다.
+        protected override MethodBase GetTargetMethod() => typeof(LocalGame).GetMethod(nameof(LocalGame.LocalBotsSpawnInitialization),
+            BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null)!;
 #else
         protected override MethodBase GetTargetMethod() => typeof(LocalGame).GetMethod("vmethod_1",
             BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(BotControllerSettings), typeof(ISpawnSystem) }, null)!;
@@ -28,9 +30,10 @@ namespace Gravity.Client.Patches
         [PatchPostfix]
 #if SPT5
         // IL2CPP: the game returns Il2CppSystem Task → wrap ours around the managed view and hand an IL2CPP Task back.
-        private static void Postfix(LocalGame __instance, BotControllerSettings controllerSettings, ref Il2CppSystem.Threading.Tasks.Task __result)
+        // 봇이 꺼진 레이드는 BossSpawnScenario.Run이 안 돌아 보스 타이머 0개 → WaitForStarts의 안전장치가 바로 건너뛴다.
+        private static void Postfix(LocalGame __instance, ref Il2CppSystem.Threading.Tasks.Task __result)
         {
-            if (__result == null || !controllerSettings.IsEnabled || !Plugin.SpawnActive) return;
+            if (__result == null || !Plugin.SpawnActive) return;
             __result = WaitForStarts(__result.AsManaged(), __instance, typeof(LocalGame)).ToIl2Cpp();
         }
 #else
@@ -58,11 +61,11 @@ namespace Gravity.Client.Patches
                 c.ResumeSpawnTimers = HoldLaterTimers(game, owner, c);
                 if (c.Startup.Expected == 0) return;
 #if SPT5
-                // 1.3.5: 이 초기화가 끝난 시점엔 보스 시나리오 타이머가 아직 0개(시작 PMC 타이머 등록이 이 단계 뒤로 옮겨짐, 12-08 진단).
-                // 기다려도 시작 PMC가 생길 수 없어 60초만 늘어나므로 건너뛴다. 시작 PMC는 레이드 시작 직후 기존 대기열로 생성된다.
-                if (BossTimersAtWait == 0)
+                // 1.3.5 시작 PMC 웨이브는 Time -1(즉시) → BossSpawnScenario.Run 안에서 타이머 없이 바로 ActivateWave된다(12-08 2판 진단: 4개 중 3개 실행됨, 타이머 0개).
+                // 그래서 "타이머 0개"만으로 건너뛰면 안 된다. 안전장치: 실행된 PMC 웨이브도, 보스 타이머도 없으면(봇 꺼짐 등) 기다려도 생길 게 없어 60초만 늘어난다 → 건너뜀.
+                if (BossTimersAtWait == 0 && StartWavesActivated == 0)
                 {
-                    Log.InfoOnce("startwait5", $"SPT 5.0: 시작 PMC 로딩 중 준비 건너뜀(1.3.5는 이 단계에 시작 타이머가 없음) — 레이드 시작 뒤 생성");
+                    Log.WarnOnce("startwait5", $"SPT 5.0: 시작 PMC 로딩 중 준비 건너뜀(실행된 PMC 웨이브·보스 타이머 0개) — 레이드 시작 뒤 생성");
                     return;
                 }
 #endif
@@ -71,12 +74,12 @@ namespace Gravity.Client.Patches
                 if (c.S.GroupCap.On && c.S.GroupCap.Scope == "alive") return;
                 if (c.S.Caps?.PmcGroups > 0 && (c.S.StartGroups?.Count ?? 0) > c.S.Caps.PmcGroups) return;
                 while (c.Startup.ShouldWait(timer.Elapsed.TotalSeconds, polls,
-                    ReferenceEquals(RaidContext.Current, c), c.Started, Full(c)))
+                    Cast.Same(RaidContext.Current, c), c.Started, Full(c)))
                 {
                     polls++;
                     await Task.Delay(StartupPreparation.PollMilliseconds);
                 }
-                if (!ReferenceEquals(RaidContext.Current, c)) return;
+                if (!Cast.Same(RaidContext.Current, c)) return;
                 if (c.Startup.Prepared >= c.Startup.Expected)
                     Log.Info($"{c.S.MapId} 시작 PMC 준비 {c.Startup.Prepared}/{c.Startup.Expected}명: 추가 로딩 {timer.Elapsed.TotalSeconds:0.0}초");
                 else Log.Warn($"{c.S.MapId} 시작 PMC 준비 대기 종료 {c.Startup.Prepared}/{c.Startup.Expected}명({timer.Elapsed.TotalSeconds:0.0}초): 남은 생성은 기존 대기열로 진행");
@@ -92,6 +95,8 @@ namespace Gravity.Client.Patches
 #if SPT5
         /// <summary>대기 시작 때 본 보스 시나리오 타이머 수(HoldLaterTimers가 채움).</summary>
         private static int BossTimersAtWait = -1;
+        /// <summary>대기 시작 때 이미 실행된 PMC 웨이브 수(1.3.5 즉시 웨이브).</summary>
+        private static int StartWavesActivated = -1;
 #endif
 
         private static Action HoldLaterTimers(object game, Type owner, RaidContext c)
@@ -115,7 +120,7 @@ namespace Gravity.Client.Patches
             }
             void Resume()
             {
-                bool same = ReferenceEquals(RaidContext.Current, c);
+                bool same = Cast.Same(RaidContext.Current, c);
                 for (int i = 0; i < held.Count; i++)
                 {
                     var entry = held[i];
@@ -155,7 +160,20 @@ namespace Gravity.Client.Patches
                         if (t != null) sb.Append($"{t.Duration:0.#}/{t.TimeLeft:0.#}{(t.IsActive ? "" : "x")} ");
                     }
                     BossTimersAtWait = bt?.Count ?? 0;
-                    Log.Verbose($"{c.S.MapId} 진단: 보스 시나리오 {(bosses == null ? "없음" : "있음")}, 타이머 {(bt == null ? "없음" : bt.Count + "개")} [길이/남음] {sb}, 시작 분대 예상 {c.Startup.Expected}, Time.time {Time.time:0.0}");
+                    var waves = bosses?.BossSpawnWaves;
+                    int pmcWaves = 0, activated = 0, startTimes = 0;
+                    var wt = new System.Text.StringBuilder();
+                    for (int i = 0; waves != null && i < waves.Length && i < 64; i++)
+                    {
+                        var w = waves[i];
+                        if (w == null || !w.BossType.IsPmcBot()) continue;
+                        pmcWaves++;
+                        if (w.Activated) activated++;
+                        if (w.Time > 0 && w.Time <= 5) startTimes++;
+                        if (pmcWaves <= 12) wt.Append($"{w.Time:0.#}{(w.ShallSpawn ? "" : "n")}{(w.Activated ? "a" : "")} ");
+                    }
+                    StartWavesActivated = activated;
+                    Log.Info($"{c.S.MapId} 진단(5.0): 보스 시나리오 {(bosses == null ? "없음" : "있음")}, 타이머 {(bt == null ? "없음" : bt.Count + "개")} [길이/남음] {sb}, PMC 웨이브 {pmcWaves}(실행됨 {activated}, 5초 안 {startTimes}) [시각] {wt}, 시작 분대 예상 {c.Startup.Expected}, Time.time {Time.time:0.0}");
                 }
                 catch (Exception ex) { Log.Warn("진단 실패: " + ex.Message); }
 #endif

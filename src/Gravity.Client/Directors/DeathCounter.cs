@@ -13,7 +13,7 @@ namespace Gravity.Client.Directors
         internal static void Hook(RaidContext c, BotsController? bc)
         {
             var spawner = bc?.BotSpawner;
-            if (spawner == null || ReferenceEquals(c.DeathHookedTo, spawner)) return;
+            if (spawner == null || Cast.Same(c.DeathHookedTo, spawner)) return;
             try
             {
                 spawner.OnBotRemoved += bot => Count(c, bot);

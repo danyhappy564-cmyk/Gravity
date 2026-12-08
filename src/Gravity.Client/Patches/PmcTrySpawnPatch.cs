@@ -51,7 +51,7 @@ namespace Gravity.Client.Patches
         internal static Ctx? ActiveFor(BotCreationData? data)
         {
             var a = _active;
-            return a != null && data != null && ReferenceEquals(a.Data, data) ? a : null;
+            return a != null && data != null && Cast.Same(a.Data, data) ? a : null;
         }
 
         /// <summary>GetPossibleZones 뒤에서, 끈 구역을 지우고 다시 섞은 "최종" 목록으로 부른다(Codex 검토 6번):
@@ -59,7 +59,7 @@ namespace Gravity.Client.Patches
         internal static void SawZones(BossLocationSpawn wave, List<BotZone> zones)
         {
             var a = _active;
-            if (a == null || !ReferenceEquals(a.Wave, wave)) return;
+            if (a == null || !Cast.Same(a.Wave, wave)) return;
             a.ZonesSeen = true;
             // TrySpawn의 "can't find zones" 두 조건(BotBossSpawn.cs:312·317)의 반대
             a.ZonesOk = PmcTally.ZonesUsable(zones.Count, zones.Count > 0 && zones[0] == null);
@@ -155,7 +155,7 @@ namespace Gravity.Client.Patches
                 if (wave == null || !final) return;
                 var c = RaidContext.Current;
                 if (c == null) return;
-                bool spawned = original && ctx != null && ReferenceEquals(ctx.Wave, wave)
+                bool spawned = original && ctx != null && Cast.Same(ctx.Wave, wave)
                     && PmcTally.Classify(true, ctx.ZonesSeen, ctx.ZonesOk) == PmcOutcome.Spawned;
                 if (spawned) c.Ledger.Shrink(wave, Math.Max(0, wave.EscortCount), false, Time.time);
                 else c.CancelWave(wave);
@@ -169,9 +169,9 @@ namespace Gravity.Client.Patches
         private static void Tally(Ctx? ctx, BossLocationSpawn wave, ref bool __result)
         {
             {
-                if (ctx == null || !ReferenceEquals(ctx.Wave, wave)) return;
+                if (ctx == null || !Cast.Same(ctx.Wave, wave)) return;
                 var c = ctx.Raid;
-                if (!ReferenceEquals(c, RaidContext.Current)) return;
+                if (!Cast.Same(c, RaidContext.Current)) return;
                 if (ctx.Near != null)
                 {
                     // 바닐라가 구역을 못 찾아 true로 버린 경우만 여기서 센다. false는 DelayBossSpawn → PmcCapDelayPatch가 버린다.

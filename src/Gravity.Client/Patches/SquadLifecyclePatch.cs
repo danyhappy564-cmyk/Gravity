@@ -69,20 +69,18 @@ namespace Gravity.Client.Patches
 
     internal sealed class StopCreationPatch : ModulePatch
     {
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BotCreationData, object> Stopped =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<BotCreationData, object>();
         protected override MethodBase GetTargetMethod() => typeof(BotCreationData).GetMethod(nameof(BotCreationData.StopSpawn))!;
         [PatchPrefix]
         private static void Prefix(BotCreationData __instance)
         {
             var c = RaidContext.Current;
             if (c == null || !c.DataOf.TryGetValue(__instance, out var w)) return;
-            if (!Stopped.TryGetValue(__instance, out _))
+            if (!c.StoppedData.TryGetValue(__instance, out _))
             {
-                Stopped.Add(__instance, __instance);
+                c.StoppedData.Add(__instance, __instance);
                 c.Requests.Fail(w.Wave, __instance.Count);
             }
-            if (ReferenceEquals(__instance, w.LeaderData)) c.SquadFailed(w, "생성 취소");
+            if (Cast.Same(__instance, w.LeaderData)) c.SquadFailed(w, "생성 취소");
         }
     }
 }

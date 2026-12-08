@@ -71,8 +71,8 @@ namespace Gravity.Client
         public readonly List<(Vec3 pos, float until)> Reserved = new List<(Vec3 pos, float until)>();
 
         /// <summary>Gravity 분대(웨이브 항목)별 첫 실패 시각(Time.time). 대기열 만료 판정용.</summary>
-        public readonly ConditionalWeakTable<BossLocationSpawn, StrongBox<float>> FirstFail =
-            new ConditionalWeakTable<BossLocationSpawn, StrongBox<float>>();
+        internal readonly GameKeyTable<BossLocationSpawn, StrongBox<float>> FirstFail =
+            new GameKeyTable<BossLocationSpawn, StrongBox<float>>();
 
         /// <summary>생성한 인원(키 pmcUSEC·pmcBEAR = PMC 분대 실제 생성, assault = ScavDirector가 요청한 스캐브,
         /// near = NearDirector가 요청한 근처 보충 인원에서 대기열로 가다 버린 수를 뺀 것). 보고용.</summary>
@@ -302,11 +302,11 @@ namespace Gravity.Client
         internal readonly CapLedger Ledger = new CapLedger();
 
         /// <summary>ScavDirector가 넣은 스캐브 웨이브(값 없음) → 그 웨이브로 만들어진 생성 자료(재검토 3번: 게임 상한 검사에 팩션 제외).</summary>
-        internal readonly ConditionalWeakTable<EFT.SpawnWave, object> ScavWaves = new ConditionalWeakTable<EFT.SpawnWave, object>();
-        internal readonly ConditionalWeakTable<global::BotCreationData, EFT.SpawnWave> ScavData = new ConditionalWeakTable<global::BotCreationData, EFT.SpawnWave>();
+        internal readonly GameKeyTable<EFT.SpawnWave, object> ScavWaves = new GameKeyTable<EFT.SpawnWave, object>();
+        internal readonly GameKeyTable<global::BotCreationData, EFT.SpawnWave> ScavData = new GameKeyTable<global::BotCreationData, EFT.SpawnWave>();
 
         /// <summary>Gravity가 낸 분대 웨이브(무한·탈출 보충 등록 + 서버 계획 분대 중 서명이 맞아 알아본 것). 값 없음.</summary>
-        internal readonly ConditionalWeakTable<BossLocationSpawn, object> Owned = new ConditionalWeakTable<BossLocationSpawn, object>();
+        internal readonly GameKeyTable<BossLocationSpawn, object> Owned = new GameKeyTable<BossLocationSpawn, object>();
 
         /// <summary>
         /// 이 분대 웨이브가 Gravity 것인지: 근처 보충·클라 보충(등록)·서버 계획 분대(TriggerId 표식 gravity:…, 4차 재검토 2번).
@@ -345,11 +345,11 @@ namespace Gravity.Client
             public SquadWatch(BossLocationSpawn wave) => Wave = wave;
         }
 
-        internal readonly ConditionalWeakTable<global::BotSpawnParams, SquadWatch> ParamsOf = new ConditionalWeakTable<global::BotSpawnParams, SquadWatch>();
-        internal readonly ConditionalWeakTable<global::BotCreationData, SquadWatch> DataOf = new ConditionalWeakTable<global::BotCreationData, SquadWatch>();
-        internal readonly ConditionalWeakTable<global::BotCreationData, SquadWatch> SquadOf = new ConditionalWeakTable<global::BotCreationData, SquadWatch>();
-        internal readonly ConditionalWeakTable<BossLocationSpawn, SquadWatch> WatchOf = new ConditionalWeakTable<BossLocationSpawn, SquadWatch>();
-        internal readonly ConditionalWeakTable<EFT.BotOwner, SquadWatch> LeaderOf = new ConditionalWeakTable<EFT.BotOwner, SquadWatch>();
+        internal readonly GameKeyTable<global::BotSpawnParams, SquadWatch> ParamsOf = new GameKeyTable<global::BotSpawnParams, SquadWatch>();
+        internal readonly GameKeyTable<global::BotCreationData, SquadWatch> DataOf = new GameKeyTable<global::BotCreationData, SquadWatch>();
+        internal readonly GameKeyTable<global::BotCreationData, SquadWatch> SquadOf = new GameKeyTable<global::BotCreationData, SquadWatch>();
+        internal readonly GameKeyTable<BossLocationSpawn, SquadWatch> WatchOf = new GameKeyTable<BossLocationSpawn, SquadWatch>();
+        internal readonly GameKeyTable<EFT.BotOwner, SquadWatch> LeaderOf = new GameKeyTable<EFT.BotOwner, SquadWatch>();
 
         internal SquadWatch WatchWave(BossLocationSpawn wave, global::BotSpawnParams? parameters)
         {
@@ -458,15 +458,18 @@ namespace Gravity.Client
         internal bool NearFailed;
 
         /// <summary>NearDirector가 넣은 웨이브. PMC 패치(지점·그룹 제한·대기열)가 근처 보충 웨이브를 알아보는 데 쓴다.</summary>
-        internal readonly ConditionalWeakTable<BossLocationSpawn, Directors.NearDirector.Tag> NearWaves =
-            new ConditionalWeakTable<BossLocationSpawn, Directors.NearDirector.Tag>();
+        internal readonly GameKeyTable<BossLocationSpawn, Directors.NearDirector.Tag> NearWaves =
+            new GameKeyTable<BossLocationSpawn, Directors.NearDirector.Tag>();
 
         /// <summary>
         /// 근처 보충 웨이브의 생성 인자(BotBossSpawn.Spawn이 분대장·대원·대기열 재시도에 같은 객체를 넘긴다). 게임은 무리로 나오는 assault를
         /// assaultGroup으로 바꾸는데(BotCreatorClient.method_0 → ProfileSettings.TryChangeRoleToAssaultGroup), 근처 스캐브는 한 마리여도
         /// 보스 웨이브(SpawnBossAndFollowers가 늘 ShallBeGroup)로 나가 모두 assaultGroup이 됐다. ActivateBotPatch가 이 표로 알아보고 한 마리면 assault로 둔다(2명 이상 무리는 바닐라처럼 assaultGroup).
         /// </summary>
-        internal readonly ConditionalWeakTable<BotSpawnParams, object> NearSpawnParams = new ConditionalWeakTable<BotSpawnParams, object>();
+        internal readonly GameKeyTable<BotSpawnParams, object> NearSpawnParams = new GameKeyTable<BotSpawnParams, object>();
+
+        /// <summary>StopSpawn으로 이미 실패 처리한 생성 자료(StopCreationPatch). 같은 자료의 두 번째 StopSpawn을 한 번만 센다.</summary>
+        internal readonly GameKeyTable<global::BotCreationData, object> StoppedData = new GameKeyTable<global::BotCreationData, object>();
 
         /// <summary>근처 보충 웨이브가 만든 생성 자료인지(NearSpawnParams).</summary>
         internal bool IsNearData(BotCreationData data) =>

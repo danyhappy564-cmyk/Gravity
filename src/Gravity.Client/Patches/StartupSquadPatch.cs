@@ -29,7 +29,7 @@ namespace Gravity.Client.Patches
             // 원래 함수가 분대장 지점을 뺀 뒤 콜백이 불리므로, 나머지 네이티브 지점 목록을 그대로 사용합니다.
             w.PrepareStarts = () =>
             {
-                if (!ReferenceEquals(RaidContext.Current, c) || !StartupPreparation.CanPrepareSupports(c.Started,
+                if (!Cast.Same(RaidContext.Current, c) || !StartupPreparation.CanPrepareSupports(c.Started,
                     c.IsStartupWave(wave), w.Life.Terminal, followersCount, openedPositions?.Count ?? 0)) return;
                 // 네이티브 초기 웨이브와 같은 경로입니다. 분대장 지점의 재사용 대기가 대원을 레이드 시작 뒤로 미루는 것을 피합니다.
                 // 맵·그룹 상한과 지점 선택은 앞선 TrySpawn에서 통과했습니다. 임의 지점을 만들거나 추가 인원을 요청하지 않습니다.

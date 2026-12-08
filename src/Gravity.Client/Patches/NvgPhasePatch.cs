@@ -71,7 +71,7 @@ namespace Gravity.Client.Patches
 
         internal static IReadOnlyDictionary<string, string>? Get(GameWorld world, string botId)
         {
-            if (!ReferenceEquals(world, _world)) { _world = world; _flags = null; _last = -999f; }
+            if (!Cast.Same(world, _world)) { _world = world; _flags = null; _last = -999f; }
             bool known = _flags != null && _flags.ContainsKey(botId);
             if (!known && Time.realtimeSinceStartup - _last >= 10f)
             {

@@ -38,14 +38,14 @@ namespace Gravity.Client.Patches
         internal static bool IsBad(ISpawnPoint? p)
         {
             if (p == null) return false;
-            if (_off || _owner == null || !ReferenceEquals(_owner, RaidContext.Current)) return false;
+            if (_off || _owner == null || !Cast.Same(_owner, RaidContext.Current)) return false;
             return Bad.TryGetValue(p, out var why) && why != null;
         }
 
         /// <summary>레이드에서 한 번: 봇·PMC·플레이어 시작 지점을 모두 검사한다(PmcZones.EnsurePoints가 부른다).</summary>
         internal static void Build(RaidContext c, IEnumerable<ISpawnPoint> all, List<AICorePoint>? cores)
         {
-            if (ReferenceEquals(_owner, c)) return;
+            if (Cast.Same(_owner, c)) return;
             _owner = c;
             _off = false;
             Bad.Clear();
@@ -259,7 +259,7 @@ namespace Gravity.Client.Patches
                 var m = __result.ToManagedList();
                 var before = m;
                 ScavPointFilter.After(__instance, profileData, zone, maxCount, pp, mode, ref m);
-                if (!ReferenceEquals(m, before)) __result = m == null ? null! : m.ToIl2CppList();
+                if (!Cast.Same(m, before)) __result = m == null ? null! : m.ToIl2CppList();
             }
             catch (Exception ex)
             {
@@ -376,7 +376,7 @@ namespace Gravity.Client.Patches
                 }
             }
             result = picked;
-            bool same = old != null && ReferenceEquals(old, picked[0]);
+            bool same = old != null && Cast.Same(old, picked[0]);
             Log.Info($"{c.S.MapId} 스캐브 지점 {(same ? "그대로" : "바꿈")}({stage}단계{(stage == 2 ? ", 거리 절반" : stage == 3 ? ", 보여도 멂" : "")}): {role} {maxCount}명, 구역 {zone.NameZone}, "
                 + (old != null ? $"바닐라 {Describe(old, near)} → " : "")
                 + $"{Describe(picked[0], near)}");

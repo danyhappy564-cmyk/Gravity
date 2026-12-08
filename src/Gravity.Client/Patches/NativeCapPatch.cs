@@ -303,7 +303,7 @@ namespace Gravity.Client.Patches
                     }
                     inner?.Invoke(owner!);
                     // 로딩 중에는 분대장 Active 이벤트가 오지 않습니다. 몸체가 준비되면 같은 네이티브 대원 경로를 한 번 시작합니다.
-                    if (owner != null && !c.Started && ReferenceEquals(RaidContext.Current, c) && !w.Life.Terminal)
+                    if (owner != null && !c.Started && Cast.Same(RaidContext.Current, c) && !w.Life.Terminal)
                     {
                         var prepare = w.PrepareStarts;
                         w.PrepareStarts = null;
@@ -367,7 +367,7 @@ namespace Gravity.Client.Patches
             // 2명 이상 무리(StartCount = 호위 + 1)는 바닐라 무리 웨이브(BotSpawner의 ChanceGroup)처럼 assaultGroup으로 둔다.
             if (shallBeGroup && c.IsNearData(data) && (data.SpawnParams?.ShallBeGroup?.StartCount ?? 1) <= 1) shallBeGroup = false;
             if (!c.DataOf.TryGetValue(data, out var w)) return true;
-            bool leader = ReferenceEquals(w.LeaderData, data);
+            bool leader = Cast.Same(w.LeaderData, data);
             if (w.Life.Terminal && (leader || !w.SupportsStarted)) data.StopSpawn();
             var state = __state = new Activation { Raid = c, Watch = w };
             var inner = callback;
@@ -426,7 +426,7 @@ namespace Gravity.Client.Patches
         {
             try
             {
-                if (!w.Wave.BossType.IsPmcBot() || !ReferenceEquals(RaidContext.Current, c)) return;
+                if (!w.Wave.BossType.IsPmcBot() || !Cast.Same(RaidContext.Current, c)) return;
                 if (c.IsStartupWave(w.Wave)) c.Diag["startActive"]++;
                 double other = double.MaxValue;
                 if (leader)
@@ -457,11 +457,11 @@ namespace Gravity.Client.Patches
             for (int i = 0; i < alive.Count && i < 256; i++)
             {
                 var p = alive[i];
-                if (p == null || !p.IsAI || ReferenceEquals(p, me)) continue;
+                if (p == null || !p.IsAI || Cast.Same(p, me)) continue;
                 var role = p.Profile?.Info?.Settings?.Role;
                 if (role == null || !role.Value.IsPmcBot()) continue;
                 var o = p.AIData?.BotOwner;
-                if (o != null && group != null && ReferenceEquals(o.BotsGroup, group)) continue;
+                if (o != null && group != null && Cast.Same(o.BotsGroup, group)) continue;
                 best = Math.Min(best, Vector3.Distance(p.Position, me.Position));
             }
             return best;
@@ -475,7 +475,7 @@ namespace Gravity.Client.Patches
         {
             try
             {
-                if (!c.Started || w.LeaderActiveAt < 0 || !w.Wave.BossType.IsPmcBot() || !ReferenceEquals(RaidContext.Current, c)) return false;
+                if (!c.Started || w.LeaderActiveAt < 0 || !w.Wave.BossType.IsPmcBot() || !Cast.Same(RaidContext.Current, c)) return false;
                 var me = owner.GetPlayer;
                 if (me == null) return false;
                 float late = Time.time - w.LeaderActiveAt;
@@ -522,7 +522,7 @@ namespace Gravity.Client.Patches
             {
                 if (a.Callback) return;
                 a.Raid.Requests.Fail(a.Watch.Wave, 1);
-                if (ReferenceEquals(data, a.Watch.LeaderData)) a.Raid.SquadFailed(a.Watch, "생성 실패·취소");
+                if (Cast.Same(data, a.Watch.LeaderData)) a.Raid.SquadFailed(a.Watch, "생성 실패·취소");
             }
             var r = NativeScope.M(__result);
             if (r == null || r.IsCompleted) Done(r!);

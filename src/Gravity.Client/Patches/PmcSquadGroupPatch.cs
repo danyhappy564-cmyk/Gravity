@@ -18,22 +18,75 @@ namespace Gravity.Client.Patches
     /// </summary>
     internal sealed class PmcSquadGroupPatch : ModulePatch
     {
+#if !SPT5
         /// <summary>웨이브(ShallBeGroupParams) → 그 웨이브의 무리. 웨이브 자료가 사라지면 항목도 사라진다.</summary>
         private static readonly ConditionalWeakTable<ShallBeGroupParams, BotsGroup> Squads = new ConditionalWeakTable<ShallBeGroupParams, BotsGroup>();
+#endif
 
         protected override MethodBase GetTargetMethod() =>
             typeof(BotSpawner).GetMethod(nameof(BotSpawner.GetGroupAndSetEnemies), BindingFlags.Instance | BindingFlags.Public)!;
 
+#if SPT5
+        /// <summary>
+        /// 5.0: 웨이브(ShallBeGroupParams 네이티브 포인터) → (그 웨이브 래퍼, 무리). 래퍼를 붙잡아 두어야 네이티브 객체가 살아 있어 포인터가 다른 웨이브에 재사용되지 않는다.
+        /// ConditionalWeakTable은 관리 래퍼가 열쇠라 래퍼가 GC되면(interop 캐시는 약한 참조) 같은 웨이브를 못 찾는다 → 레이드마다 새로 쓰는 사전.
+        /// </summary>
+        private static readonly Dictionary<IntPtr, (ShallBeGroupParams Key, BotsGroup Group, int No, WildSpawnType Side)> Squads5 =
+            new Dictionary<IntPtr, (ShallBeGroupParams, BotsGroup, int, WildSpawnType)>();
+        private static RaidContext? _squadsRaid;
+        private static int _squadNo;
+
+        // 1.3.5 GetGroupAndSetEnemies(bot, zone, BotSpawnBossAndGroupParams): 네이티브 호출 목록(interop MethodXrefScanCache, 2026-12-08)은
+        // IsBoss/IsFollower → Groups.TryGetValue → new BotsGroup(zone, BotGame, bot, _deadBodiesController, forBoss) → Groups.Add/AddNoKey 뿐.
+        // 4.1의 GetBotEnemiesList·SetBotAsEnemy(무리 배정 때 적 등록)는 1.3.5에 없다 → 원래 함수와 같게 무리만 고른다.
+        // 새 무리는 같은 생성 경로를 떼어 낸 CreateNewGroup(bot, zone, isBossOrFollower)로 만든다.
         [PatchPrefix]
         private static bool Prefix(BotSpawner __instance, BotOwner bot, BotZone zone, ref BotsGroup __result)
         {
-#if SPT5
-            // 1.3.5 changed group creation (BotsGroup ctor 7→5 args, SetBotAsEnemy/GetBotEnemiesList gone). The body of the new
-            // GetGroupAndSetEnemies is native code only, so re-implementing it blind could break bot enemy setup.
-            // Until it is checked at runtime: vanilla grouping (two same-side squads in one zone may merge).
-            Log.InfoOnce("squadgroup-spt5", "SPT 5.0: 분대 무리 분리 패치 꺼짐(1.3.5 무리 생성 방식 확인 전) — 바닐라 무리 배정");
-            return true;
+            try
+            {
+                var c = RaidContext.Current;
+                if (c == null || bot == null || zone == null) return true;
+                if (!Cast.Same(_squadsRaid, c)) { Squads5.Clear(); _squadsRaid = c; _squadNo = 0; }
+                var role = bot.Profile?.Info?.Settings?.Role;
+                if (role == null || !role.Value.IsPmcBot()) return true;
+                var squad = bot.SpawnProfileData?.SpawnParams?.ShallBeGroup;
+                if (squad == null || !squad.Group) return true;
+
+                IntPtr key = squad.Pointer;
+                var side = role.Value; // 1.3.5 PMC 봇의 Info.Side는 모두 Savage(3판 기록) → 역할(pmcUSEC·pmcBEAR)로 진영을 가른다
+                if (Squads5.TryGetValue(key, out var entry) && Cast.Same(entry.Group.BotZone, zone))
+                {
+                    if (entry.Side == side)
+                    {
+                        __result = entry.Group;
+                        // 5.0 시험 기록(출시 전 Verbose로 내림)
+                        Log.Info($"[5.0 시험] 분대 무리 합류: {role} {bot.Profile?.Nickname} → 무리#{entry.No}({entry.Side}, {zone.NameZone}, 목표 {squad.StartCount}, 웨이브 {key.ToInt64():X})");
+                        return false;
+                    }
+                    // 방어: 같은 웨이브 열쇠인데 진영이 다르면(웨이브 자료 공유 등) 다른 진영 무리에 넣지 않고 새 무리.
+                    Log.WarnOnce("squad-side:" + key, $"분대 무리: 웨이브 열쇠 {key.ToInt64():X}가 {entry.Side} 무리#{entry.No}와 겹침 — {side} {bot.Profile?.Nickname}는 새 무리로");
+                }
+
+                var group = __instance.CreateNewGroup(bot, zone, true);
+                if (group == null) return true;
+                group.TargetMembersCount = squad.StartCount;
+                int no = ++_squadNo;
+                Squads5[key] = (squad, group, no, side);
+                Log.Info($"[5.0 시험] 분대 무리 새로: {role} {bot.Profile?.Nickname} → 무리#{no}({side}, {zone.NameZone}, 목표 {squad.StartCount}, 웨이브 {key.ToInt64():X})");
+                __result = group;
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("PmcSquadGroup", ex);
+                return true;
+            }
+        }
 #else
+        [PatchPrefix]
+        private static bool Prefix(BotSpawner __instance, BotOwner bot, BotZone zone, ref BotsGroup __result)
+        {
             try
             {
                 if (RaidContext.Current == null || bot == null || zone == null) return true;
@@ -43,7 +96,7 @@ namespace Gravity.Client.Patches
                 var squad = bot.SpawnProfileData?.SpawnParams?.ShallBeGroup;
                 if (squad == null || !squad.Group) return true;
 
-                if (Squads.TryGetValue(squad, out var group) && ReferenceEquals(group.BotZone, zone))
+                if (Squads.TryGetValue(squad, out var group) && Cast.Same(group.BotZone, zone))
                 {
                     __instance.SetBotAsEnemy(bot);
                     __result = group;
@@ -66,7 +119,7 @@ namespace Gravity.Client.Patches
                 Log.ErrorOnce("PmcSquadGroup", ex);
                 return true;
             }
-#endif
         }
+#endif
     }
 }
