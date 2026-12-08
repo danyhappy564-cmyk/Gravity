@@ -205,12 +205,26 @@ public class GearFilterPatch : AbstractPatch
             var night = GearRuntime.Night(sessionId);
             var ctx = GearApply.Context(g, pick, GearRuntime.Items, GearRuntime.Raid, night, rnd, botGenerationDetails.Location);
             GearApply.Apply(baseBotNode, ctx, night, rnd);
+            DropRecordedBuilds(baseBotNode);
             GearRuntime.Current = ctx;
             if (preview != null) return; // 미리보기 봇은 이번 판 통계에 넣지 않는다
             GearRuntime.Stats.AddOrUpdate(group, _ => { var a = new int[7]; a[pick.Tier] = 1; return a; }, (_, a) => { Interlocked.Increment(ref a[pick.Tier]); return a; });
             Interlocked.Increment(ref GearRuntime.Dressed);
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; GearRuntime.Current = null; }
+    }
+
+    /// <summary>
+    /// 2.0.0(SPT 5.0): 5.0 봇 형식에는 '기록된 무기·장비 빌드'가 있어, 그 총·방어구를 뽑으면 SPT가 부품을 빌드 그대로 붙이고
+    /// 부품 고르기(GetModPoolForSlot·FilterPlateModsForSlotByLevel 등 Gravity 패치)를 거치지 않는다(1차 하네스 12-08: 무기 85%·방어구 49%가 빌드 그대로,
+    /// 방탄판 등급 범위 밖 1.0%). Gravity가 장비를 맡은 봇은 4.1처럼 부품을 새로 고르게 이 봇의 복제본에서만 빌드를 뗀다.
+    /// 복제본의 목록 칸은 DB 원본 사전을 가리키므로 사전을 고치지 않고 칸만 비운다(다른 봇·장비 꺼진 역할은 그대로 빌드를 씀).
+    /// </summary>
+    internal static void DropRecordedBuilds(BotType bot)
+    {
+        if (bot.BotInventory is not { } inv) return;
+        inv.WeaponBuilds = null;
+        inv.EquipmentBuilds = null;
     }
 }
 

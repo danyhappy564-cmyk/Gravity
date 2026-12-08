@@ -352,8 +352,9 @@ public static class GearApply
     /// 그때는 사용자 블랙리스트에 없는 것을, 그것도 없으면 원래 목록을 되살린다.
     /// </summary>
     /// <param name="known">아이템이 게임 DB에 있는지(기본: <see cref="GearRuntime.Templates"/>, 없으면 거르지 않음). 시험용으로 따로 줄 수 있다.</param>
+    /// <param name="dbSlot">부모 아이템 칸의 게임 DB 호환 목록(기본: <see cref="DbSlotCandidates"/>). 시험용으로 따로 줄 수 있다.</param>
     public static (int Removed, bool Restored) FilterModSet(HashSet<MongoId> set, string slotName, GearContext c, bool required = false, string? parentId = null,
-        Func<MongoId, bool>? known = null)
+        Func<MongoId, bool>? known = null, Func<string, string, IEnumerable<MongoId>>? dbSlot = null)
     {
         // 1.2.1: 다른 모드 아이템의 칸 필터에 게임 DB에 없는 ID가 있으면 먼저 뺀다(아래 필수 칸 되살리기에서도 돌아오지 않음).
         // c11-tn-4 Type97 탄창 칸: 모드 아이템을 켜면 SPT가 탄창 후보를 크기로 거르다(GetFilteredMagazinePoolByCapacity) 없는 ID를 읽어
@@ -368,12 +369,36 @@ public static class GearApply
         var res = FilterCore(set, slotName, c);
         if (unknown > 0) res = (res.Removed + unknown, res.Restored);
         if (set.Count > 0 || !required || before.Count == 0) return res;
+        // 2.0.0(SPT 5.0): 5.0 봇 종류의 부품 후보가 좁아(예: 스캐브 AK 손잡이 후보 1개) 그 하나를 블랙리스트에 넣으면
+        // 예전엔 블랙리스트 예외로 되살아났다(1차 하네스 bl-grip F-black 12.4%). 먼저 부모 칸의 게임 DB 호환 목록에서
+        // 막히지 않은 것을 같은 거르기로 찾아 채운다. 그것도 없을 때만 아래처럼 원래 목록을 되살린다.
+        if (parentId != null)
+        {
+            var alt = (dbSlot ?? DbSlotCandidates)(parentId, slotName)
+                .Where(m => !before.Contains(m) && (known == null || known(m)) && !c.Blocked(m.ToString())).ToHashSet();
+            if (alt.Count > 0) FilterCore(alt, slotName, c);
+            if (alt.Count > 0)
+            {
+                set.UnionWith(alt);
+                var dbLine = $"필수 칸을 호환 부품으로 채움 / Required slot filled from compatible parts: {c.Pick.RoleId} T{c.Pick.Tier + 1} parent={parentId} slot={slotName} items={string.Join(",", set)}";
+                DiagLog.GearLine(dbLine);
+                return (before.Count + unknown, true);
+            }
+        }
         var soft = before.Where(m => !c.Black.Contains(m.ToString())).ToList();
         foreach (var m in soft.Count > 0 ? soft : before) set.Add(m);
         var line = $"필수 칸 복원 / Required slot restored: {c.Pick.RoleId} T{c.Pick.Tier + 1} parent={parentId ?? "?"} slot={slotName} items={string.Join(",", set)} blacklistException={soft.Count == 0}";
         DiagLog.Remember("WARN", line);
         DiagLog.GearLine(line);
         return (before.Count - set.Count + unknown, true);
+    }
+
+    /// <summary>부모 아이템 칸(이름은 대소문자 무시)의 게임 DB 호환 목록. 템플릿이 없거나 칸이 없으면 빈 목록.</summary>
+    internal static IEnumerable<MongoId> DbSlotCandidates(string parentId, string slotName)
+    {
+        if (GearRuntime.Templates is not { } tp || !MongoId.IsValidMongoId(parentId) || !tp.TryGetValue(new MongoId(parentId), out var p)) return [];
+        var slot = p.Properties?.Slots?.FirstOrDefault(x => string.Equals(x.Name, slotName, StringComparison.OrdinalIgnoreCase));
+        return slot?.Properties?.Filters?.SelectMany(f => f.Filter ?? []) ?? [];
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> UnknownNoted = new();
