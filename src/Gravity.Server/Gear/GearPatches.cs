@@ -26,6 +26,13 @@ public static class GearRuntime
     /// <summary>1.1.5 봇 체력·스킬 미리보기용 원래 값(웹 봇 id → 체력·스킬). 웹 meta.botBase.</summary>
     public static IReadOnlyDictionary<string, BotBaseInfo> BotBase { get; set; } = new Dictionary<string, BotBaseInfo>();
     public static ProfileActivityService? Activity { get; set; }
+
+    /// <summary>
+    /// 2.0.0: Gravity 지원 맵(ConfigModel.KnownMaps)이 아닌 맵의 봇이면 true — 장비·레벨·체력 스킬을 바꾸지 않는다.
+    /// SPT 5.0 쇄빙선·정전 연구소·터미널은 바닐라(사용자 12-09). 맵을 모르는 생성(null·빈 값)은 그대로 적용한다.
+    /// </summary>
+    public static bool OffMap(string? location) =>
+        !string.IsNullOrEmpty(location) && !Gravity.Core.ConfigModel.KnownMaps.Contains(location, StringComparer.OrdinalIgnoreCase);
     /// <summary>봇 수납 칸 목록(SPT 싱글턴, 로더가 채움). 1.0.7 PackNStrap 벨트를 수납 칸으로 등록할 때 쓴다.</summary>
     public static BotInventoryContainerService? Containers { get; set; }
     public static GearRaid Raid { get; private set; } = new(null, 0, 0, 0);
@@ -161,7 +168,7 @@ public class GearLevelPatch : AbstractPatch
         try
         {
             var g = GearRuntime.Active();
-            if (g == null || !botGenerationDetails.IsPmc || botGenerationDetails.IsPlayerScav) return;
+            if (g == null || !botGenerationDetails.IsPmc || botGenerationDetails.IsPlayerScav || GearRuntime.OffMap(botGenerationDetails.Location)) return;
             var id = GearTier.RoleId(botGenerationDetails.Role, true, botGenerationDetails.Side);
             if (id == null || !g.RoleFor(id).On) return;
             var rnd = Random.Shared;
@@ -187,7 +194,7 @@ public class GearFilterPatch : AbstractPatch
         try
         {
             var g = GearRuntime.Active();
-            if (g == null || botGenerationDetails.IsPlayerScav) return;
+            if (g == null || botGenerationDetails.IsPlayerScav || GearRuntime.OffMap(botGenerationDetails.Location)) return;
             var id = GearTier.RoleId(botGenerationDetails.Role, botGenerationDetails.IsPmc, botGenerationDetails.Side);
             if (id == null) return;
             var role = g.RoleFor(id);
@@ -482,7 +489,7 @@ public class GearBotPatch : AbstractPatch
         {
             var cfg = Gravity.Core.GravityRuntime.Instance?.Store.Current;
             var st = cfg?.Stats;
-            if (st == null || !st.Any || bot == null || d == null || d.IsPlayerScav || cfg!.Gear == null) return;
+            if (st == null || !st.Any || bot == null || d == null || d.IsPlayerScav || cfg!.Gear == null || GearRuntime.OffMap(d.Location)) return;
             var id = GearTier.RoleId(d.Role, d.IsPmc, d.Side);
             if (id == null) return;
             var rule = st.RuleFor(BotStats.GroupOfId(id), BotStats.TierOf(cfg.Gear, id, dressedTier, bot.Info?.Level ?? 1));
