@@ -423,7 +423,11 @@ namespace Gravity.Client.Directors
                 var wave = WaveFactory.Scav(zone.NameZone, d, false);
                 if (!c.TryReserveScav(bc, wave, 1)) break;
                 c.ScavWaves.Add(wave, wave);
+#if SPT5
+                Watch(c, wave, bc.ActivateBotsByWave(wave).AsManaged()); // IL2CPP Task → awaitable managed Task
+#else
                 Watch(c, wave, bc.ActivateBotsByWave(wave));
+#endif
                 done++;
             }
             st.ScavSpawned += done;

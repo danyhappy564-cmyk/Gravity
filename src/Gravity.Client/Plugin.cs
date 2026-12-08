@@ -5,6 +5,12 @@ using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using Gravity.Client.Patches;
 using Gravity.Shared;
+using SPT.Reflection.Patching;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#endif
+// SPT 5.0's BasePlugin has its own "Log" property, so the plugin class reaches our Log class through this alias.
+using GLog = Gravity.Client.Log;
 
 namespace Gravity.Client
 {
@@ -16,7 +22,11 @@ namespace Gravity.Client
     [BepInDependency(AbpsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     // Fika가 먼저 올라와야 FikaHostPatches가 HostGameController 형식을 찾는다.
     [BepInDependency(FikaHost.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+#if SPT5
+    public sealed class Plugin : BasePlugin
+#else
     public sealed class Plugin : BaseUnityPlugin
+#endif
     {
         public const string Guid = "com.rf.gravity.client";
         public const string AbpsGuid = "com.acidphantasm.botplacementsystem";
@@ -40,15 +50,32 @@ namespace Gravity.Client
             }
         }
 
+#if SPT5
+        // SPT 5.0 (IL2CPP): Unity calls Update/OnGUI only on injected MonoBehaviours → DevViewRunner forwards them.
+        public override void Load()
+        {
+            GLog.Init(base.Log);
+            AbpsPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(AbpsGuid);
+            FikaPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHost.Guid);
+            AddComponent<DevViewRunner>();
+            EnablePatches();
+        }
+#else
         // 1.1.0 클라이언트·개발자 화면: 봇 미리 만들어 두기·지금 넣어 보기(매 프레임), 게임 화면 표시(OnGUI)
         private void Update() => Gravity.Client.Directors.DevView.Update();
         private void OnGUI() => Gravity.Client.Directors.DevView.OnGUI();
 
         private void Awake()
         {
-            Log.Init(Logger);
+            GLog.Init(Logger);
             AbpsPresent = Chainloader.PluginInfos.ContainsKey(AbpsGuid);
             FikaPresent = Chainloader.PluginInfos.ContainsKey(FikaHost.Guid);
+            EnablePatches();
+        }
+#endif
+
+        private static void EnablePatches()
+        {
 
             // 메뉴 진입 때 Hello, 레이드 시작·끝, 맵 상한. ABPS 유무와 무관하게 연결은 한다(서버에 ABPS를 알리려고).
             Enable(new MenuHelloPatch());
@@ -60,7 +87,7 @@ namespace Gravity.Client
 
             if (AbpsPresent)
             {
-                Log.Info("ABPS 감지: 클라 스폰 패치와 프로필 정리를 걸지 않음");
+                GLog.Info("ABPS 감지: 클라 스폰 패치와 프로필 정리를 걸지 않음");
             }
             else
             {
@@ -99,10 +126,10 @@ namespace Gravity.Client
                 Enable(new NonWavesPatch());
             }
 
-            Log.Info($"클라 플러그인 {GravityVersion.Current} 준비");
+            GLog.Info($"클라 플러그인 {GravityVersion.Current} 준비");
         }
 
-        private static void Enable(SPT.Reflection.Patching.ModulePatch patch)
+        private static void Enable(ModulePatch patch)
         {
             try
             {
@@ -110,7 +137,7 @@ namespace Gravity.Client
             }
             catch (Exception ex)
             {
-                Log.Warn($"패치 {patch.GetType().Name}를 걸지 못함: {ex.Message}");
+                GLog.Warn($"패치 {patch.GetType().Name}를 걸지 못함: {ex.Message}");
             }
         }
     }

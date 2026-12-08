@@ -66,7 +66,11 @@ namespace Gravity.Client.Patches
                 if (!custom.TryGetValue(part, out var id) || Known(solver, id)) continue;
                 var fb = Fallback(solver, p.Info.Side, part);
                 if (fb == null) continue; // 바꿀 외형이 없으면 그대로(바닐라와 같은 결과)
+#if SPT5
+                custom[part] = fb; // IL2CPP interop MongoID is a class wrapper: MongoID? is a nullable reference, no .Value
+#else
                 custom[part] = fb.Value;
+#endif
                 n++;
                 Log.InfoOnce("cust:" + id, $"프로필 정리: {role} {part} {id} → 기본");
             }
@@ -117,9 +121,23 @@ namespace Gravity.Client.Patches
                 }
                 if (Fallbacks.TryGetValue((side, part), out var hit)) return hit;
 
+#if SPT5
+                // IL2CPP: game dictionaries are Il2CppSystem collections (no LINQ) and casts between game types need TryCast.
+                var pool = new List<CustomizationClothing>();
+                if (part == EBodyModelPart.Head)
+                {
+                    foreach (var kv in solver._headTemplates)
+                        if (kv.Value?.TryCast<CustomizationClothing>() is { } head) pool.Add(head);
+                }
+                else
+                {
+                    foreach (var kv in solver._customizationClothingTemplates) pool.Add(kv.Value);
+                }
+#else
                 IEnumerable<CustomizationClothing> pool = part == EBodyModelPart.Head
                     ? solver._headTemplates.Values.Cast<CustomizationClothing>()
                     : solver._customizationClothingTemplates.Values;
+#endif
                 var usable = pool.Where(x => x != null && (part == EBodyModelPart.Head || x.BodyPart == part) && x.Prefab != null && !string.IsNullOrEmpty(x.Prefab.path)).ToList();
                 var pick = usable.FirstOrDefault(x => x.Side != null && x.Side.Contains(side)) ?? usable.FirstOrDefault();
                 MongoID? id = pick == null ? (MongoID?)null : pick.Id;

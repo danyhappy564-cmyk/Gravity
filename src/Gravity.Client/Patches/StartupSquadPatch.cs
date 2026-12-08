@@ -16,7 +16,12 @@ namespace Gravity.Client.Patches
 
         [PatchPrefix]
         private static void Prefix(BotBossSpawn __instance, BotCreationData creationData, BossLocationSpawn wave,
-            BotSpawnParams spawnParams, int followersCount, BotZone botZone, List<ISpawnPoint> openedPositions)
+            BotSpawnParams spawnParams, int followersCount, BotZone botZone,
+#if SPT5
+            Il2CppSystem.Collections.Generic.List<ISpawnPoint> openedPositions) // IL2CPP: patch arg types must match the game's
+#else
+            List<ISpawnPoint> openedPositions)
+#endif
         {
             var c = RaidContext.Current;
             if (c == null || c.Started || followersCount <= 0 || !c.IsStartupWave(wave)
@@ -29,8 +34,13 @@ namespace Gravity.Client.Patches
                 // 네이티브 초기 웨이브와 같은 경로입니다. 분대장 지점의 재사용 대기가 대원을 레이드 시작 뒤로 미루는 것을 피합니다.
                 // 맵·그룹 상한과 지점 선택은 앞선 TrySpawn에서 통과했습니다. 임의 지점을 만들거나 추가 인원을 요청하지 않습니다.
                 Log.Verbose($"{c.S.MapId} 시작 PMC 대원 {followersCount}명: 선택된 {openedPositions!.Count}개 지점으로 로딩 중 준비");
-                Observe(__instance.SpawnBossSupports(creationData, botZone, followersCount,
-                    spawnParams, wave, EPlayerSide.Savage, openedPositions, true));
+                var task = __instance.SpawnBossSupports(creationData, botZone, followersCount,
+                    spawnParams, wave, EPlayerSide.Savage, openedPositions, true);
+#if SPT5
+                Observe(task.AsManaged());
+#else
+                Observe(task);
+#endif
             };
         }
 

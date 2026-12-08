@@ -27,6 +27,13 @@ namespace Gravity.Client.Patches
         [PatchPrefix]
         private static bool Prefix(BotSpawner __instance, BotOwner bot, BotZone zone, ref BotsGroup __result)
         {
+#if SPT5
+            // 1.3.5 changed group creation (BotsGroup ctor 7→5 args, SetBotAsEnemy/GetBotEnemiesList gone). The body of the new
+            // GetGroupAndSetEnemies is native code only, so re-implementing it blind could break bot enemy setup.
+            // Until it is checked at runtime: vanilla grouping (two same-side squads in one zone may merge).
+            Log.InfoOnce("squadgroup-spt5", "SPT 5.0: 분대 무리 분리 패치 꺼짐(1.3.5 무리 생성 방식 확인 전) — 바닐라 무리 배정");
+            return true;
+#else
             try
             {
                 if (RaidContext.Current == null || bot == null || zone == null) return true;
@@ -59,6 +66,7 @@ namespace Gravity.Client.Patches
                 Log.ErrorOnce("PmcSquadGroup", ex);
                 return true;
             }
+#endif
         }
     }
 }

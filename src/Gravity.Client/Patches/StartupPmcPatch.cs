@@ -16,15 +16,30 @@ namespace Gravity.Client.Patches
     /// <summary>시작 분대의 몸체 준비를 로딩 단계에서 기다립니다. 상한·지점 규칙을 완화하거나 봇을 강제 생성하지 않습니다.</summary>
     internal sealed class StartupPmcPatch : ModulePatch
     {
+#if SPT5
+        // 1.3.5 IL2CPP names it (same parameters as 4.1 vmethod_1).
+        protected override MethodBase GetTargetMethod() => typeof(LocalGame).GetMethod(nameof(LocalGame.LocalBotsControllerInitialization),
+            BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(BotControllerSettings), typeof(ISpawnSystem) }, null)!;
+#else
         protected override MethodBase GetTargetMethod() => typeof(LocalGame).GetMethod("vmethod_1",
             BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(BotControllerSettings), typeof(ISpawnSystem) }, null)!;
+#endif
 
         [PatchPostfix]
+#if SPT5
+        // IL2CPP: the game returns Il2CppSystem Task → wrap ours around the managed view and hand an IL2CPP Task back.
+        private static void Postfix(LocalGame __instance, BotControllerSettings controllerSettings, ref Il2CppSystem.Threading.Tasks.Task __result)
+        {
+            if (__result == null || !controllerSettings.IsEnabled || !Plugin.SpawnActive) return;
+            __result = WaitForStarts(__result.AsManaged(), __instance, typeof(LocalGame)).ToIl2Cpp();
+        }
+#else
         private static void Postfix(LocalGame __instance, BotControllerSettings controllerSettings, ref Task __result)
         {
             if (__result == null || !controllerSettings.IsEnabled || !Plugin.SpawnActive) return;
             __result = WaitForStarts(__result, __instance, typeof(LocalGame));
         }
+#endif
 
         /// <summary>
         /// native(봇 시스템 초기화·시나리오 Run)가 끝난 뒤 시작 분대 준비를 기다린다. owner는 _wavesSpawnScenario·_bossSpawnScenario
@@ -68,7 +83,11 @@ namespace Gravity.Client.Patches
         private static Action HoldLaterTimers(object game, Type owner, RaidContext c)
         {
             var held = new List<(TimerManager.ITimer timer, float remaining)>();
+#if SPT5
+            void Hold(Il2CppSystem.Collections.Generic.List<TimerManager.ITimer>? list, bool keepInitial)
+#else
             void Hold(List<TimerManager.ITimer>? list, bool keepInitial)
+#endif
             {
                 if (list == null) return;
                 for (int i = 0; i < list.Count && i < 1024; i++)
@@ -94,11 +113,22 @@ namespace Gravity.Client.Patches
             }
             try
             {
+#if SPT5
+                // IL2CPP interop: every game field is a public instance property (GetField finds nothing).
+                const BindingFlags props = BindingFlags.Instance | BindingFlags.Public;
+                var scavs = owner.GetProperty("_wavesSpawnScenario", props)?.GetValue(game) as WavesSpawnScenario;
+                var list = typeof(WavesSpawnScenario).GetProperty("Timers", props)?.GetValue(scavs)
+                    as Il2CppSystem.Collections.Generic.List<TimerManager.ITimer>;
+                if (scavs == null) Log.WarnOnce("holdtimers-spt5", "SPT 5.0: _wavesSpawnScenario를 못 찾음 — 시작 준비 중 스캐브 타이머 보류 안 함");
+                Hold(list, false);
+                var bosses = owner.GetProperty("_bossSpawnScenario", props)?.GetValue(game) as BossSpawnScenario;
+#else
                 const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
                 var scavs = owner.GetField("_wavesSpawnScenario", fields)?.GetValue(game) as WavesSpawnScenario;
                 var list = typeof(WavesSpawnScenario).GetField("Timers", fields)?.GetValue(scavs) as List<TimerManager.ITimer>;
                 Hold(list, false);
                 var bosses = owner.GetField("_bossSpawnScenario", fields)?.GetValue(game) as BossSpawnScenario;
+#endif
                 Hold(bosses?.Timers, true); // 시작 PMC 1~5초 타이머는 준비를 진행하게 둡니다.
                 return Resume;
             }

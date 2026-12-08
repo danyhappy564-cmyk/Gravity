@@ -110,7 +110,7 @@ namespace Gravity.Client.Patches
         {
             if (!c.PointById.TryGetValue(id, out var sp) || sp == null) return false;
             if (!sp.IsValid(now) || !sp.IsValid(data.Side)) return false;
-            filteredPoints.InsertRange(new List<ISpawnPoint> { sp });
+            filteredPoints.InsertRange(Il2CppPoints(new List<ISpawnPoint> { sp }));
             c.Reserved.Add((PmcZones.V(sp.Position), now + ReserveSec));
             return true;
         }
@@ -158,9 +158,17 @@ namespace Gravity.Client.Patches
                 pts.Add(sp);
                 if (seen.Add(r.Ids[i])) c.Reserved.Add((PmcZones.V(sp.Position), now + ReserveSec));
             }
-            filteredPoints.InsertRange(pts);
+            filteredPoints.InsertRange(Il2CppPoints(pts));
             return true;
         }
+
+#if SPT5
+        // IL2CPP: the game takes Il2CppSystem IEnumerable<T>; interop interfaces are not C# interfaces → copy + Cast.
+        private static Il2CppSystem.Collections.Generic.IEnumerable<ISpawnPoint> Il2CppPoints(List<ISpawnPoint> pts) =>
+            pts.ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.IEnumerable<ISpawnPoint>>();
+#else
+        private static List<ISpawnPoint> Il2CppPoints(List<ISpawnPoint> pts) => pts;
+#endif
     }
 
     /// <summary>

@@ -35,7 +35,11 @@ namespace Gravity.Client.Patches
             // 분대장 순찰 시작(BotPathFinderCorePoints.GoToPosition)에서 예외가 나고 분대원이 안 붙는다(1.0 점검: 그라운드 제로 시작 PMC 12명 중 3명).
             // 플레이어 전용 지점에 흔하다(공장·그라운드 제로는 전부). 그런 지점은 가장 가까운 시작점(MaxCoreDist m 안)을 이어 주고, 없으면 후보에서 뺀다.
             var holder = bc.CoversData?.AICorePointsHolder;
+#if SPT5
+            var cores = holder?.CorePoints?.ToManagedList(); // IL2CPP list → managed copy (read-only use below)
+#else
             var cores = holder?.CorePoints;
+#endif
             // 1.1.1: 실제 NavMesh로 길 없음·큰 길과 끊긴 지점을 먼저 가린다(INBOX #84·#85). 그런 지점은 아래 후보 어디에도 넣지 않는다.
             PointNav.Build(c, all, cores);
 
