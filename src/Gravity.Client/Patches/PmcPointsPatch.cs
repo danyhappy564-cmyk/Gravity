@@ -66,12 +66,13 @@ namespace Gravity.Client.Patches
         }
 
         /// <summary>맵 전체 후보 중 사람에게서 시작 보호 반경 이상 떨어진 지점이 하나라도 있는지. 없으면(공장처럼 작은 맵) 가장 먼 지점을 허용한다.
-        /// 구역 하나가 아니라 맵 전체로 본다: 큰 맵에서 플레이어 가까운 구역이 보호에 다 걸려도 다른 구역으로 넘어가야 하므로.</summary>
-        private static bool AnyOutsideProtect(RaidContext c, List<Actor> actors, double radius, bool playerOnly = false)
+        /// 구역 하나가 아니라 맵 전체로 본다: 큰 맵에서 플레이어 가까운 구역이 보호에 다 걸려도 다른 구역으로 넘어가야 하므로.
+        /// 1.2.2: 다른 분대가 예약한 지점은 "쓸 수 있는 반경 밖 지점"으로 세지 않는다(PointPicker.AnyFreeOutsideProtect).</summary>
+        private static bool AnyOutsideProtect(RaidContext c, List<Actor> actors, List<Vec3> reserved, PickRules r, bool playerOnly = false)
         {
+            double reserveDist = r.ReserveDist * r.RelaxFactor;
             foreach (var list in c.ZonePoints.Values)
-                foreach (var cd in list)
-                    if ((!playerOnly || cd.PlayerPoint) && PointPicker.HumanDist(cd.Pos, actors) >= radius) return true;
+                if (PointPicker.AnyFreeOutsideProtect(list, actors, reserved, r.ProtectRadius, reserveDist, playerOnly)) return true;
             return false;
         }
 
@@ -140,8 +141,8 @@ namespace Gravity.Client.Patches
             bool protect = s.ProtectOn && (!c.Started || c.Elapsed < s.ProtectSec);
             var rules = new PickRules(
                 PmcDist: s.PmcDist, BotDist: s.SpacingBots, ReserveDist: s.PmcDist,
-                ProtectActive: protect, ProtectRadius: s.ProtectRadius,
-                ProtectFallback: protect && !AnyOutsideProtect(c, actors, s.ProtectRadius, playerOnly), PlayerFirst: !spread);
+                ProtectActive: protect, ProtectRadius: s.ProtectRadius, PlayerFirst: !spread);
+            if (protect && !AnyOutsideProtect(c, actors, reserved, rules, playerOnly)) rules = rules with { ProtectFallback = true };
             var r = PointPicker.PickSquad(cands, actors, reserved, size, rules, c.Rng);
             if (r.Ids.Count == 0) { PickDiag.Fail(c, z, all.Count, cands, (actors, reserved, rules), now); return false; }
             if (r.Reason == "farthest")
