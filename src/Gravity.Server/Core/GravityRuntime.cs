@@ -250,7 +250,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var s = seed ?? Random.Shared.Next(1, int.MaxValue);
             var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true);
             if (Detect.Ruaf) Gravity.Factions.RuafLink.ApplyRadius(cfg.Ruaf is { Managed: true } ru ? ru.CheckpointRadius : 0);
-            // 1.1.0(#67) BTR: 레이드 시작 응답이 이 표를 그대로 싣는다(삼림·스트리트만).
+            // 1.1.0(#67) BTR: 레이드 시작 응답이 이 표를 그대로 싣는다(삼림·스트리트·등대).
             Gravity.Spawn.BtrControl.Apply(BtrTable, cfg.Btr);
             var plan = b.Plan;
             LastOtherPmc = b.OtherPmc;

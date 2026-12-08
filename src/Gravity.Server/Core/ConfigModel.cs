@@ -209,7 +209,7 @@ public sealed record GravityConfig(
     public FactionSettings? Untar { get; init; }
     /// <summary>1.1.0 이번 판에서 다른 모드(변형 맵)가 맡는 보스 역할. Gravity는 이 역할 항목을 건드리지 않고 새로 넣지도 않는다.</summary>
     public IReadOnlySet<string> BossKeepRoles { get; init; } = new HashSet<string>();
-    /// <summary>1.1.0(#67) BTR 빈도(삼림·스트리트만, 꺼짐 = SPT 그대로).</summary>
+    /// <summary>1.1.0(#67) BTR 빈도(삼림·스트리트, 2.0.0 등대, 꺼짐 = SPT 그대로).</summary>
     public Gravity.Spawn.BtrSettings Btr { get; init; } = new();
     public Gravity.Spawn.BossDiffDist BossDiff { get; init; } = new();
     public bool SvmBossKeep { get; init; }
@@ -484,7 +484,8 @@ public static partial class ConfigModel
             SvmBossKeep = r.Str("svmOwn.boss", "gravity", "gravity", "svm") == "svm",
             Untar = untar,
             // 1.1.0: 봇 미리 만들어 두기는 판 110 전 저장본(화면 기본 6)이면 0(1.0.9처럼 안 함).
-            Btr = new Gravity.Spawn.BtrSettings(r.Bool("btr.on", false), Btr(r, "btr.woods.", Gravity.Spawn.BtrSettings.WoodsDefault), Btr(r, "btr.streets.", Gravity.Spawn.BtrSettings.StreetsDefault)),
+            Btr = new Gravity.Spawn.BtrSettings(r.Bool("btr.on", false), Btr(r, "btr.woods.", Gravity.Spawn.BtrSettings.WoodsDefault), Btr(r, "btr.streets.", Gravity.Spawn.BtrSettings.StreetsDefault),
+                Btr(r, "btr.lighthouse.", Gravity.Spawn.BtrSettings.LighthouseDefault)),
             ClientOpts = new ClientOptions((int)r.Num("client.perFrame", 1, 1, 5),
                 r.Num("settingsVer", 0, 0, 999) >= 110 ? (int)r.Num("client.preload", 6, 0, 20) : 0, r.Bool("client.pmcAnywhere", false),
                 r.Bool("dev.markers", false), r.Bool("dev.zones", false), r.Bool("dev.overlay", false), r.Bool("dev.verbose", false))
