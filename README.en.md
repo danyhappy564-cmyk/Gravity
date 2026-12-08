@@ -17,15 +17,15 @@
 
 ## Changelog
 
-The full changelog (93 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-010.md`](changelog/CHANGELOG-010.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (94 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-010.md`](changelog/CHANGELOG-010.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 1.2.1
+# Gravity 2.0.0
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
 If you like the mod, you can support it here: https://buymeacoffee.com/real_feels
 
-A server + client mod for SPT **4.1**. It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
+A server + client mod for SPT **5.0** (for SPT 4.1, get 1.2.x). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
 ## What it does
 
@@ -56,13 +56,15 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 
 ## Install
 
-1. Extract the archive into your SPT 4.1 folder. You should get `BepInEx\plugins\Gravity` and `SPT_Runtime\user\mods\Gravity`.
+1. Extract the archive into your SPT 5.0 folder. You should get `BepInEx\plugins\Gravity` and `SPT_Runtime\user\mods\Gravity`.
 2. Start the server and open `https://127.0.0.1:6969/gravity/` in a browser (also listed on the SPT launcher's mod page).
 3. Change settings and press **Save**; they apply from the next raid.
 
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
-Keep both server and client on **1.2.x**. Mixing with 1.1.x or older is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+Keep both server and client on **2.0.x**. Mixing with 1.2.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**2.0.0:** The **SPT 5.0** build (for SPT 4.1, use 1.2.x). The PMC, boss and scav waves Gravity plans now reach the 5.0 raid as planned, and Gravity follows the maps as 5.0 ships them: **Tagilla** on Interchange, a **BTR** on Lighthouse (frequency under Spawn › BTR, default 70%, 30–60 s), and Lighthouse rogues follow the new 5.0 groups with the water treatment zones as extra zones. With Gravity PMCs off on the Labyrinth, the PMCs the game spawns through its event stay, and SPT's Goons rotation is followed when you turn it on. Bloodhounds are not in the 5.0 map data, and the page says so. **Maps Gravity does not manage, such as the Icebreaker and the dark Labs,** keep the game's own spawns and the game's own bot gear, levels and health skills. Detection and text for map mods that 5.0 already includes (Manimal Interchange, Lighthouse and Labs, fumscustoms) are gone; Customs Classic and Factory Classic (MapVariants) stay. The New Year and April Fools event cards are gone too, as 5.0 has no such events. Also: recorded bot loadout sets no longer skip the gear filters, required slots are filled with fitting parts before the blacklist exception, the second starting PMC squad on Factory no longer waits 60 seconds, and the bot gear log counts helmet-mounted headsets as headsets. Server and client must both be 2.0.x.
 
 **1.2.1:** PMCs held in the game queue by the map cap **no longer block scav refills**. They no longer count as pending scavs, and PMC squads or members that wait more than **3 minutes** at the cap are dropped to free their slots (30 seconds for members whose leader is dead). PMCs with map-wide placement no longer spawn at sniper spots, and a lone near-refill scav spawns as a regular scav (groups of two or more stay group scavs, as in vanilla). Weapon build › Mags · ammo gains **At least 1 spare mag** (off by default) and **Large mag size** (default 60 rounds, 31–100). Item tiers split carbines and assault rifles the way traders do (SAG AK-545, ADAR, TX-15, VPO-136 and VPO-209 are carbines; AS VAL is an assault rifle; only display and filters change), and you can pick several blacklist entries at once to set their scope and tiers or remove them. Mod names on the Clothing tab are no longer cut off. Also fixed PMCs failing to generate when mod items are on and another mod's weapon points to magazines or parts that do not exist in the game (missing items are now skipped). The spawn fixes and the spare-mag switch come from rootdarkarchon's pull requests (#6, #7). 1.2.1 mixes with 1.2.0.
 
