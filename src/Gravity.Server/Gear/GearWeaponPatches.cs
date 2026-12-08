@@ -195,7 +195,7 @@ public class GearMagPatch : AbstractPatch
         foreach (var sl in weapon.Properties?.Slots ?? [])
             if (sl.Name == "mod_magazine")
                 foreach (var f in sl.Properties?.Filters ?? []) fits.AddRange(f.Filter ?? []);
-        foreach (var id in fits.OrderBy(m => tpls.GetValueOrDefault(m)?.Properties is { } p ? (p.Width ?? 1) * (p.Height ?? 1) : int.MaxValue))
+        foreach (var id in fits.OrderBy(m => tpls.GetValueOrDefault(m)?.Properties is { } p ? p.Width * p.Height : int.MaxValue))
             Add(id);
         return o;
     }

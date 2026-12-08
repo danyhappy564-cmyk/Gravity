@@ -15,7 +15,7 @@ public record ModMetadata : IModMetadata, IModBlazorMetadata
     public string Author { get; init; } = "R_F";
     public List<string>? Contributors { get; init; }
     public SemanticVersioning.Version Version { get; init; } = new(GravityInfo.Version);
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }

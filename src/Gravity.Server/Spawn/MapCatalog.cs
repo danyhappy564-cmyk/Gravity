@@ -166,11 +166,11 @@ public sealed class MapCatalog
     internal static (MapInfo Info, int BasePmc, int BaseScav, int RaidSec, string[] PmcZones, string[] ScavZones) Compute(string id, LocationBase b, PmcConfig? pmcConfig)
     {
         {
-            var custom = pmcConfig != null && pmcConfig.CustomPmcWaves.TryGetValue(id, out var cw) ? cw : [];
-            var pmcEntries = (pmcConfig is { RemoveExistingPmcWaves: true } && custom.Count > 0 ? custom : (b.BossLocationSpawn ?? []).Where(IsPmc).Concat(custom)).ToList();
+            // 5.0: SPT 서버의 사용자 지정 PMC 웨이브(PmcConfig.CustomPmcWaves·RemoveExistingPmcWaves)가 없어졌다 → 맵의 PMC 항목만.
+            var pmcEntries = (b.BossLocationSpawn ?? []).Where(IsPmc).ToList();
             var basePmc = (int)Math.Round(pmcEntries.Sum(e => (e.BossChance ?? 100) / 100 * (1 + AvgEscort(e.BossEscortAmount))));
             var assault = (b.Waves ?? []).Where(w => w.WildSpawnType == WildSpawnType.assault).ToList();
-            var baseScav = (int)Math.Round(assault.Sum(w => ((w.SlotsMin ?? 0) + (w.SlotsMax ?? 0)) / 2.0));
+            var baseScav = (int)Math.Round(assault.Sum(w => (w.SlotsMin + w.SlotsMax) / 2.0));
             // 웹에 보이는 PMC 구역 = 봇 PMC 지점(BotPmc)이 있는 구역. 바닐라 항목의 구역 묶음에는 PMC 지점이 없는 구역이
             // 섞여 있다(세관 12개 중 6개: 웨이드·기숙사·주유소 등) — 그런 구역을 하나 고르면 그 분대는 영원히 대기한다(kb 2.62).
             var pmcPointZones = (b.SpawnPointParams ?? [])
@@ -179,7 +179,7 @@ public sealed class MapCatalog
             var pmcZones = pmcPointZones.Length > 0 ? pmcPointZones : Split(pmcEntries.Select(e => e.BossZone));
             if (pmcZones.Length == 0) pmcZones = Split([b.OpenZones]);
             var scavZones = ScavZonesOf(b, Split(assault.Select(w => w.SpawnPoints)));
-            var raidSec = (int)Math.Round((b.EscapeTimeLimit ?? 40) * 60);
+            var raidSec = (int)Math.Round(b.EscapeTimeLimit * 60);
             // 바닐라 스캐브 웨이브는 대부분 "시작 때 한 번"이라 DB 합계가 실제 인원보다 훨씬 작다.
             // 맵별 기준 인원(웹 목업과 같은 값, 40분당)을 최소값으로 쓴다. BaseScav는 DB 레이드 길이 기준으로 맞춘다.
             var (refPmc, refScav40) = Reference.TryGetValue(id, out var rf) ? rf : (8, 16);

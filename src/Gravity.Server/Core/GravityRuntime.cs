@@ -3,7 +3,6 @@ using Gravity.Client;
 using Gravity.Shared;
 using Gravity.Spawn;
 using SPTarkov.Server.Core.Models.Eft.Common;
-using SPTarkov.Server.Core.Models.Spt.Location;
 
 namespace Gravity.Core;
 
@@ -223,7 +222,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         return new RaidBuild(plan, info, pmcWhy, scavNote, otherPmc, facNote, evNote);
     }
 
-    public bool TryApplyToRaid(string name, LocationBase loc, RaidChanges? changes, string? sessionId, int? seed = null, bool scavRaid = false)
+    public bool TryApplyToRaid(string name, LocationBase loc, double? simulatedStartSeconds, string? sessionId, int? seed = null, bool scavRaid = false)
     {
         var id = name.ToLowerInvariant();
         try
@@ -246,8 +245,8 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
 
             // 복제본의 EscapeTimeLimit(분)는 SVM·스캐브 단축까지 반영된 "남은" 길이다.
             // 스캐브 레이드는 원래 길이(남은 시간 + 시작 지연)로 계획한 뒤 지연보다 이른 항목을 빼고 당긴다(Codex 검토 반영).
-            var simStart = (int)Math.Max(0, changes?.SimulatedRaidStartSeconds ?? 0);
-            var raidSec = (int)Math.Round((loc.EscapeTimeLimit ?? info.DbRaidSec / 60.0) * 60) + simStart;
+            var simStart = (int)Math.Max(0, simulatedStartSeconds ?? 0);
+            var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60) + simStart; // 5.0: double? → double
             var s = seed ?? Random.Shared.Next(1, int.MaxValue);
             var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true);
             if (Detect.Ruaf) Gravity.Factions.RuafLink.ApplyRadius(cfg.Ruaf is { Managed: true } ru ? ru.CheckpointRadius : 0);
@@ -304,7 +303,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         {
             var loc = CloneBase(id);
             if (loc == null) return null;
-            var raidSec = (int)Math.Round((loc.EscapeTimeLimit ?? mi.DbRaidSec / 60.0) * 60);
+            var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60);
             var b = BuildRaid(id, loc, cfg, mi, raidSec, 0, rnd.Next(1, int.MaxValue), hasClient, false);
             rows.Add(Roll(loc, b, cfg, id, hasClient, layout, rnd));
         }
@@ -368,7 +367,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         var current = CurrentBase?.Invoke(id);
         cfg = ConfigForLayout(cfg, id, current);
         var mi = current != null && Catalog.InfoFor(id, current) is { } ci ? ci : info;
-        var raidSec = (int)Math.Round((loc.EscapeTimeLimit ?? mi.DbRaidSec / 60.0) * 60);
+        var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60);
         var b = BuildRaid(id, loc, cfg, mi, raidSec, 0, seed, AnyCompatibleClient, false);
         return new
         {

@@ -68,8 +68,9 @@ public class GravityLoader(
             ActiveEvents = () =>
             {
                 var types = seasonal.GetActiveEvents().Select(e => e.Type).ToHashSet();
-                bool af = types.Contains(SeasonalEventType.AprilFools);
-                bool hw = types.Contains(SeasonalEventType.Halloween), xm = types.Contains(SeasonalEventType.Christmas), ny = types.Contains(SeasonalEventType.NewYears);
+                // 5.0: 새해·만우절 이벤트 종류가 없어졌다(크리스마스가 12/31까지) → 항상 꺼진 것으로 본다.
+                bool af = false, ny = false;
+                bool hw = types.Contains(SeasonalEventType.Halloween), xm = types.Contains(SeasonalEventType.Christmas);
                 return (af || hw, af || xm || ny, ny && !xm, af && !hw && !xm && !ny);
             }
         };

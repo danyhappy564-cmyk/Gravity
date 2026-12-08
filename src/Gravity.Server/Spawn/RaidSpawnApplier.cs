@@ -82,7 +82,7 @@ public static class RaidSpawnApplier
                     {
                         BotPreset = "normal", BotSide = "Savage", WildSpawnType = WildSpawnType.assault, IsPlayers = false,
                         KeepZoneOnSpawn = false, SpawnPoints = Gravity.Shared.ScavWaveMark.Encode(1, 1, zone), SlotsMin = 1, SlotsMax = 1,
-                        TimeMin = time, TimeMax = time, SpawnMode = [.. Modes], SptId = "gravity"
+                        TimeMin = time, TimeMax = time, SpawnMode = [.. Modes], SptId = "gravity", Number = 0 // 5.0: Number 필수 — 아래에서 다시 매김
                     });
                 }
             }
@@ -90,7 +90,7 @@ public static class RaidSpawnApplier
             {
                 BotPreset = "normal", BotSide = "Savage", WildSpawnType = WildSpawnType.assault, IsPlayers = false,
                 KeepZoneOnSpawn = false, SpawnPoints = scavZones, SlotsMin = w.SlotsMin, SlotsMax = w.SlotsMax,
-                TimeMin = w.TimeMinSec, TimeMax = w.TimeMaxSec, SpawnMode = [.. Modes], SptId = "gravity"
+                TimeMin = w.TimeMinSec, TimeMax = w.TimeMaxSec, SpawnMode = [.. Modes], SptId = "gravity", Number = 0
             });
         }
         if (manageScavs) for (var i = 0; i < waves.Count; i++) waves[i].Number = i;

@@ -37,8 +37,9 @@ public static class EventControl
         {
             [SeasonalEventType.Halloween] = ev.Halloween,
             [SeasonalEventType.Christmas] = ev.Christmas,
-            [SeasonalEventType.NewYears] = ev.NewYears,
-            [SeasonalEventType.AprilFools] = ev.AprilFools
+            // 5.0: 할로윈 소환이 설정 칸(EnableSummoning)에서 따로 된 이벤트로 바뀌었다 — 소환 끔이면 이벤트를 끈다.
+            // 새해(NewYears)·만우절(AprilFools) 이벤트는 5.0에 없다.
+            [SeasonalEventType.HalloweenSummon] = ev.Summon ? ev.Halloween : "off"
         };
         bool anyOn = modes.Values.Any(m => m == "on");
         cfg.EnableSeasonalEventDetection = ev.Detect || anyOn;
@@ -56,7 +57,6 @@ public static class EventControl
             var st = e.Settings;
             if (st != null && e.Type == SeasonalEventType.Halloween)
             {
-                st.EnableSummoning = ev.Summon;
                 if (st.ZombieSettings != null) st.ZombieSettings.Enabled = ev.Zombies > 0;
             }
             if (st != null && e.Type == SeasonalEventType.Christmas)
@@ -64,13 +64,6 @@ public static class EventControl
                 st.EnableSanta = ev.Santa > 0;
                 st.EnableChristmasHideout = ev.Gifts;
                 st.AdjustBotAppearances = ev.Snow && seasonalOutfits;
-            }
-            if (st != null && e.Type == SeasonalEventType.NewYears)
-            {
-                // 1.1.0: 새해도 산타·장식·외형을 웹 칸대로(전에는 크리스마스 칸만 고쳐 새해엔 SPT 값 그대로였다)
-                st.EnableSanta = ev.Santa > 0;
-                st.EnableChristmasHideout = ev.NewYearsDecor;
-                if (!seasonalOutfits) st.AdjustBotAppearances = false;
             }
             log.Add($"{e.Name} {mode}{(e.Enabled ? "" : L.T("(꺼짐)", " (off)"))}");
         }

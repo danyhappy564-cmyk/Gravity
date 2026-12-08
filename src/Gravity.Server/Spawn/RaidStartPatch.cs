@@ -5,7 +5,6 @@ using SPTarkov.Reflection.Patching;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Enums;
-using SPTarkov.Server.Core.Models.Spt.Location;
 using SPTarkov.Server.Core.Services.Profile;
 using SPTarkov.Server.Core.Services.InRaid;
 
@@ -13,11 +12,11 @@ namespace Gravity.Spawn;
 
 /// <summary>
 /// 레이드 시작 때 SPT가 만든 맵 복제본(클라이언트로 갈 것)을 고친다.
-/// 앞: 이번 레이드의 시간 조정(스캐브 레이드 시작 지연)을 잡아 둔다 — 원래 함수가 끝나면 지워지기 때문.
+/// 앞: 이번 레이드가 스캐브 판인지 잡아 둔다.
+/// (5.0: 서버의 스캐브 시작 지연(RaidChanges·RaidAdjustments)이 없어져 지연 값은 넘기지 않는다.)
 /// </summary>
 public class RaidStartPatch : AbstractPatch
 {
-    [ThreadStatic] private static RaidChanges? _pending;
     [ThreadStatic] private static string? _session;
     [ThreadStatic] private static bool _scavRaid;
     internal static ProfileActivityService? Activity;
@@ -32,17 +31,14 @@ public class RaidStartPatch : AbstractPatch
         try
         {
             var data = Activity?.GetProfileActivityRaidData(sessionId);
-            _pending = data?.RaidAdjustments;
             _scavRaid = data?.RaidConfiguration?.Side == SideType.Savage;
         }
-        catch { _pending = null; _scavRaid = false; }
+        catch { _scavRaid = false; }
     }
 
     [PatchPostfix]
     public static void Postfix(string name, bool generateLoot, LocationBase __result)
     {
-        var changes = _pending;
-        _pending = null;
         var session = _session;
         _session = null;
         if (!generateLoot || __result is null || string.Equals(name, "hideout", StringComparison.OrdinalIgnoreCase))
@@ -53,6 +49,6 @@ public class RaidStartPatch : AbstractPatch
         }
         var scavRaid = _scavRaid;
         _scavRaid = false;
-        GravityRuntime.Instance?.TryApplyToRaid(name, __result, changes, session, scavRaid: scavRaid);
+        GravityRuntime.Instance?.TryApplyToRaid(name, __result, null, session, scavRaid: scavRaid);
     }
 }
