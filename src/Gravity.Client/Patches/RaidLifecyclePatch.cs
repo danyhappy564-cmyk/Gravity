@@ -66,6 +66,32 @@ namespace Gravity.Client.Patches
         protected override MethodBase GetTargetMethod() =>
             typeof(LocalGame).GetMethod(nameof(LocalGame.Create), BindingFlags.Static | BindingFlags.Public)!;
 
+#if SPT5
+        /// <summary>
+        /// 2.0.0(SPT 5.0): 1.3.5 게임은 레이드를 메뉴에서 받은 맵 자료(location)로 만들고, 레이드 시작 응답의 맵 자료(raidSettings.selectedLocation)
+        /// 웨이브는 쓰지 않는다(12-08 인게임: 응답엔 Gravity 웨이브 6개, 레이드엔 바닐라 PMC 4개). 그래서 서버가 이번 레이드에 맞춰 바꾼 세 항목
+        /// (보스·PMC 웨이브, 스캐브 웨이브, 역할별 최소·최대)을 레이드 생성 직전에 응답 쪽으로 맞춘다. Gravity 서버와 판이 맞을 때만.
+        /// </summary>
+        [PatchPrefix]
+        private static void Prefix(LocationSettings.Location location, LocalRaidSettings raidSettings)
+        {
+            try
+            {
+                var srv = raidSettings?.selectedLocation;
+                if (location == null || srv == null || Cast.Same(srv, location) || Plugin.LastHello is not { Compatible: true }) return;
+                int before = location.BossLocationSpawn?.Length ?? 0;
+                if (srv.BossLocationSpawn != null) location.BossLocationSpawn = srv.BossLocationSpawn;
+                if (srv.waves != null) location.waves = srv.waves;
+                if (srv.MinMaxBots != null) location.MinMaxBots = srv.MinMaxBots;
+                Log.Info($"SPT 5.0: 레이드 시작 응답의 웨이브를 레이드에 넣음(보스·PMC 웨이브 {before}→{location.BossLocationSpawn?.Length ?? 0}개, 스캐브 웨이브 {location.waves?.Length ?? 0}개)");
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("RaidCreate.Sync", ex);
+            }
+        }
+#endif
+
         [PatchPostfix]
         private static void Postfix(LocationSettings.Location location) => Begin(location, "RaidCreate");
 

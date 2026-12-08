@@ -60,8 +60,8 @@ namespace Gravity.Client.Patches
                     if (entry.Side == side)
                     {
                         __result = entry.Group;
-                        // 5.0 시험 기록(출시 전 Verbose로 내림)
-                        Log.Info($"[5.0 시험] 분대 무리 합류: {role} {bot.Profile?.Nickname} → 무리#{entry.No}({entry.Side}, {zone.NameZone}, 목표 {squad.StartCount}, 웨이브 {key.ToInt64():X})");
+                        // 5.0 분대 무리 기록(verbose)
+                        Log.Verbose($"분대 무리 합류: {role} {bot.Profile?.Nickname} → 무리#{entry.No}({entry.Side}, {zone.NameZone}, 목표 {squad.StartCount}, 웨이브 {key.ToInt64():X})");
                         return false;
                     }
                     // 방어: 같은 웨이브 열쇠인데 진영이 다르면(웨이브 자료 공유 등) 다른 진영 무리에 넣지 않고 새 무리.
@@ -73,7 +73,7 @@ namespace Gravity.Client.Patches
                 group.TargetMembersCount = squad.StartCount;
                 int no = ++_squadNo;
                 Squads5[key] = (squad, group, no, side);
-                Log.Info($"[5.0 시험] 분대 무리 새로: {role} {bot.Profile?.Nickname} → 무리#{no}({side}, {zone.NameZone}, 목표 {squad.StartCount}, 웨이브 {key.ToInt64():X})");
+                Log.Verbose($"분대 무리 새로: {role} {bot.Profile?.Nickname} → 무리#{no}({side}, {zone.NameZone}, 목표 {squad.StartCount}, 웨이브 {key.ToInt64():X})");
                 __result = group;
                 return false;
             }

@@ -61,8 +61,9 @@ namespace Gravity.Client.Patches
                 c.ResumeSpawnTimers = HoldLaterTimers(game, owner, c);
                 if (c.Startup.Expected == 0) return;
 #if SPT5
-                // 1.3.5 시작 PMC 웨이브는 Time -1(즉시) → BossSpawnScenario.Run 안에서 타이머 없이 바로 ActivateWave된다(12-08 2판 진단: 4개 중 3개 실행됨, 타이머 0개).
-                // 그래서 "타이머 0개"만으로 건너뛰면 안 된다. 안전장치: 실행된 PMC 웨이브도, 보스 타이머도 없으면(봇 꺼짐 등) 기다려도 생길 게 없어 60초만 늘어난다 → 건너뜀.
+                // 12-08: "0/2명, 60초"의 진짜 원인은 레이드가 바닐라 웨이브(Time -1, 타이머 없음)로 만들어진 것이었다 → RaidCreatePatch.Prefix가 고침
+                // (이제 Gravity 시작 분대는 1~5초 타이머, 2/2·6/6·5/5명 3~7초). 바닐라 PMC 웨이브(Time -1)는 타이머 없이 바로 실행되므로 "타이머 0개"만으로 건너뛰지 않는다.
+                // 안전장치: 실행된 PMC 웨이브도, 보스 타이머도 없으면(봇 꺼짐 등) 기다려도 생길 게 없어 60초만 늘어난다 → 건너뜀.
                 if (BossTimersAtWait == 0 && StartWavesActivated == 0)
                 {
                     Log.WarnOnce("startwait5", $"SPT 5.0: 시작 PMC 로딩 중 준비 건너뜀(실행된 PMC 웨이브·보스 타이머 0개) — 레이드 시작 뒤 생성");
@@ -149,7 +150,7 @@ namespace Gravity.Client.Patches
                 var bosses = owner.GetField("_bossSpawnScenario", fields)?.GetValue(game) as BossSpawnScenario;
 #endif
 #if SPT5
-                // 진단(12-08): 1.3.5에서 시작 PMC가 대기 중에 안 만들어짐 — 보스 타이머 길이·남은 시간·활성 여부
+                // 5.0 진단(verbose) + 위 안전장치 값: 보스 타이머 길이·남은 시간·활성 여부, 실행된 PMC 웨이브 수
                 try
                 {
                     var bt = bosses?.Timers;
@@ -173,7 +174,7 @@ namespace Gravity.Client.Patches
                         if (pmcWaves <= 12) wt.Append($"{w.Time:0.#}{(w.ShallSpawn ? "" : "n")}{(w.Activated ? "a" : "")} ");
                     }
                     StartWavesActivated = activated;
-                    Log.Info($"{c.S.MapId} 진단(5.0): 보스 시나리오 {(bosses == null ? "없음" : "있음")}, 타이머 {(bt == null ? "없음" : bt.Count + "개")} [길이/남음] {sb}, PMC 웨이브 {pmcWaves}(실행됨 {activated}, 5초 안 {startTimes}) [시각] {wt}, 시작 분대 예상 {c.Startup.Expected}, Time.time {Time.time:0.0}");
+                    Log.Verbose($"{c.S.MapId} 진단(5.0): 보스 시나리오 {(bosses == null ? "없음" : "있음")}, 타이머 {(bt == null ? "없음" : bt.Count + "개")} [길이/남음] {sb}, PMC 웨이브 {pmcWaves}(실행됨 {activated}, 5초 안 {startTimes}) [시각] {wt}, 시작 분대 예상 {c.Startup.Expected}, Time.time {Time.time:0.0}");
                 }
                 catch (Exception ex) { Log.Warn("진단 실패: " + ex.Message); }
 #endif
