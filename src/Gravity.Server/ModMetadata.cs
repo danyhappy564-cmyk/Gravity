@@ -23,7 +23,7 @@ public record ModMetadata : IModMetadata, IModBlazorMetadata
     public string License { get; init; } = "MIT";
     public string? WWWRootUrl { get; init; } = "gravity-files";
     public string? HomePage { get; init; } = "/gravity/";
-    public string? HomePageDescription { get; init; } = L.T("봇 스폰·장비 설정", "Configure bot spawns and gear");
+    public string? HomePageDescription { get; init; } = "Bot spawns & gear loadouts"; // SIC 카드 설명은 언어와 상관없이 영어(사용자 12-08)
 }
 
 /// <summary>
@@ -44,6 +44,6 @@ public static class L
 
 public static class GravityInfo
 {
-    public const string Version = "1.2.1";
+    public const string Version = "2.0.0";
     public const string Tag = "[Gravity]";
 }
