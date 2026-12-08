@@ -72,12 +72,17 @@ public static class GearSample
         var rig = Slot("TacticalVest");
         var armor = Slot("ArmorVest") ?? (rig != null && Class(rig) > 0 ? rig : null);
         var helmet = Slot("Headwear");
+        // 헬멧에 달린 헤드셋(RAC·ComTac 등, BlocksEarpiece)은 귀 슬롯을 막지만 실제로 쓴 헤드셋이다(#151).
+        var tpls = GearRuntime.Templates;
+        var helmEar = helmet == null ? null : Below(helmet).FirstOrDefault(i =>
+            i.SlotId?.StartsWith("mod_equipment", StringComparison.OrdinalIgnoreCase) == true
+            && tpls?.GetValueOrDefault(i.Template)?.Properties?.BlocksEarpiece == true);
         return new SampleBot(bot.Info?.Level ?? 0, weapon?.Template.ToString(), scope?.Template.ToString(),
             armor?.Template.ToString(), Class(armor), helmet?.Template.ToString(), Class(helmet), rig?.Template.ToString())
         {
             Ammo = ammo?.Template.ToString(), Parts = under.Count(i => Info(i) is { Section: "parts" }),
             PartIds = under.Where(i => Info(i) is { Section: "parts" }).Select(i => i.Template.ToString()).Distinct().ToList(),
-            Pistol = Slot("Holster")?.Template.ToString(), Headset = Slot("Earpiece")?.Template.ToString(), Backpack = Slot("Backpack")?.Template.ToString()
+            Pistol = Slot("Holster")?.Template.ToString(), Headset = (Slot("Earpiece") ?? helmEar)?.Template.ToString(), Backpack = Slot("Backpack")?.Template.ToString()
         };
     }
 
