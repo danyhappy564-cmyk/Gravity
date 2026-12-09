@@ -243,6 +243,14 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var variant = IsVariant(id, current);
             cfg = ConfigForLayout(cfg, id, current);
             if (Catalog.TryGet(id, out _)) LastLayout[id] = variant ? "variant" : "original";
+            // 2.0.0 정전 연구소: Gravity 맵 계획은 안 쓰고(레이더·PMC는 게임 정전판 그대로) 블랙 디비전·웨지 값만 설정대로.
+            if (id == Gravity.Spawn.DarkLabRaid.MapId && cfg.DarkLab.On && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
+            {
+                var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, (int)Math.Round(loc.EscapeTimeLimit * 60));
+                info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
+                Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
+                return false; // 클라는 관리하지 않는 레이드로 받는다(레이드 시작 응답의 항목은 그대로 들어감)
+            }
             if (SkipReason(cfg, id, current, abpsClient) is { } why) return Skip(id, why, gearNote);
             Catalog.TryGet(id, out var info);
             if (current != null && Catalog.InfoFor(id, current) is { } curInfo) info = curInfo;
@@ -425,6 +433,20 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         var gr = Gravity.Gear.GearRuntime.Raid;
         if (!gear.ModsOn) return L.T("장비: Gravity(모드 아이템 꺼짐)", "gear: Gravity (mod items off)");
         return gr.Allowed != null ? L.T($"장비: 모드 아이템 무기 {gr.Weapons}·장비 {gr.Equipment}·부품 {gr.Attachments}", $"gear: mod items {gr.Weapons} weapons · {gr.Equipment} gear · {gr.Attachments} attachments") : L.T("장비: Gravity", "gear: Gravity");
+    }
+
+    /// <summary>2.0.0 맵 목록을 보내기 전에 정전 연구소 여부를 굴린다(DarkLabPatch). 바꾼 것은 서버 DB의 연구소·정전판 레벨 칸 두 개뿐.</summary>
+    public bool? RollDarkLab()
+    {
+        try
+        {
+            var s = Store.Current.DarkLab;
+            var r = Gravity.Spawn.DarkLabGate.Roll(CurrentBase?.Invoke("laboratory"), CurrentBase?.Invoke(Gravity.Spawn.DarkLabRaid.MapId), s, Random.Shared);
+            if (r != null && s.On && s.Chance > 0)
+                Verbose($"{GravityInfo.Tag} " + (r.Value ? L.T($"다음 연구소 판: 정전({s.Chance:0}%)", $"next Lab raid: blackout ({s.Chance:0}%)") : L.T($"다음 연구소 판: 평소({s.Chance:0}%)", $"next Lab raid: normal ({s.Chance:0}%)")));
+            return r;
+        }
+        catch (Exception ex) { warn($"{GravityInfo.Tag} dark lab roll: {ex.Message}"); return null; }
     }
 
     private bool Skip(string id, string why, string? gearNote = null)

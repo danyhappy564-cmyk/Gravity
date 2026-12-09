@@ -128,6 +128,8 @@ public class GravityLoader(
                 logger.Info($"{GravityInfo.Tag} {L.T("RUAF 검문소 반경은 RUAF 값 그대로", "RUAF checkpoint radius left to RUAF")}: {Gravity.Factions.RuafLink.Status}");
         }
         new RaidStartPatch().Enable();
+        new DarkLabPatch().Enable();
+        GravityRuntime.Instance?.RollDarkLab(); // 서버 시작 직후 첫 목록도 설정을 따르게
 
         // 0.5 장비: 아이템 정보·자동 티어(읽기만)와 봇 생성 패치. APBS가 있으면 패치를 걸지 않는다(GearRuntime.Active도 잠금).
         try

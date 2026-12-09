@@ -211,6 +211,8 @@ public sealed record GravityConfig(
     public IReadOnlySet<string> BossKeepRoles { get; init; } = new HashSet<string>();
     /// <summary>1.1.0(#67) BTR 빈도(삼림·스트리트, 2.0.0 등대, 꺼짐 = SPT 그대로).</summary>
     public Gravity.Spawn.BtrSettings Btr { get; init; } = new();
+    /// <summary>2.0.0 정전 연구소(lab.dark.*): 연구소 판마다 확률로 게임 정전판, 정전판 블랙 디비전·웨지 값.</summary>
+    public Gravity.Spawn.DarkLabSettings DarkLab { get; init; } = new();
     public Gravity.Spawn.BossDiffDist BossDiff { get; init; } = new();
     public bool SvmBossKeep { get; init; }
 
@@ -486,6 +488,7 @@ public static partial class ConfigModel
             // 1.1.0: 봇 미리 만들어 두기는 판 110 전 저장본(화면 기본 6)이면 0(1.0.9처럼 안 함).
             Btr = new Gravity.Spawn.BtrSettings(r.Bool("btr.on", false), Btr(r, "btr.woods.", Gravity.Spawn.BtrSettings.WoodsDefault), Btr(r, "btr.streets.", Gravity.Spawn.BtrSettings.StreetsDefault),
                 Btr(r, "btr.lighthouse.", Gravity.Spawn.BtrSettings.LighthouseDefault)),
+            DarkLab = ReadDarkLab(r),
             ClientOpts = new ClientOptions((int)r.Num("client.perFrame", 1, 1, 5),
                 r.Num("settingsVer", 0, 0, 999) >= 110 ? (int)r.Num("client.preload", 6, 0, 20) : 0, r.Bool("client.pmcAnywhere", false),
                 r.Bool("dev.markers", false), r.Bool("dev.zones", false), r.Bool("dev.overlay", false), r.Bool("dev.verbose", false))
@@ -679,6 +682,16 @@ public static partial class ConfigModel
             DiffPerMember = r.Bool(sp + "diffPerMember", false)
         };
         return spawn;
+    }
+
+    private static Gravity.Spawn.DarkLabSettings ReadDarkLab(Reader r)
+    {
+        const string p = "lab.dark.";
+        var d = new Gravity.Spawn.DarkLabSettings();
+        var min = (int)r.Num(p + "bd.min", d.Min, 1, 6);
+        return new Gravity.Spawn.DarkLabSettings(r.Bool(p + "on", d.On), r.Num(p + "chance", d.Chance, 0, 100),
+            (int)r.Num(p + "bd.groups", d.Groups, 0, 10), (int)r.Num(p + "bd.start", d.Start, 0, 10), r.Num(p + "bd.chance", d.GroupChance, 0, 100),
+            min, (int)Math.Max(min, r.Num(p + "bd.max", d.Max, 1, 6)), r.Num(p + "wedge.chance", d.WedgeChance, 0, 100), (int)r.Num(p + "wedge.guards", d.Guards, 0, 6));
     }
 
     private static Gravity.Spawn.BtrMap Btr(Reader r, string p, Gravity.Spawn.BtrMap d)
