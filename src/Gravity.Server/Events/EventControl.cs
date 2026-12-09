@@ -22,11 +22,8 @@ public sealed record SvmEvents(bool DisableEvents, bool Christmas, bool Hallowee
 public static class EventControl
 {
     /// <summary>웹 eventsOwner → 실제 담당(gravity·spt·svm·ppes).</summary>
-    public static string ResolveOwner(string owner, bool ppes, SvmEvents? svm) => owner switch
-    {
-        "auto" => ppes ? "ppes" : svm is { TouchesEvents: true } ? "svm" : "gravity",
-        _ => owner
-    };
+    /// 2.0.0: PPES·SVM은 5.0판이 없어 담당을 맡길 수 없다 — 저장값 ppes·svm·auto는 모두 Gravity(SPT만 따로).
+    public static string ResolveOwner(string owner, bool ppes, SvmEvents? svm) => owner == "spt" ? "spt" : "gravity";
 
     /// <summary>담당이 Gravity일 때 SPT 이벤트 설정을 고친다. 바꾼 내용을 사람이 읽을 줄로 돌려준다.</summary>
     /// <param name="seasonalOutfits">1.1.0 장비 화면 '계절 외형'(gear.seasonal). 끄면 크리스마스 봇 외형 바꾸기를 하지 않는다.</param>
@@ -39,7 +36,9 @@ public static class EventControl
             [SeasonalEventType.Christmas] = ev.Christmas,
             // 5.0: 할로윈 소환이 설정 칸(EnableSummoning)에서 따로 된 이벤트로 바뀌었다 — 소환 끔이면 이벤트를 끈다.
             // 새해(NewYears)·만우절(AprilFools) 이벤트는 5.0에 없다.
-            [SeasonalEventType.HalloweenSummon] = ev.Summon ? ev.Halloween : "off"
+            [SeasonalEventType.HalloweenSummon] = ev.Summon ? ev.Halloween : "off",
+            // 2.0.0 스커지(5.0 새 이벤트): 켜면 연구소 보스·호위와 스커지 퀘스트·퀘스트 아이템이 같이 켜진다.
+            [SeasonalEventType.Scourge] = ev.Scourge
         };
         bool anyOn = modes.Values.Any(m => m == "on");
         cfg.EnableSeasonalEventDetection = ev.Detect || anyOn;

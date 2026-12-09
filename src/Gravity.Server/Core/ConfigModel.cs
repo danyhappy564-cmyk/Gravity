@@ -97,6 +97,12 @@ public sealed record EventSettings(
     public string ZTagilla { get; init; } = "default";
     /// <summary>1.1.6 ZTagilla=set일 때 감염 판의 좀비 타길라 확률(%).</summary>
     public double ZTagillaChance { get; init; } = 25;
+    /// <summary>2.0.0 스커지(SPT 5.0 새 이벤트, 연구소 보스 bossScourgeEventLab + 호위): auto(날짜 10/16~10/20)·on·off.</summary>
+    public string Scourge { get; init; } = "auto";
+    /// <summary>2.0.0 스커지 판의 보스 확률(%). 게임 값 100.</summary>
+    public double ScourgeChance { get; init; } = 100;
+    /// <summary>2.0.0 스커지 호위 수(0~4). 게임 값 4.</summary>
+    public int ScourgeEscort { get; init; } = 4;
 }
 
 public sealed record InfSettings(double DelaySec, int Batch, double PmcShare, double Jitter);
@@ -435,7 +441,9 @@ public static partial class ConfigModel
             r.Str("events.newyears.mode", "auto", modes), r.Str("events.aprilfools.mode", "off", modes))
         {
             NewYearsDecor = r.Bool("events.newyears.fireworks", true), AprilBots = r.Bool("events.aprilfools.gnomes", true),
-            ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100)
+            ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100),
+            Scourge = r.Str("events.scourge.mode", "auto", modes), ScourgeChance = r.Num("events.scourge.chance", 100, 0, 100),
+            ScourgeEscort = (int)Math.Round(r.Num("events.scourge.escort", 4, 0, 4))
         };
 
         FactionKind Kind(string p, double chance, int count, int min, int max, double tMin, double tMax)

@@ -57,6 +57,17 @@ public static class EventRaid
             notes.Add(L.T("춤추는 트리 끔", "dancing tree off"));
         }
 
+        // 2.0.0 스커지: 이번 판에 스커지 보스 항목이 있을 때만(=이벤트가 켜짐) 확률·호위 수를 웹 값으로.
+        var scourge = 0;
+        foreach (var b in loc.BossLocationSpawn ?? [])
+            if (string.Equals(b.BossName, "bossScourgeEventLab", StringComparison.OrdinalIgnoreCase))
+            {
+                b.BossChance = ev.ScourgeChance;
+                b.BossEscortAmount = ev.ScourgeEscort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                scourge++;
+            }
+        if (scourge > 0) notes.Add(L.T($"스커지 {ev.ScourgeChance:0}% · 호위 {ev.ScourgeEscort}", $"Scourge {ev.ScourgeChance:0}% · {ev.ScourgeEscort} escorts"));
+
         int cult = 0, santa = 0, april = 0;
         foreach (var b in loc.BossLocationSpawn ?? [])
         {
