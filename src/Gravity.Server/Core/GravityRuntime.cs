@@ -223,7 +223,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         if (specAdded > 0)
             evNote = (evNote != null ? evNote + " / " : "") + L.T($"특수 봇 무리 {specAdded}개 넣음", $"added {specAdded} special-bot groups");
         // 상한 표(1.0): 모든 항목을 다 고친 뒤 종류별 상한 무시 표시를 맞춘다(팩션·이벤트·다른 모드 항목 포함)
-        Gravity.Spawn.CapApplier.Apply(loc, cfg.SpawnFor(id).CapsOrDefault, Gravity.Factions.FactionRaid.FactionRoleSet(Detect.Ruaf, Detect.BlackDiv, Detect.Untar));
+        Gravity.Spawn.CapApplier.Apply(loc, cfg.SpawnFor(id).CapsOrDefault, Gravity.Factions.FactionRaid.FactionRoleSet(Detect.Ruaf, Detect.BlackDiv, Detect.Untar, cfg));
         return new RaidBuild(plan, info, pmcWhy, scavNote, otherPmc, facNote, evNote);
     }
 

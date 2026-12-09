@@ -181,12 +181,18 @@ public sealed record FactionSettings(bool Managed, bool ShareCap, IReadOnlyDicti
 {
     /// <summary>1.1.0 검문소 지키는 반경(m, RUAF 클라가 받는 값). 0 = RUAF 설정 값 그대로. 설정 판 110 전 저장본은 0.</summary>
     public double CheckpointRadius { get; init; }
+    /// <summary>2.0.0 모드가 없을 때 게임 기본 봇(러시아군 vsRF·평화유지군 peacemaker)으로 무리를 넣는다. 기본 꺼짐 — 모드가 있으면 안 씀.</summary>
+    public bool Native { get; init; }
 }
 
 /// <summary>블랙 디비전(0.4). TMin·TMax는 레이드 %, 연구소 웨지·게이트, 블랙아웃 연동.</summary>
 public sealed record BlackDivSettings(bool Managed, bool ShareCap, IReadOnlyDictionary<string, bool> Maps,
     double Chance, double TMin, double TMax, int HuntMin, int HuntMax, double LabsGate, bool Wedge, double WedgeChance,
-    string BlackoutLink, double BlackoutMult, string Style = "waves");
+    string BlackoutLink, double BlackoutMult, string Style = "waves")
+{
+    /// <summary>2.0.0 BlackDiv 모드가 없을 때 게임 기본 블랙 디비전(blackDivision·pmcBotBlackDiv·웨지)으로 넣는다. 기본 꺼짐.</summary>
+    public bool Native { get; init; }
+}
 
 /// <summary>1.1.0 클라이언트 화면(client.perFrame·preload·pmcAnywhere)과 개발자 화면 게임 표시(dev.*).</summary>
 public sealed record ClientOptions(int PerFrame = 1, int Preload = 0, bool PmcAnywhere = false,
@@ -451,13 +457,13 @@ public static partial class ConfigModel
         var ruaf = new FactionSettings(r.Bool(fr + "managed", false), r.Bool(fr + "shareCap", false), FacMaps(fr + "maps"),
             Kind(fr + "patrol.", 45, 2, 3, 6, 5, 28), Kind(fr + "checkpoint.", 45, 2, 3, 4, 0, 0), Kind(fr + "hunt.", 20, 1, 3, 4, 0, 0),
             r.Str(fr + "style", "waves", "waves", "start"))
-        { CheckpointRadius = r.Num("settingsVer", 0, 0, 999) >= 110 ? r.Num(fr + "checkpoint.radius", 0, 0, 60) : 0 };
+        { CheckpointRadius = r.Num("settingsVer", 0, 0, 999) >= 110 ? r.Num(fr + "checkpoint.radius", 0, 0, 60) : 0, Native = r.Bool(fr + "native", false) };
         // 1.1.3: UNTAR. 판 113 전 저장본의 관리·값은 서버가 읽지 않던 것이라 관리 끔으로 시작(업데이트하자마자 옛 값이 적용되지 않게).
         const string fu = "factions.untar.";
         var ver113 = r.Num("settingsVer", 0, 0, 999) >= 113;
         var untar = new FactionSettings(ver113 && r.Bool(fu + "managed", false), r.Bool(fu + "shareCap", false), FacMaps(fu + "maps"),
             Kind(fu + "patrol.", 45, 2, 3, 6, 5, 28), Kind(fu + "checkpoint.", 45, 2, 3, 4, 0, 0), Kind(fu + "hunt.", 20, 1, 3, 4, 0, 0),
-            r.Str(fu + "style", "waves", "waves", "start"));
+            r.Str(fu + "style", "waves", "waves", "start")) { Native = r.Bool(fu + "native", false) };
         const string fb = "factions.blackdiv.";
         var bdT0 = r.Num(fb + "bd.tMin", 10, 0, 100);
         var bdMin = (int)r.Num(fb + "bd.huntMin", 3, 1, 10);
@@ -466,7 +472,7 @@ public static partial class ConfigModel
             bdMin, (int)Math.Max(bdMin, r.Num(fb + "bd.huntMax", 5, 1, 10)), r.Num(fb + "bd.labsGate", 20, 0, 100),
             r.Bool(fb + "bd.wedge", true), r.Num(fb + "bd.wedgeChance", 15, 0, 100),
             r.Str("lab.blackoutLink", "boost", "always", "only", "boost"), r.Num("lab.blackoutMult", 3, 1, 5),
-            r.Str(fb + "style", "waves", "waves", "start"));
+            r.Str(fb + "style", "waves", "waves", "start")) { Native = r.Bool(fb + "native", false) };
 
         return new GravityConfig(r.Bool("modules.spawn", true), spawn, maps, bosses,
             r.Bool("bossCommon.on", false), r.Num("bossCommon.chance", 35, 0, 100), near, specials, events,
