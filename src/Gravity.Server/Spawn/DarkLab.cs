@@ -61,6 +61,9 @@ public static class DarkLabRaid
         var orig = list.Where(IsBlackDiv).ToList();
         var zones = orig.Select(e => e.BossZone).Where(z => !string.IsNullOrEmpty(z)).Distinct().ToArray();
         if (zones.Length == 0) zones = FallbackZones;
+        // #166 타임라인 블랙아웃 보기에서 고른 구역(관리 페이지는 원래 맵 id "laboratory"로 저장). 이 맵 지점에 없는 구역은 빠지고, 다 빠지면 원래 구역.
+        if (Gravity.Events.EventRaid.PickZones(loc, s.Bd, "laboratory") is { } bdPick) zones = bdPick.Split(',');
+        var wedgePick = Gravity.Events.EventRaid.PickZones(loc, s.WedgeT, "laboratory");
         list.RemoveAll(IsBlackDiv);
 
         var groups = Math.Clamp(s.Groups, 0, 10);
@@ -101,7 +104,7 @@ public static class DarkLabRaid
                 if (IsWedge(list[i]))
                     list[i] = list[i] with
                     {
-                        BossChance = wedgeChance, BossEscortAmount = guards.ToString(), SptId = "gravity",
+                        BossChance = wedgeChance, BossEscortAmount = guards.ToString(), SptId = "gravity", BossZone = wedgePick ?? list[i].BossZone,
                         Time = s.WedgeT.To > 0 ? RaidSpawnApplier.CurveTime(s.WedgeT.From, s.WedgeT.To, s.WedgeT.Curve ?? [1, 1, 1], rnd, raidSec) : list[i].Time
                     };
             wedgeNote = list.Any(IsWedge) ? L.T($"웨지 {wedgeChance:0}%·호위 {guards}", $"Wedge {wedgeChance:0}% +{guards}") : L.T("웨지 항목 없음", "no Wedge entry");

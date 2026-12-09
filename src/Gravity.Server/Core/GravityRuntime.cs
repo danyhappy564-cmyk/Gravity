@@ -279,7 +279,8 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             // 2.0.0 할로윈 좀비판: 게임 좀비판 그대로(맵 계획 안 씀), 좀비 타길라 칸만.
             if (id is Gravity.Events.ZombieMapGate.FactoryEvent or Gravity.Events.ZombieMapGate.LabEvent && cfg.Events != null && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
             {
-                var note = Gravity.Events.ZombieMapGate.ApplyRaid(loc, cfg.Events, seed ?? Random.Shared.Next(1, int.MaxValue), (int)Math.Round(loc.EscapeTimeLimit * 60));
+                var note = Gravity.Events.ZombieMapGate.ApplyRaid(loc, cfg.Events, seed ?? Random.Shared.Next(1, int.MaxValue), (int)Math.Round(loc.EscapeTimeLimit * 60),
+                    id == Gravity.Events.ZombieMapGate.FactoryEvent ? "factory4_day" : "laboratory");
                 info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
                 Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
                 return false;

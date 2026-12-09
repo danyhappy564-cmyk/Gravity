@@ -73,10 +73,11 @@ public static class ZombieMapGate
     internal static void Forget() { lock (Lock) { _fac = null; _lab = null; } }
 
     /// <summary>좀비판 레이드: Gravity 맵 계획은 쓰지 않고(게임 좀비판 그대로) 좀비 타길라 칸만 설정대로. 로그 한 줄.</summary>
-    public static string ApplyRaid(LocationBase loc, EventSettings ev, int seed = 1, double raidSec = 0)
+    public static string ApplyRaid(LocationBase loc, EventSettings ev, int seed = 1, double raidSec = 0, string? mapId = null)
     {
         var note = L.T("좀비판(게임 기본 봇)", "infected map (game bots)");
-        EventRaid.RetimeAll(loc, "infectedTagilla", ev.ZTagT, loc.Id ?? "", new Random(seed ^ 0x2A61), raidSec);
+        // 구역은 관리 페이지가 원래 맵 id(factory4_day·laboratory)로 저장한다.
+        EventRaid.RetimeAll(loc, "infectedTagilla", ev.ZTagT, mapId ?? loc.Id ?? "", new Random(seed ^ 0x2A61), raidSec);
         if (ev.ZTagilla == "default") return note;
         var n = 0;
         foreach (var b in loc.BossLocationSpawn ?? [])

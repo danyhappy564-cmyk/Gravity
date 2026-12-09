@@ -348,6 +348,11 @@ body.easy .adv{display:none!important}
 .easy-steps{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}.easy-step{display:flex;flex-direction:column;gap:2px}.easy-step b{font-weight:600}.easy-steps .mini-btn{margin-left:auto}
 /* 1.2.0 자세히 */
 .dmore{background:none;border:0;padding:0 2px;color:var(--primary);font-size:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.dmore:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:3px}
+.tl-evbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.tl-evhead{margin:0 0 8px}
+.tl-evhead p{margin:0 0 4px;font-size:13px;color:var(--dim);max-width:92ch}
+.tl-dimwrap{opacity:.38;pointer-events:none;filter:saturate(.6);margin-top:8px}
+svg.tl-ev{width:100%;height:auto;display:block}
 </style>
 <style>
 /* v003 additions */
@@ -1406,7 +1411,7 @@ function makeDefaults(){
       custom:{on:false,t1:'raider',cap1:5,t2:'rogue',cap2:5,ratio2:50,diff:'normal'},group:{scavOff:false,chance:25,min:2,max:5},attempts:3,sight:false,sightPriority:70,stopAtCap:true},
     maps,bosses,bossCommon:{on:false,chance:35},bossProg:{on:false,step:10,min:20,max:100,regressive:false},bossDiff:{easy:0,normal:60,hard:30,imp:10},weeklyBoss:true,stats:statDefaults(),
     specials,factions,
-    events:{halloween:{mode:'auto',zombies:30,zTagilla:'default',zTagillaChance:25,zFactory:25,zLab:25,zOwner:'auto',nightCult:40,summon:true,gear:true},christmas:{mode:'auto',santa:25,gifts:true,snow:true,gear:true},newyears:{mode:'auto',fireworks:true},aprilfools:{mode:'off',gnomes:true},scourge:{mode:'auto'},detect:true},
+    events:{halloween:{mode:'auto',zombies:30,zTagilla:'default',zTagillaChance:25,zFactory:25,zLab:25,zOwner:'auto',nightCult:40,summon:true,gear:true,ztagT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{}}},christmas:{mode:'auto',santa:25,gifts:true,snow:true,gear:true,santaT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{}}},newyears:{mode:'auto',fireworks:true},aprilfools:{mode:'off',gnomes:true},scourge:{mode:'auto'},detect:true},
     gear:{poolVer:2,chanceVer:2,itemTier:{},thermalAdd:[],thermalRemove:[],tierMode:'level',tierRange:'near',mixPct:15,fixedTier:4,startTier:1,lv:lvDefaults(),splitAmmo:true,thermalsT7:true,seasonal:true,clothingLevel:true,clothingRange:'near',modClothUnlockTier:4,modClothCheap:false,partsShift:0,noQuest:true,pns:{on:true,pmcOnly:true,unlootable:true},tiers},
     roles,
     weapons:{range:Object.fromEntries(MAPS.map(m=>[m.id,['woods','lighthouse','shoreline'].includes(m.id)?65:m.id.startsWith('factory')||m.id==='laboratory'||m.id==='labyrinth'?15:40])),
@@ -1415,7 +1420,7 @@ function makeDefaults(){
     client:{preload:6,perFrame:1,perf:'balanced',pmcAnywhere:false},
     orbit:{extractRefillMode:'infinite',extractRefillCap:20,refillAfterExtract:true,nearAsGhost:false,respectTakeover:true,ghostCount:true},
     diag:{log:'summary',report:true,botLog:false},
-    eventsOwner:'auto',svmOwn:{boss:'gravity'},btr:{on:false,woods:{chance:100,min:180,max:360},streets:{chance:100,min:300,max:600},lighthouse:{chance:70,min:30,max:60}},triggers:{},lab:{blackoutLink:'boost',blackoutMult:3,dark:{on:true,chance:25,bd:{groups:5,start:3,chance:100,min:2,max:3},wedge:{chance:100,guards:3}}},compat:{otherPmc:'keep',lockWithQuestingBots:false,variantMods:[]},
+    eventsOwner:'auto',svmOwn:{boss:'gravity'},btr:{on:false,woods:{chance:100,min:180,max:360},streets:{chance:100,min:300,max:600},lighthouse:{chance:70,min:30,max:60}},triggers:{},lab:{blackoutLink:'boost',blackoutMult:3,dark:{on:true,chance:25,bd:{groups:5,start:3,chance:100,min:2,max:3,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{}},wedge:{chance:100,guards:3,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{}}}},compat:{otherPmc:'keep',lockWithQuestingBots:false,variantMods:[]},
     blacklist:{entries:[{id:'59e690b686f7746c9f75e848',bots:['scavs']},{id:'5c110624d174af029e69734c',bots:['all']},{id:'5c1d0efb86f7744baf2e7b7b',bots:['all']}],scavPenCap:40,blockDev:true,blockQuest:true},
     dev:{markers:false,zones:false,overlay:false,verbose:false},settingsVer:116,tierPreset:'auto',tierOwn:{},tierData:tierDataDefaults()};
 }
@@ -1730,7 +1735,88 @@ function estimate(m){
   const scavBase=hasScavs?initial+Math.round(refill):0;
   return{pmin,pmax,smin:Math.round(scavBase*.8),smax:Math.round(scavBase*1.15),bosses:bossesOn(m),p,c,cap};
 }
+/* 2.0.0(#166) 타임라인 이벤트 보기: [평소][할로윈][크리스마스][블랙아웃]. 이벤트 봇(산타·좀비 타길라·블랙 디비전·웨지)은 평소 설정과 따로 저장한다.
+   감염판·블랙아웃판은 평소 설정을 쓰지 않는다(게임 기본 스폰). 회색 줄 = 게임이 정함(비명 좀비·의식 보스). */
+let tlEv='normal';
+const EV_NAME={normal:T('평소','Normal'),halloween:T('할로윈','Halloween'),christmas:T('크리스마스','Christmas'),blackout:T('블랙아웃','Blackout')};
+const EVB_NAME={santa:T('산타','Santa'),ztag:T('좀비 타길라','Zombie Tagilla'),screamer:T('비명 좀비','Screamers'),summon:T('의식 보스','Ritual bosses'),bd:T('블랙 디비전','Black Division'),wedge:T('웨지','Wedge')};
+const EVB_COL={santa:'#f07a7a',ztag:'#9bd36a',screamer:'#8a94a6',summon:'#8a94a6',bd:'#c9a2ff',wedge:'#e8b04b'};
+const EVB_BASE={santa:'events.christmas.santaT',ztag:'events.halloween.ztagT',bd:'lab.dark.bd',wedge:'lab.dark.wedge'};
+const EVB_EV={santa:'christmas',ztag:'halloween',bd:'blackout',wedge:'blackout'};
+const EVB_ORDER=['screamer','ztag','summon','santa','bd','wedge'];
+function evMeta(){return (EVMETA&&EVMETA.bots)||null;}
+function evInfection(mid){const b=evMeta();return b&&b.infection?(+b.infection[mid]||0):0;}
+function evBots(mid,ev){const b=evMeta(),L=(b&&b.maps&&b.maps[mid])||[];return ev==='halloween'?L.filter(x=>x.ev==='halloween'||x.ev==='zombiemap'):L.filter(x=>x.ev===ev);}
+function evViews(m){if(!m||!evMeta())return [];const v=[];if(evInfection(m.id)>0||evBots(m.id,'halloween').length)v.push('halloween');if(evBots(m.id,'christmas').length)v.push('christmas');if(m.id==='laboratory'&&evBots(m.id,'blackout').length)v.push('blackout');return v;}
+function evT(id){const p=EVB_BASE[id];return (p&&p.split('.').reduce((o,k)=>o&&o[k],state))||{};}
+function infChance(mid){const sp=state.specials&&state.specials.infected;return sp&&sp.on?(+(sp.chance||{})[mid]||0):(+state.events.halloween.zombies||0);}
+function evActive(ev){if(ev==='blackout')return !!(state.lab.dark.on&&state.lab.dark.chance>0);const a=EVMETA&&Array.isArray(EVMETA.active)?EVMETA.active:null;return a?a.includes(ev):null;}
+function evChance(id,b){const h=state.events.halloween;
+  if(id==='santa')return +state.events.christmas.santa||0;
+  if(id==='ztag')return h.zTagilla==='off'?0:h.zTagilla==='set'?(+h.zTagillaChance||0):(+b.chance||0);
+  if(id==='bd')return +state.lab.dark.bd.chance||0;
+  if(id==='wedge')return +state.lab.dark.wedge.chance||0;
+  return +b.chance||0;}
+function evBar(evs){return `<div class="tl-evbar" role="group" aria-label="${esc(tr(T('이벤트 보기','Event view')))}"><span class="tl-rowlab">${tr(T('보기','View'))}</span><div class="seg">${['normal',...evs].map(v=>`<button class="${tlEv===v?'on':''}" aria-pressed="${tlEv===v}" data-act="tlEv" data-v="${v}">${tr(EV_NAME[v])}</button>`).join('')}</div></div>`;}
+function evHead(m,ev){const off=evActive(ev)===false,items=[];
+  if(ev==='halloween'){
+    if(evInfection(m.id)>0)items.push(fmt(tr(T('감염판 {p}%: 감염판이 걸리면 이 맵은 게임 기본 스폰입니다(평소 PMC·스캐브·상한 설정을 쓰지 않음). 감염이 안 걸린 판은 [평소] 타임라인대로 나옵니다.','Infected raid {p}%: an infected raid uses the game default spawns on this map (normal PMC, scav and cap settings are not used). Raids without infection follow the [Normal] timeline.')),{p:infChance(m.id)}));
+    if(m.id.startsWith('factory4'))items.push(fmt(tr(T('공장을 고르면 {p}% 확률로 좀비 공장(게임 좀비판)으로 들어갑니다.','Picking Factory enters the zombie Factory (game zombie raid) {p}% of the time.')),{p:+state.events.halloween.zFactory||0}));
+    if(m.id==='laboratory')items.push(fmt(tr(T('랩 (연구소)을 고르면 블랙아웃을 먼저 굴리고, 아니면 {p}% 확률로 좀비 랩(게임 좀비판)으로 들어갑니다.','Picking the Lab rolls Blackout first, then enters the zombie Lab (game zombie raid) {p}% of the time.')),{p:+state.events.halloween.zLab||0}));
+    items.push(tr(T('회색 줄은 게임이 정합니다. 비명 좀비가 부르는 무리는 판 중에 게임이 만듭니다.','Gray rows are decided by the game. Crowds called by screamers are created by the game during the raid.')));}
+  if(ev==='christmas')items.push(tr(T('크리스마스 판은 흐리게 보이는 평소 타임라인에 산타가 더해집니다. 산타는 맵 동시 상한과 상관없이 나옵니다.','Christmas raids add Santa on top of the dimmed normal timeline. Santa ignores the map bot cap.')));
+  if(ev==='blackout')items.push(fmt(tr(T('랩 (연구소) 판의 {p}%가 블랙아웃판입니다. 블랙아웃판은 평소 설정을 쓰지 않고 게임 블랙아웃판 그대로이며, 아래 두 줄(블랙 디비전·웨지)만 Gravity 설정입니다. 블랙아웃 켜기·확률은 공통 탭의 블랙아웃 랩 (연구소) 카드에 있습니다.','{p}% of Lab raids are Blackout raids. Blackout raids ignore the normal settings and keep the game blackout spawns; only the two rows below (Black Division, Wedge) use Gravity settings. Blackout on/off and chance are on the Blackout Lab card in the shared tab.')),{p:state.lab.dark.on?+state.lab.dark.chance||0:0}));
+  if(off)items.push(ev==='blackout'?tr(T('지금 블랙아웃이 꺼져 있어 이 줄들은 쓰이지 않습니다.','Blackout is off now, so these rows are not used.')):fmt(tr(T('지금 서버에서 {e}이(가) 꺼져 있습니다. 이 설정은 이벤트가 켜졌을 때 쓰입니다.','{e} is off on the server now. These settings apply while the event is on.')),{e:tr(EV_NAME[ev])}));
+  return `<div class="tl-evhead">${items.map(t=>`<p>${t}</p>`).join('')}${ev!=='blackout'?`<div class="chips" style="margin-top:6px"><button class="btn" data-nav="events">${tr(T('이벤트 탭에서 확률 바꾸기','Change chances on the Events tab'))}</button></div>`:''}</div>`;}
+function evTimeline(m,ev,ed){
+  const raid=Math.max(1,Math.round(raidOf(m))),L=128,R=22,W=960,x=t=>+(L+(W-L-R)*clampN(t,0,raid)/raid).toFixed(1);
+  const bots=evBots(m.id,ev),ids=EVB_ORDER.filter(id=>bots.some(b=>b.id===id));
+  if(!ids.length)return notice(T('이 맵에는 이 이벤트가 넣는 봇이 없습니다.','This event adds no bots on this map.'));
+  const LH=58,top=30,H=top+ids.length*LH+30;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr(EV_NAME[ev]))}" data-l="${L}" data-r="${R}" data-w="${W}" data-raid="${raid}" data-map="${m.id}" class="tl-ev${ed?' tl-ed':''}">`;
+  const step=raid>40?10:5;for(let t=0;t<=raid;t+=step)s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${top-8}" y2="${H-26}" stroke="#2b3647" stroke-dasharray="2 4"/><text x="${x(t)}" y="${H-9}" fill="#a3adbf" font-size="14" text-anchor="middle">${t}${tr(T('분','m'))}</text>`;
+  ids.forEach((id,i)=>{const y0=top+i*LH,y=y0+LH/2,b=bots.find(z=>z.id===id),fx=!!b.fixed,col=EVB_COL[id]||'#8a94a6',name=tr(EVB_NAME[id]||T(b.role,b.role));
+    const pop=ed&&!fx?` data-pop="evbot|${id}" class="tlc" style="cursor:pointer"`:'',o=evT(id),win=!fx&&(+o.to||0)>0,ch=evChance(id,b);
+    s+=`<rect x="6" y="${y0+4}" width="${W-12}" height="${LH-8}" rx="9" fill="#ffffff" opacity="${i%2?0.025:0.045}"/>`;
+    s+=`<text x="14" y="${y-3}" fill="${fx?'#9aa4b5':'#eef2f8'}" font-size="15" font-weight="600"${tlFit(name,15,108)}${pop}>${esc(name)}</text>`;
+    const sub=fx?tr(T('게임이 정함','Game decides')):fmt(tr(T('{p}% · {t}','{p}% · {t}')),{p:ch,t:win?fmt(tr(T('{a}~{b}분','{a}–{b} min')),{a:o.from||0,b:o.to}):tr(T('원래 시각','original time'))});
+    s+=`<text x="14" y="${y+15}" fill="#a3adbf" font-size="13"${tlFit(sub,13,108)}${pop}>${esc(sub)}</text>`;
+    const dot=(t,k)=>`<circle cx="${x(t)}" cy="${y}" r="${fx?6:7}" fill="${col}" fill-opacity="${fx?.55:ch>0?.9:.3}" stroke="#e3edff" stroke-opacity=".45"${pop}><title>${esc(name)}${k?' · '+k:''}</title></circle>`;
+    const band=(a,bb,cv)=>{const w=[cv.early??1,cv.mid??1,cv.late??1].map(v=>Math.max(0,+v||0)),mx=Math.max(...w,1e-4);let g='';for(let k=0;k<3;k++){const x0=x(a+(bb-a)*k/3),x1=x(a+(bb-a)*(k+1)/3);g+=`<rect x="${x0}" y="${y-10}" width="${Math.max(2,x1-x0).toFixed(1)}" height="20" rx="5" fill="${col}" opacity="${(0.15+0.65*w[k]/mx).toFixed(2)}"/>`;}
+      return `<g${ed?` data-drag="evw|${id}" data-pop="evbot|${id}" class="tlc tld"`:''}><title>${esc(name)}</title>${g}</g>`;};
+    if(id==='summon'){s+=`<line x1="${x(0)}" x2="${x(raid)}" y1="${y}" y2="${y}" stroke="${col}" stroke-opacity=".5" stroke-dasharray="6 6"/><text x="${x(raid/2)}" y="${y-6}" fill="#a3adbf" font-size="14" text-anchor="middle">${esc(tr(T('의식을 치르면 나옴','Appears when the ritual is done')))}</text>`;return;}
+    if(id==='bd'){const d=state.lab.dark.bd,g=clampN(+d.groups||0,0,10),st=Math.min(clampN(+d.start||0,0,10),g),mid=g-st;
+      for(let k=0;k<st;k++)s+=`<circle cx="${x(0)+k*9}" cy="${y}" r="7" fill="${col}" fill-opacity="${ch>0?.9:.3}" stroke="#e3edff" stroke-opacity=".45"${pop}><title>${esc(name)} · ${esc(tr(T('판 시작','raid start')))}</title></circle>`;
+      if(mid>0){if(win)s+=band(+o.from||0,+o.to,o.curve||{});else for(let k=1;k<=mid;k++)s+=dot(raid*k/(mid+1),tr(T('고르게 나눔','evenly spaced')));}
+      return;}
+    if(win){s+=band(+o.from||0,+o.to,o.curve||{});return;}
+    const n=Math.max(1,+b.count||1),t0=(+b.time||0)>0&&(+b.time)<99999?(+b.time)/60:0;
+    for(let k=0;k<n;k++)s+=`<g transform="translate(${k*9},0)">${dot(t0,fx?tr(T('판 시작','raid start')):tr(T('원래 시각','original time')))}</g>`;});
+  return s+'</svg>';}
+function evZoneBox(m,id){const base=EVB_BASE[id],sel=((evT(id).zones||{})[m.id])||[],orig=[...new Set(evBots(m.id,EVB_EV[id]||'halloween').filter(b=>b.id===id).flatMap(b=>b.zones||[]))],zl=z=>zoneLabel(z)||z;
+  const all=[...new Set([...orig,...(BOSSZ[m.id]||[])])];if(all.length<2)return '';
+  return `<div class="tp-copy"><b class="small">${tr(T('나오는 구역','Spawn zones'))}</b><p class="small muted" style="margin:2px 0 6px">${tr(sel.length?T('고른 구역 중 한 곳에서 나옵니다.','Spawns in one of the picked zones.'):T('지금은 원래 구역입니다. 누르면 고른 구역만 씁니다.','Original zones now. Tap to use only the picked zones.'))}${orig.length?' · '+fmt(tr(T('원래: {z}','Original: {z}')),{z:orig.map(zl).join(', ')}):''}</p><div class="tog">${all.map(z=>`<button class="gold ${sel.includes(z)?'on':''}" aria-pressed="${sel.includes(z)}" data-act="evZone" data-v="${id}|${m.id}|${esc(z)}">${esc(zl(z))}</button>`).join('')}</div>${sel.length?`<div class="chips" style="margin-top:6px"><button class="btn" data-act="evZoneReset" data-v="${id}|${m.id}">${tr(T('원래 구역으로','Back to original zones'))}</button></div>`:''}</div>`;}
+function evPopSpecs(id,m){const base=EVB_BASE[id];if(!base)return null;const o=evT(id),cv=o.curve||{},raid=Math.max(1,Math.round(raidOf(m)));
+  const win=(lab)=>[[lab||T('나오는 시각 · 처음','Spawn window · from'),base+'.from',+o.from||0,0,raid,1,UI.min_,''],[T('나오는 시각 · 끝 (0 = 원래 시각)','Spawn window · to (0 = original time)'),base+'.to',+o.to||0,0,raid,1,UI.min_,''],
+    ...['early','mid','late'].map((k,i)=>[[T('초반 비중','Early weight'),T('중반 비중','Mid weight'),T('후반 비중','Late weight')][i],base+'.curve.'+k,cv[k]??1,0,3,0.1,UI.x,''])];
+  const note=T('이벤트 설정은 평소 타임라인 설정과 따로 저장됩니다. 끝을 0으로 두면 게임 원래 시각에 나옵니다. 비중은 시각 창을 셋으로 나눈 칸마다 고를 확률입니다.','Event settings are stored apart from the normal timeline. Leave the end at 0 for the game’s original time. Weights pick each third of the window.');
+  if(id==='santa')return {title:tr(EVB_NAME.santa),note:tr(note),rows:[[T('산타 확률','Santa chance'),'events.christmas.santa',+state.events.christmas.santa||0,0,100,1,UI.pct,''],...win()],extra:evZoneBox(m,id)};
+  if(id==='ztag'){const h=state.events.halloween;
+    const modes=`<div class="tp-copy"><b class="small">${tr(T('좀비 타길라 확률','Zombie Tagilla chance'))}</b><div class="chips" style="margin:6px 0 4px">${[['default',T('게임 확률','Game chance')],['off',T('끔','Off')],['set',T('직접 정함','Set')]].map(([v,l])=>`<button class="btn ${h.zTagilla===v?'pri':''}" aria-pressed="${h.zTagilla===v}" data-act="evZtMode" data-v="${v}">${tr(l)}</button>`).join('')}</div><p class="small muted" style="margin:0">${tr(T('감염판·좀비판에만 나옵니다.','Only in infected raids and zombie maps.'))}</p></div>`;
+    return {title:tr(EVB_NAME.ztag),note:tr(note),rows:[...(h.zTagilla==='set'?[[T('좀비 타길라 확률','Zombie Tagilla chance'),'events.halloween.zTagillaChance',+h.zTagillaChance||0,0,100,1,UI.pct,'']]:[]),...win()],extra:modes+evZoneBox(m,id)};}
+  if(id==='bd'){const d=state.lab.dark.bd;return {title:tr(EVB_NAME.bd)+' · '+tr(EV_NAME.blackout),note:tr(T('블랙아웃판에만 쓰입니다. 게임 원래 값은 5무리(시작 3)·100%·2~3명입니다. 시각 창은 도중 무리에만 쓰이고, 끝이 0이면 판 길이를 고르게 나눕니다.','Blackout raids only. Game defaults: 5 squads (3 at start), 100%, 2–3 each. The window applies to mid-raid squads; with end 0 they are spread evenly.')),
+    rows:[[T('무리 수','Squads'),'lab.dark.bd.groups',+d.groups||0,0,10,1,'',''],[T('판 시작에 나오는 무리','Squads at raid start'),'lab.dark.bd.start',+d.start||0,0,10,1,'',''],[T('무리마다 나올 확률','Chance per squad'),'lab.dark.bd.chance',+d.chance||0,0,100,1,UI.pct,''],[T('무리 인원 · 최소','Squad size · min'),'lab.dark.bd.min',+d.min||1,1,6,1,UI.ppl,''],[T('무리 인원 · 최대','Squad size · max'),'lab.dark.bd.max',+d.max||1,1,6,1,UI.ppl,''],...win(T('도중 무리 시각 · 처음','Mid-raid squads · from'))],
+    extra:`<div class="chips" style="margin:0 0 8px"><button class="mini-btn" data-act="darkLabReset">${tr(T('블랙아웃판 원래 값으로','Blackout defaults'))}</button></div>`+evZoneBox(m,id)};}
+  if(id==='wedge'){const w=state.lab.dark.wedge;return {title:tr(EVB_NAME.wedge)+' · '+tr(EV_NAME.blackout),note:tr(T('블랙아웃판에만 쓰입니다. 0% = 웨지가 나오지 않습니다. 게임 원래 값은 100%·호위 3명·판 시작입니다.','Blackout raids only. 0% = no Wedge. Game defaults: 100%, 3 guards, raid start.')),
+    rows:[[T('웨지 나올 확률','Wedge chance'),'lab.dark.wedge.chance',+w.chance||0,0,100,1,UI.pct,''],[T('호위 수','Guards'),'lab.dark.wedge.guards',+w.guards||0,0,6,1,UI.ppl,''],...win()],extra:evZoneBox(m,id)};}
+  return null;}
 function timeline(m,big=false){
+  if(!big||!m||page!=='spawn')return timelineBase(m,big);
+  const evs=evViews(m);if(!evs.includes(tlEv))tlEv='normal';
+  const ed=tlEdit;
+  if(tlEv==='normal')return (evs.length?evBar(evs):'')+timelineBase(m,big);
+  return evBar(evs)+evHead(m,tlEv)+`<div class="tl">${evTimeline(m,tlEv,ed)}</div>`+(tlEv==='christmas'?`<div class="tl-dimwrap" aria-hidden="true">${timelineBase(m,false)}</div>`:'');}
+function timelineBase(m,big=false){
   const ed=big&&tlEdit&&page==='spawn';
   const e=estimate(m);if(!e)return spawnLocked()?conflictNotice():notice(T('스폰 모듈이 꺼져 있어 SPT 기본 스폰을 씁니다.','Spawn module is off — SPT default spawns are used.'),'warn');
   // 1.1.6 #106: 확대는 시간 축만 넓힌다(viewBox 폭을 늘리고 CSS 폭도 같은 비율로 — 높이·글자 크기는 그대로). 전에는 SVG 전체를 키워 전체 화면에서 글자·줄 높이까지 커졌다.
@@ -1850,6 +1936,7 @@ function dragVals(kind,arg,t,raid,m){const c=cfgFor(m);
   if(kind==='protect')return [['spawn.protect.sec',clampN(Math.round(t*6)*10,0,300)]];
   if(kind==='boss'){const b=state.bosses[arg],span=Math.max(0,b.tTo-b.tFrom),f=clampN(Math.round(t),0,Math.max(0,Math.round(raid)-span));return [[`bosses.${arg}.tFrom`,f],[`bosses.${arg}.tTo`,f+span]];}
   if(kind==='spec'||kind==='specx'){const sp=state.specials[arg],a=kind==='spec'?'tFrom':'xFrom',b=kind==='spec'?'tTo':'xTo',span=Math.max(0,(sp[b]||0)-(sp[a]||0)),f=clampN(Math.round(t),0,Math.max(0,Math.round(raid)-span));return [[`specials.${arg}.${a}`,f],[`specials.${arg}.${b}`,Math.max(f+span,f)]];}
+  if(kind==='evw'){const base=EVB_BASE[arg],o=evT(arg);if(!base||!(+o.to>0))return [];const span=Math.max(0,(+o.to)-(+o.from||0)),f=clampN(Math.round(t),0,Math.max(0,Math.round(raid)-span));return [[base+'.from',f],[base+'.to',f+span]];}
   if(kind==='facA'||kind==='facB'){facManage(arg);const F=state.factions[arg];if(F.style==='start')return [];
     if(arg==='blackdiv'){const v=clampN(Math.round(t/raid*100),0,100);return kind==='facA'?[[`factions.${arg}.bd.tMin`,Math.min(v,F.bd.tMax)]]:[[`factions.${arg}.bd.tMax`,Math.max(v,F.bd.tMin)]];}
     const v=clampN(Math.round(t),0,Math.round(raid));return kind==='facA'?[[`factions.${arg}.patrol.tMin`,Math.min(v,F.patrol.tMax)]]:[[`factions.${arg}.patrol.tMax`,Math.max(v,F.patrol.tMin)]];}
@@ -1862,12 +1949,13 @@ function dragLabel(kind,arg,raid){const mid=isSpawnMap()?mapSel:flowMap,g=p=>fie
   if(kind==='scavStart')return fmt(tr(T('스캐브 시작: +{m}분','Scavs start: +{m} min')),{m:g('spawn.scav.delay')});
   if(kind==='protect')return fmt(tr(T('시작 보호: {s}초','Start protection: {s} s')),{s:g('spawn.protect.sec')});
   if(kind==='boss'){const b=state.bosses[arg];return fmt(tr(T('{n}: {a}~{b}분','{n}: {a}–{b} min')),{n:tr(BOSSES.find(x=>x.id===arg).name),a:b.tFrom,b:b.tTo});}
+  if(kind==='evw'){const o=evT(arg);return fmt(tr(T('{n}: {a}~{b}분','{n}: {a}–{b} min')),{n:tr(EVB_NAME[arg]||T(arg,arg)),a:o.from||0,b:o.to||0});}
   if(kind==='facA'||kind==='facB'){const F=state.factions[arg],n=tr(facName(FACTIONS.find(x=>x.id===arg))).replace(/ ·.*/,'');return arg==='blackdiv'?fmt(tr(T('{n}: 레이드 {a}~{b}% 구간','{n}: {a}–{b}% of raid')),{n,a:F.bd.tMin,b:F.bd.tMax}):fmt(tr(T('{n}: {a}~{b}분','{n}: {a}–{b} min')),{n,a:F.patrol.tMin,b:F.patrol.tMax});}
   return '';}
 function tlSvg(){return document.querySelector('[data-live="timeline"] svg[data-map]');}
 function tlTime(ev){const svg=tlSvg();if(!svg)return null;const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse()),L=+svg.dataset.l,R=+svg.dataset.r,W=+svg.dataset.w,raid=+svg.dataset.raid;return {t:clampN((q.x-L)/(W-L-R)*raid,0,raid),raid,m:mapById(svg.dataset.map)};}
 function showTip(ev,txt){const t=$('#tltip');t.textContent=txt;t.hidden=false;t.style.left=(ev.clientX+14)+'px';t.style.top=(ev.clientY-34)+'px';}
-function popSpecs(kind,arg,m){const c=cfgFor(m),mid=m.id,raid=Math.round(raidOf(m));
+function popSpecs(kind,arg,m){if(kind==='evbot')return evPopSpecs(arg,m);const c=cfgFor(m),mid=m.id,raid=Math.round(raidOf(m));
   const F=f=>tlField(f,mid);
   if(kind==='scavw'){const L=state.maps[mid].scavList||[],i=+arg,w=L[i];if(!w)return null;const P=`maps.${mid}.scavList.${i}.`;
     return {title:fmt(tr(T('스캐브 웨이브 {t}','Scav wave {t}')),{t:mmss(w.t)}),note:tr(T('이 맵 웨이브 목록의 한 칸입니다. 판마다 시각이 조금(생성기 창의 흔들기 값만큼) 바뀌고, 인원은 최소~최대에서 굴립니다. 맵 상한에 막히면 60초까지 다시 시도하고, 그래도 막히면 그 인원은 버립니다(다음 웨이브에 몰리지 않게).','One wave of this map’s list. Each raid shifts its time a little (generator jitter) and rolls the size between min and max. If the map cap blocks it, it retries for 60 s, then drops the rest so it never piles onto the next wave.')),
@@ -1922,7 +2010,7 @@ function popSpecs(kind,arg,m){const c=cfgFor(m),mid=m.id,raid=Math.round(raidOf(
     if(arg==='blackdiv')return {title:tr(f.name),note:note+' '+tr(T('연구소 게이트·웨지·다른 모드의 조건부 이벤트는 별도 등장 경로입니다. 이 확률은 일반 사냥조에만 적용됩니다.','Lab gates, Wedge and other mods’ conditional events are separate spawn paths. This chance applies only to ordinary hunt teams.')),rows:[[T('맵마다 등장 확률','Chance per map'),pre+'bd.chance',F.bd.chance,0,100,1,UI.pct,o],[T('등장 시작 (레이드 %)','Appears from (% of raid)'),pre+'bd.tMin',F.bd.tMin,0,100,1,UI.pct,o],[T('등장 끝 (레이드 %)','Appears until (% of raid)'),pre+'bd.tMax',F.bd.tMax,0,100,1,UI.pct,o]]};
     return {title:tr(f.name),note:note+' '+tr(T('순찰조마다 이 확률을 따로 굴립니다. 검문소·사냥조는 자세한 수정의 별도 확률을 사용합니다. 따라서 이 수치가 이 팩션 전체의 레이드당 등장 확률은 아닙니다.','Each patrol rolls this chance separately. Checkpoints and hunters use their own chances under Details. This is not the faction’s overall chance per raid.')),rows:[[T('순찰 확률','Patrol chance'),pre+'patrol.chance',F.patrol.chance,0,100,1,UI.pct,o],[T('맵당 순찰조 수','Patrols per map'),pre+'patrol.count',F.patrol.count,1,5,1,'',o],[T('등장 시작','Appears from'),pre+'patrol.tMin',F.patrol.tMin,0,raid,1,UI.min_,o],[T('등장 끝','Appears until'),pre+'patrol.tMax',F.patrol.tMax,0,raid,1,UI.min_,o],...['early','mid','late'].map((k,i)=>[[T('순찰 · 초반 비중','Patrols · early weight'),T('순찰 · 중반 비중','Patrols · mid weight'),T('순찰 · 후반 비중','Patrols · late weight')][i],pre+'patrol.curve.'+k,(F.patrol.curve||{})[k]??1,0,3,0.1,UI.x,o])]};}
   return null;}
-const scopeOf=p=>p.startsWith('triggers.')?T('이 맵 · 이 트리거만','This map · this trigger only'):p.startsWith('factions.')?T('팩션 설정 (이 팩션이 나오는 모든 맵)','Faction setting (every map it uses)'):p.startsWith('maps.')?T('이 맵만'+(mapFieldCard(p)?' · '+tr(CARD_NAMES[mapFieldCard(p)]):''),'This map only'+(mapFieldCard(p)?' · '+tr(CARD_NAMES[mapFieldCard(p)]):'')):(p.startsWith('spawn.')||p.startsWith('near.'))?T('모든 맵 공통','All maps'):/^bosses\.[^.]+\.mapChance\./.test(p)?T('이 맵만 · 보스 확률','This map only · boss chance'):p.startsWith('bosses.')||p.startsWith('bossCommon')?T('보스 설정 (이 보스가 나오는 모든 맵)','Boss setting (every map it uses)'):p.startsWith('specials.')&&!/^specials\.[^.]+\.(chance|extra|keep)\./.test(p)?T('특수 봇 공통 · 이 종류가 나오는 모든 맵','Special bot setting · every map of this type'):T('이 맵의 특수 봇 확률','Special bot chance on this map');
+const scopeOf=p=>p.startsWith('events.')?T('이벤트 설정 · 평소 타임라인과 따로','Event setting · separate from the normal timeline'):p.startsWith('lab.dark.')?T('블랙아웃판 설정','Blackout raid setting'):p.startsWith('triggers.')?T('이 맵 · 이 트리거만','This map · this trigger only'):p.startsWith('factions.')?T('팩션 설정 (이 팩션이 나오는 모든 맵)','Faction setting (every map it uses)'):p.startsWith('maps.')?T('이 맵만'+(mapFieldCard(p)?' · '+tr(CARD_NAMES[mapFieldCard(p)]):''),'This map only'+(mapFieldCard(p)?' · '+tr(CARD_NAMES[mapFieldCard(p)]):'')):(p.startsWith('spawn.')||p.startsWith('near.'))?T('모든 맵 공통','All maps'):/^bosses\.[^.]+\.mapChance\./.test(p)?T('이 맵만 · 보스 확률','This map only · boss chance'):p.startsWith('bosses.')||p.startsWith('bossCommon')?T('보스 설정 (이 보스가 나오는 모든 맵)','Boss setting (every map it uses)'):p.startsWith('specials.')&&!/^specials\.[^.]+\.(chance|extra|keep)\./.test(p)?T('특수 봇 공통 · 이 종류가 나오는 모든 맵','Special bot setting · every map of this type'):T('이 맵의 특수 봇 확률','Special bot chance on this map');
 let tlPopKey='',tlPopTab='basic',tlPopAnchor=null,previewRendering=false,previewGroup='';
 const SCAV_STYLES=[['waves',T('활동·휴식 채우기','Fill (active·quiet)')],['infinite',T('무한 보충','Endless refill')],['start',T('시작만','Start only')],['list',T('웨이브 목록 (PMC처럼)','Wave list (like PMCs)')]];
 function spawnStyleButtons(kind,arg,mid){
@@ -2746,7 +2834,7 @@ const spawnMap={desc:T('맵마다 웨이브/무한 보충, 레이드 시간, 스
      +(!o.original&&!o.variant?notice(T('둘 다 끄면 이 맵은 SPT 기본 스폰을 씁니다.','Both off — SPT default spawns.'),'warn'):''),{icon:'⇄'})};
   if(section)return (mapSections[section]?.()||'')+(section==='style'&&!variantMods(m.id).length?card(T('이 맵 적용','Enable on this map'),sw(pre+'original',T('이 맵에 Gravity 스폰 적용','Use Gravity spawns on this map'),T('끄면 이 맵은 게임 기본 스폰을 사용합니다.','Off uses the game’s default spawns on this map.'))):'');
   return `<div class="stack">${tabs}<!--spawn-map-tabs-->
-   ${card(T('미리보기','Preview'),`<div class="tl-split"><div style="min-width:0"><div class="wide-tl" data-live="timeline" data-arg="${m.id}">${timeline(m,true)}</div>${legend()}</div>${rosterBox(m)}</div><div class="tl-stat" data-live="stat" data-arg="${m.id}">${statBox(m)}</div>`,{icon:'▦',desc:T(tr(m.name)+' · '+m.id,tr(m.name)+' · '+m.id),right:`<div class="sw-row"><button class="mini-btn ${tlEdit?'on':''}" data-act="tlEdit">✎ ${tr(T('미리보기에서 고치기','Edit in preview'))}</button><button class="mini-btn" data-act="reroll">↻ ${tr(T('다시 굴리기','Re-roll'))}</button></div>`})}
+   ${card(T('미리보기','Preview'),`<div class="tl-split"><div style="min-width:0"><div class="wide-tl" data-live="timeline" data-arg="${m.id}">${timeline(m,true)}</div>${tlEv!=='normal'&&evViews(m).includes(tlEv)?'':legend()}</div>${rosterBox(m)}</div><div class="tl-stat" data-live="stat" data-arg="${m.id}">${statBox(m)}</div>`,{icon:'▦',desc:T(tr(m.name)+' · '+m.id,tr(m.name)+' · '+m.id),right:`<div class="sw-row"><button class="mini-btn ${tlEdit?'on':''}" data-act="tlEdit">✎ ${tr(T('미리보기에서 고치기','Edit in preview'))}</button><button class="mini-btn" data-act="reroll">↻ ${tr(T('다시 굴리기','Re-roll'))}</button></div>`})}
    ${spawnPresetCard('maps')}
    <div class="grid g2">
    ${mapSections.style()}
@@ -4716,7 +4804,11 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
     else{const pv={};STRICT.forEach(([q,v])=>{pv[q.slice(8)]=get(q);writeSetting(q,v);});w.strictPrev=pv;toast(tr(T('티어를 엄격하게 바꿨습니다','Tiers are now strict')));}rerender();}
   else if(a==='resetRole'){state.roles[roleSel]=roleDefaults(roleSel);rerender();}
   else if(a==='copyRole'){const grp=ROLE_GROUPS.find(([,l])=>l.some(x=>x[0]===roleSel))[1];grp.forEach(([id])=>{if(id!==roleSel)state.roles[id]=clone(state.roles[roleSel]);});toast(fmt(tr(T('{n}개 봇에 복사했습니다','Copied to {n} bots')),{n:grp.length-1}));rerender();}
-  else if(a==='darkLabReset'){[['bd.groups',5],['bd.start',3],['bd.chance',100],['bd.min',2],['bd.max',3],['wedge.chance',100],['wedge.guards',3]].forEach(([k,v])=>writeSetting('lab.dark.'+k,v));rerender();}
+  else if(a==='darkLabReset'){[['bd.groups',5],['bd.start',3],['bd.chance',100],['bd.min',2],['bd.max',3],['bd.from',0],['bd.to',0],['bd.curve.early',1],['bd.curve.mid',1],['bd.curve.late',1],['wedge.chance',100],['wedge.guards',3],['wedge.from',0],['wedge.to',0],['wedge.curve.early',1],['wedge.curve.mid',1],['wedge.curve.late',1],['bd.zones.laboratory',[]],['wedge.zones.laboratory',[]]].forEach(([k,v])=>writeSetting('lab.dark.'+k,v));updateSavebar();rerender();if(tlPopKey&&!$('#tlpop').hidden)openPop(tlPopKey,null,true);}
+  else if(a==='tlEv'){tlEv=d.v||'normal';closePop();rerender();}
+  else if(a==='tlEvent'){const [ev,mid]=String(d.v||'').split('|');selectPage('spawn',mid&&mapById(mid)?mid:undefined);tlEv=ev||'normal';closePop();render();setTimeout(()=>{const n=document.querySelector('[data-live="timeline"]');if(n)n.scrollIntoView({block:'center'});},60);}
+  else if(a==='evZone'||a==='evZoneReset'){const [id,mid,z]=String(d.v||'').split('|'),base=EVB_BASE[id];if(!base||!mid)return;const cur=(((evT(id).zones||{})[mid])||[]).slice();if(a==='evZoneReset')cur.length=0;else{const i=cur.indexOf(z);if(i>=0)cur.splice(i,1);else cur.push(z);}writeSetting(base+'.zones.'+mid,cur);updateSavebar();refreshLive();if(tlPopKey)openPop(tlPopKey,null,true);}
+  else if(a==='evZtMode'){if(!['default','off','set'].includes(d.v))return;writeSetting('events.halloween.zTagilla',d.v);updateSavebar();refreshLive();if(tlPopKey)openPop(tlPopKey,null,true);}
   else if(a==='curvePreset'){const pre=String(d.p||''),v=String(d.v||'').split(',').map(Number);if(!/^(specials\.(raiders|rogues)\.extraCurve|factions\.(ruaf|untar)\.patrol\.curve)\.$/.test(pre)||v.length!==3||v.some(x=>!(x>=0&&x<=3)))return;
     ['early','mid','late'].forEach((k,i)=>writeSetting(pre+k,v[i]));rerender();if(tlPopKey)openPop(tlPopKey,null,true);}
   else if(a==='scavwAdd'||a==='scavwDel'){const [mid,i]=String(d.v||'').split('|'),m=mapById(mid);if(!m)return;const o=state.maps[mid];if(!Array.isArray(o.scavList))o.scavList=[];const L=o.scavList,w=L[+i];
