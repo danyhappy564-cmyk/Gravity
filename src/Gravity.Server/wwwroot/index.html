@@ -4754,7 +4754,7 @@ function raidReportCard(){
   return card(T('계획 vs 실제','Plan vs actual'),`<p class="muted small" style="margin-bottom:8px">${esc(r.mapId)}${r.layout==='variant'?' · '+tr(T('변형 맵','variant map')):''} · ${tr(T('시드','seed'))} ${r.seed} · ${esc(fmtAt(r.at))}${dropTotal?' · '+tr(T('버린 분대 합계','dropped'))+' '+dropTotal:''}</p>${planTbl}${dropTbl}${diagTbl}${killTbl}${exTbl}${alive}${note}`,{icon:'≈',right:refresh});
 }
 const BOSS_ROLE={reshala:'bossBully',shturman:'bossKojaniy',tagilla:'bossTagilla',glukhar:'bossGluhar',sanitar:'bossSanitar',killa:'bossKilla',kaban:'bossBoar',kollontay:'bossKolontay',zryachiy:'bossZryachiy',goons:'bossKnight',partisan:'bossPartisan'};
-const zoneLabel=z=>z.replace(/^Zone/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
+const zoneLabel=z=>z.replace(/^(Bot)?Zone_?/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
 function applyInfo(id,groups){
   const count=groups.filter(g=>!g.pending).reduce((n,g)=>n+g.items.length,0),open=readLocal('gravity.applyInfo.'+id)==='1';
   return `<details class="apply-info" data-apply-info="${id}" ${open?'open':''}><summary>${fmt(tr(T('지금 적용 중인 항목 {n}개','{n} items currently applied')),{n:count})} <span class="muted">· ${tr(T('자세히 ▾','Details ▾'))}</span></summary><div class="tw"><table><tbody>${groups.map(g=>`<tr><th>${esc(tr(g.label))}</th><td><ul>${g.items.map(x=>`<li>${esc(tr(x))}</li>`).join('')}</ul></td></tr>`).join('')}</tbody></table></div></details>`;
