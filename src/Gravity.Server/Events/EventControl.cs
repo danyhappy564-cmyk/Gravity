@@ -22,8 +22,29 @@ public sealed record SvmEvents(bool DisableEvents, bool Christmas, bool Hallowee
 public static class EventControl
 {
     /// <summary>웹 eventsOwner → 실제 담당(gravity·spt·svm·ppes).</summary>
-    /// 2.0.0: PPES·SVM은 5.0판이 없어 담당을 맡길 수 없다 — 저장값 ppes·svm·auto는 모두 Gravity(SPT만 따로).
-    public static string ResolveOwner(string owner, bool ppes, SvmEvents? svm) => owner == "spt" ? "spt" : "gravity";
+    /// 2.0.0: PPES는 5.0판이 없어 담당을 맡길 수 없다(저장값 ppes는 Gravity). SVM은 5.0판이 깔려 있고(svm != null — 로더가 5.0판일 때만 읽음)
+    /// 프리셋이 이벤트 칸을 쓸 때만 자동·SVM이 SVM으로(4.1과 같은 규칙), 아니면 Gravity. SPT는 그대로.
+    public static string ResolveOwner(string owner, bool ppes, SvmEvents? svm) => owner switch
+    {
+        "spt" => "spt",
+        "auto" or "svm" when svm is { TouchesEvents: true } => "svm",
+        _ => "gravity"
+    };
+
+    /// <summary>2.0.0: 폴더의 DLL이 SPT 5.0(SPTushonka) 서버를 참조하는지. 4.1판 모드를 5.0에 넣으면 로드되지 않으므로
+    /// 그 폴더 설정을 믿고 담당을 넘기면 이벤트가 아무도 안 켜진다 — 5.0판일 때만 SVM 설정을 읽는다.</summary>
+    public static bool IsSpt50Build(string? dir)
+    {
+        try
+        {
+            if (dir == null || !Directory.Exists(dir)) return false;
+            var mark = System.Text.Encoding.ASCII.GetBytes("SPTushonka.Server.Core");
+            foreach (var f in Directory.EnumerateFiles(dir, "*.dll", SearchOption.TopDirectoryOnly))
+                if (File.ReadAllBytes(f).AsSpan().IndexOf(mark) >= 0) return true;
+        }
+        catch { /* 못 읽으면 5.0판으로 보지 않음 */ }
+        return false;
+    }
 
     /// <summary>2.0.0 SPT 5.0 베타 버그 우회: 서버는 이름에 "event"가 든 역할을 eventBotMapping으로 기본 역할로 바꾸는데
     /// 스커지 두 역할(자기 봇 자료가 있음)이 표에 없어 역할이 null → BotHelper.GetBotTemplate NRE → 스커지 보스가 안 나온다.
@@ -152,7 +173,8 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
                 logger.Info($"{GravityInfo.Tag} {L.T("스커지 봇 생성 오류 우회(SPT 이벤트 역할 표에 추가)", "Scourge bot generation fix (added to SPT event role table)")}: {string.Join(", ", fixedRoles)}");
             if (det.SpawnLocked) return Task.CompletedTask;
             var ev = GravityBoot.Store!.Current.Events ?? ConfigModel.Default().Events!;
-            Svm = det.SvmFolder == null ? null : EventControl.ReadSvm(Path.Combine(GravityBoot.ModsDir!, det.SvmFolder));
+            var svmDir = det.SvmFolder == null ? null : Path.Combine(GravityBoot.ModsDir!, det.SvmFolder);
+            Svm = EventControl.IsSpt50Build(svmDir) ? EventControl.ReadSvm(svmDir) : null;
             ResolvedOwner = EventControl.ResolveOwner(ev.Owner, det.Ppes, Svm);
             if (ResolvedOwner != "gravity")
             {

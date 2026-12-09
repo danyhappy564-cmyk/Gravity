@@ -99,7 +99,9 @@ public class GravityLoader(
             raw => json.Deserialize<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(raw));
         GravityRuntime.Instance.ActiveVariants = active;
         // 1.0: SVM 추가 레이드 시간(사용 중인 프리셋)을 웹 맵 정보에 반영
-        var svmAdd = detect.SvmFolder == null ? 0 : Gravity.Events.EventControl.ReadSvmRaidMinutes(Path.Combine(GravityBoot.ModsDir!, detect.SvmFolder));
+        // 2.0.0: 5.0판 SVM일 때만(4.1판 폴더는 로드되지 않아 레이드 시간을 안 늘림)
+        var svmDir = detect.SvmFolder == null ? null : Path.Combine(GravityBoot.ModsDir!, detect.SvmFolder);
+        var svmAdd = Gravity.Events.EventControl.IsSpt50Build(svmDir) ? Gravity.Events.EventControl.ReadSvmRaidMinutes(svmDir) : 0;
         if (svmAdd > 0)
         {
             catalog.ApplySvmRaidTime(svmAdd, id =>
