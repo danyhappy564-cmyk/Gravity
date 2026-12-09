@@ -153,8 +153,16 @@ public static class EventControl
 /// <summary>SPT가 시즌 이벤트를 적용하기(GameCallbacks) 직전에 한 번.</summary>
 [Injectable(TypePriority = OnLoadOrder.GameCallbacks - 1)]
 public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper modHelper, SeasonalEventConfig seasonal,
-    SPTarkov.Server.Core.Services.Locales.LocaleService locales) : IOnLoad
+    SPTarkov.Server.Core.Services.Locales.LocaleService locales, SPTarkov.Server.Core.Services.Server.SeasonalEventService seasonalService) : IOnLoad
 {
+    private static SPTarkov.Server.Core.Services.Server.SeasonalEventService? _service;
+    /// <summary>#165 웹: 지금 서버에서 켜진 이벤트(소문자 이름). SPT가 서버 시작 때 한 번 정하므로 켜는 방식을 바꾸면 서버를 다시 켜야 바뀐다.</summary>
+    public static string[]? ActiveNow()
+    {
+        try { return _service?.GetActiveEvents().Select(e => e.Type.ToString().ToLowerInvariant()).Distinct().ToArray(); }
+        catch { return null; }
+    }
+
     /// <summary>웹 진단용: 실제 담당과 SVM 이벤트 칸.</summary>
     public static string? ResolvedOwner { get; private set; }
     public static SvmEvents? Svm { get; private set; }
@@ -164,6 +172,7 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
     {
         // 이 로더가 GravityLoader보다 먼저 돈다: 콘솔 언어를 여기서도 정한다(사용자 11-10, 영어 서버에서 이 줄만 한글이던 것)
         try { L.Use(locales.GetDesiredServerLocale()); } catch { /* 윈도우 언어 그대로 */ }
+        _service = seasonalService;
         try
         {
             GravityBoot.Ensure(modHelper);
