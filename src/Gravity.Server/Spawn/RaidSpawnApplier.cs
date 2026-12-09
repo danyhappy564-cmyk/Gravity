@@ -34,12 +34,26 @@ public static class RaidSpawnApplier
 
         var keepOther = sptPmc != null && cfg.OtherPmc == "keep";
         var left = keepOther ? new Dictionary<string, int>(sptPmc!) : null;
+        // 확률을 뺀 지문 묶음: SPT 할로윈이 원본 PMC 확률을 바꿔도 원본으로 알아본다(FactionData.PmcLooseSig).
+        Dictionary<string, int>? loose = null;
+        if (left != null)
+        {
+            loose = new Dictionary<string, int>();
+            foreach (var (k, v) in left) { var lk = Gravity.Factions.FactionData.PmcLooseSig(k); loose[lk] = (loose.TryGetValue(lk, out var c) ? c : 0) + v; }
+        }
         var otherKept = 0;
         bool KeepPmc(BossLocationSpawn e)
         {
-            if (left == null) return false;
+            if (left == null || loose == null) return false;
             var sig = Gravity.Factions.FactionData.PmcSig(e);
-            if (left.TryGetValue(sig, out var n) && n > 0) { left[sig] = n - 1; return false; }
+            var lsig = Gravity.Factions.FactionData.PmcLooseSig(sig);
+            if (left.TryGetValue(sig, out var n) && n > 0)
+            {
+                left[sig] = n - 1;
+                if (loose.TryGetValue(lsig, out var ln) && ln > 0) loose[lsig] = ln - 1;
+                return false;
+            }
+            if (loose.TryGetValue(lsig, out var m) && m > 0) { loose[lsig] = m - 1; return false; }
             otherKept++;
             return true;
         }
