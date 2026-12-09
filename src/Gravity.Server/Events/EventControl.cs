@@ -25,6 +25,18 @@ public static class EventControl
     /// 2.0.0: PPES·SVM은 5.0판이 없어 담당을 맡길 수 없다 — 저장값 ppes·svm·auto는 모두 Gravity(SPT만 따로).
     public static string ResolveOwner(string owner, bool ppes, SvmEvents? svm) => owner == "spt" ? "spt" : "gravity";
 
+    /// <summary>2.0.0 SPT 5.0 베타 버그 우회: 서버는 이름에 "event"가 든 역할을 eventBotMapping으로 기본 역할로 바꾸는데
+    /// 스커지 두 역할(자기 봇 자료가 있음)이 표에 없어 역할이 null → BotHelper.GetBotTemplate NRE → 스커지 보스가 안 나온다.
+    /// SPT는 58e479e(2026-12-06)에서 "표에 없으면 자기 자신"으로 고침. 여기서는 빠진 칸만 자기 자신으로 채운다(있는 값은 그대로).</summary>
+    public static List<string> FixEventBotMapping(SeasonalEventConfig seasonal)
+    {
+        seasonal.EventBotMapping ??= new Dictionary<string, string>();
+        var added = new List<string>();
+        foreach (var role in new[] { "bossScourgeEventLab", "followerScourgeEventLab" })
+            if (seasonal.EventBotMapping.TryAdd(role, role)) added.Add(role);
+        return added;
+    }
+
     /// <summary>담당이 Gravity일 때 SPT 이벤트 설정을 고친다. 바꾼 내용을 사람이 읽을 줄로 돌려준다.</summary>
     /// <param name="seasonalOutfits">1.1.0 장비 화면 '계절 외형'(gear.seasonal). 끄면 크리스마스 봇 외형 바꾸기를 하지 않는다.</param>
     public static List<string> Apply(SeasonalEventConfig cfg, EventSettings ev, bool seasonalOutfits = true)
@@ -135,6 +147,9 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
         {
             GravityBoot.Ensure(modHelper);
             var det = GravityBoot.Detect!;
+            // SPT 버그 우회는 담당·스폰 잠금과 상관없이(빠진 칸만 채움, 이미 고쳐진 SPT에서는 아무것도 안 함)
+            if (EventControl.FixEventBotMapping(seasonal) is { Count: > 0 } fixedRoles)
+                logger.Info($"{GravityInfo.Tag} {L.T("스커지 봇 생성 오류 우회(SPT 이벤트 역할 표에 추가)", "Scourge bot generation fix (added to SPT event role table)")}: {string.Join(", ", fixedRoles)}");
             if (det.SpawnLocked) return Task.CompletedTask;
             var ev = GravityBoot.Store!.Current.Events ?? ConfigModel.Default().Events!;
             Svm = det.SvmFolder == null ? null : EventControl.ReadSvm(Path.Combine(GravityBoot.ModsDir!, det.SvmFolder));
