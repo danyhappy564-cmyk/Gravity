@@ -1,7 +1,9 @@
 namespace Gravity.Spawn;
 
-/// <summary>맵 기본 정보(서버 로드 때 DB에서 모음). BasePmc·BaseScav는 바닐라 레이드 한 판 기준 인원.</summary>
-public sealed record MapInfo(string Id, int BasePmc, int BaseScav, int DbRaidSec, string[] PmcZones, string[] ScavZones);
+/// <summary>맵 기본 정보(서버 로드 때 DB에서 모음). BasePmc·BaseScav는 바닐라 레이드 한 판 기준 인원.
+/// ExtraZones = PMC·스캐브 목록 밖이지만 클라 스캐브 보충이 쓰는 구역, LairZones = 그중 보스 항목 구역(설정이 없으면 끔, 1.2.2).</summary>
+public sealed record MapInfo(string Id, int BasePmc, int BaseScav, int DbRaidSec, string[] PmcZones, string[] ScavZones,
+    string[]? ExtraZones = null, string[]? LairZones = null);
 
 /// <summary>Difficulty = 분대장 난이도. Escorts = 대원(Size − 1명)마다 따로 뽑은 난이도(대원마다 난이도 켬), null = 분대 전체가 Difficulty 하나.</summary>
 public sealed record PmcGroup(int TimeSec, bool Usec, int Size, string Difficulty, bool IsStart, string[]? Escorts = null)
