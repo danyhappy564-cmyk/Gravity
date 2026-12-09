@@ -246,11 +246,18 @@ public sealed class MapCatalog
     /// </summary>
     internal static string[] BossCapable(LocationBase b, string[] zones)
     {
-        var withBoss = (b.SpawnPointParams ?? [])
-            .Where(p => !string.IsNullOrWhiteSpace(p.BotZoneName) && p.Categories?.Contains("Boss") == true)
-            .Select(p => p.BotZoneName!).ToHashSet(StringComparer.Ordinal);
+        var withBoss = BossPointZones(b);
+        if (withBoss == null) return zones;
         var keep = zones.Where(withBoss.Contains).ToArray();
         return keep.Length > 0 ? keep : zones;
+    }
+
+    /// <summary>2.0.0: Boss 분류 스폰 지점이 있는 구역 이름. 맵에 스폰 지점 자료가 없으면 null(판단 못 함 — 거르지 않는다).</summary>
+    internal static HashSet<string>? BossPointZones(LocationBase b)
+    {
+        if (b.SpawnPointParams is not { } sp || !sp.Any()) return null;
+        return sp.Where(p => !string.IsNullOrWhiteSpace(p.BotZoneName) && p.Categories?.Contains("Boss") == true)
+            .Select(p => p.BotZoneName!).ToHashSet(StringComparer.Ordinal);
     }
 
     internal static string[] Split(IEnumerable<string?> lists) =>

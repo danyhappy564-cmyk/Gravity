@@ -152,6 +152,17 @@ public static class RaidSpawnApplier
         foreach (var e in loc.BossLocationSpawn)
             foreach (var z in (e.BossZone ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                 valid.Add(z);
+        // 2.0.0: 원래 항목이 없는 보스·특수 봇을 새로 넣을 구역 = 이 맵 보스형 항목(PMC·Gravity가 넣은 항목 빼고)의 구역 중 Boss 지점이 있는 곳.
+        // SPT 5.0 자료는 바닐라 PMC 항목에도 구역이 있어(인터체인지 ZoneBearCamp·세관 ZoneWade·해안선 ZoneRailWays 등, Boss 지점 없음)
+        // 다 모으면 보스가 PMC 출발 구역에서 오류 기록과 함께 나온다. 등대 Zone_Helicopter처럼 게임에 없는 이름도 여기서 빠진다.
+        // 즈랴치 항목 구역(등대 섬, 게임은 저격 구역)도 뺀다 — 5.0 등대는 보스 구역이 셋뿐이라 섬이 1/3로 뽑혔다(12-09 인게임).
+        // 스폰 지점 자료가 없거나 남는 게 없으면 예전 목록(맵 모든 항목 구역).
+        var bossPoints = MapCatalog.BossPointZones(loc);
+        var auto = bossPoints == null ? valid.ToArray()
+            : MapCatalog.Split(loc.BossLocationSpawn.Where(e => !MapCatalog.IsPmc(e) && e.SptId != "gravity"
+                    && e.BossName?.Contains("Zryachiy", StringComparison.OrdinalIgnoreCase) != true).Select(e => e.BossZone))
+                .Where(bossPoints.Contains).ToArray();
+        if (auto.Length == 0) auto = MapCatalog.BossCapable(loc, valid.ToArray());
         var specialByRole = (cfg.Specials ?? new Dictionary<string, SpecialSettings>())
             .Where(kv => ConfigModel.SpecialRoles.ContainsKey(kv.Key))
             .ToDictionary(kv => ConfigModel.SpecialRoles[kv.Key], kv => kv.Value, StringComparer.OrdinalIgnoreCase);
@@ -221,15 +232,15 @@ public static class RaidSpawnApplier
                 var chance = BossChanceFor(cfg, id, b, mapId);
                 if (chance <= 0) continue;
                 if (progress != null && cfg.BossProg.On && rolled.Add(id)) { chance = Progress(progress, cfg.BossProg, id, mapId, chance, rnd); if (chance <= 0) continue; }
-                var zones = valid.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
-                var n = Detail(tpl with { BossChance = chance, BossZone = string.Join(",", zones.Length > 0 ? zones : valid), TriggerId = "", TriggerName = "", SptId = "gravity" }, b);
+                var zones = auto.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
+                var n = Detail(tpl with { BossChance = chance, BossZone = string.Join(",", zones.Length > 0 ? zones : auto), TriggerId = "", TriggerName = "", SptId = "gravity" }, b);
                 result.Add(n);
                 if (b.Extra) result.Add(n with { });
             }
         result.AddRange(extra);
         // 1.0.6 #39: 원래 무리가 없는 맵에 켠 특수 봇은 다른 맵 항목을 본보기로 넣는다(구역 = 이 맵 보스 구역, 저격 구역 제외).
-        var newZones = valid.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (newZones.Length == 0) newZones = valid.ToArray();
+        var newZones = auto.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (newZones.Length == 0) newZones = auto;
         if (templates != null)
             foreach (var (sr, sp) in specialByRole)
             {
@@ -244,7 +255,7 @@ public static class RaidSpawnApplier
                 if (sp.Max > 0) n = n with { BossEscortAmount = Range(Math.Max(0, sp.Min - 1), Math.Max(0, sp.Max - 1)) };
                 result.Add(n);
             }
-        AddExtraSpecials(loc.BossLocationSpawn, result, cfg, mapId, rnd, raidSec, templates, newZones);
+        AddExtraSpecials(loc.BossLocationSpawn, result, cfg, mapId, rnd, raidSec, templates, newZones, bossPoints);
         loc.BossLocationSpawn = result;
 
         // 0.4: 저격 스캐브(바닐라 marksman 웨이브). 끄면 지우고, 맵 확률이 있으면 웨이브마다 그 확률로 남기며, 인원 칸이 있으면 바꾼다.
@@ -407,14 +418,28 @@ public static class RaidSpawnApplier
     /// 트리거 없는 항목(templates)을 본보기로, 구역은 이 맵 보스 구역(newZones)으로 넣는다.
     /// 추가분은 맵 상한을 지킨다(IgnoreMaxBots=false). 트리거는 비운다(타이머 웨이브).
     /// </summary>
-    /// <summary>2.0.0 원래 항목에 구역이 없을 때 쓰는 특수 봇 본거지 구역. 등대 로그 = 4.1 원본 정수장 구역(5.0에도 Boss 스폰 지점으로 남음).</summary>
+    /// <summary>
+    /// 2.0.0 원래 항목에 구역이 없을 때 쓰는 특수 봇 본거지 구역. 등대 로그 = 4.1 원본 정수장 구역 중 5.0 게임에 남은 것
+    /// (지붕 Zone_Roof* 3개는 5.0 게임·자료 모두에서 없어짐 — 게임은 없는 이름을 뽑으면 맵 아무 보스 구역에서 낸다).
+    /// 쓸 때 그 판 맵 자료의 Boss 지점 구역으로 한 번 더 거른다(HomeFor).
+    /// </summary>
     internal static readonly IReadOnlyDictionary<(string Map, string Role), string[]> HomeZones = new Dictionary<(string, string), string[]>
     {
-        [("lighthouse", "exUsec")] = ["Zone_Blockpost", "Zone_TreatmentRocks", "Zone_TreatmentBeach", "Zone_TreatmentContainers", "Zone_RoofRocks", "Zone_RoofBeach", "Zone_RoofContainers"]
+        [("lighthouse", "exUsec")] = ["Zone_Blockpost", "Zone_TreatmentRocks", "Zone_TreatmentBeach", "Zone_TreatmentContainers"]
     };
 
+    /// <summary>본거지 구역 중 Boss 지점이 있는 것. 지점 자료가 없으면(null) 그대로, 다 빠지면 null(호출 쪽이 맵 보스 구역을 쓴다).</summary>
+    internal static string[]? HomeFor(string mapId, string role, ISet<string>? bossPoints)
+    {
+        if (!HomeZones.TryGetValue((mapId, role), out var h)) return null;
+        if (bossPoints == null) return h;
+        var keep = h.Where(bossPoints.Contains).ToArray();
+        return keep.Length > 0 ? keep : null;
+    }
+
     internal static void AddExtraSpecials(IReadOnlyList<BossLocationSpawn> original, List<BossLocationSpawn> result, GravityConfig cfg, string mapId,
-        Random? random = null, double raidSec = 0, IReadOnlyDictionary<string, BossLocationSpawn>? templates = null, string[]? newZones = null)
+        Random? random = null, double raidSec = 0, IReadOnlyDictionary<string, BossLocationSpawn>? templates = null, string[]? newZones = null,
+        ISet<string>? bossPoints = null)
     {
         var rnd = random ?? new Random(1);
         if (cfg.Specials == null) return;
@@ -432,7 +457,7 @@ public static class RaidSpawnApplier
                 zones = own.SelectMany(e => (e.BossZone ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                     .Distinct(StringComparer.Ordinal).ToArray();
                 // 2.0.0: 원래 항목에 구역이 없으면(SPT 5.0 등대 로그 = 0%·구역 없음) 그 역할 본거지 구역, 없으면 이 맵 보스 구역.
-                if (zones.Length == 0) zones = HomeZones.GetValueOrDefault((mapId, role)) ?? newZones ?? [];
+                if (zones.Length == 0) zones = HomeFor(mapId, role, bossPoints) ?? newZones ?? [];
             }
             else if (templates != null && templates.TryGetValue(role, out var t)) { tpl = t; zones = newZones ?? []; }
             else continue;
