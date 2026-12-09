@@ -72,11 +72,13 @@ public static class DarkLabRaid
         var min = Math.Clamp(s.Min, 1, 6);
         var max = Math.Clamp(Math.Max(s.Max, min), 1, 6);
         var escorts = RaidSpawnApplier.Range(min - 1, max - 1);
+        var midTimes = new List<double>();
         for (var i = 0; i < groups; i++)
         {
             var time = i < start ? -1
                 : s.Bd.To > 0 ? RaidSpawnApplier.CurveTime(s.Bd.From, s.Bd.To, s.Bd.Curve ?? [1, 1, 1], rnd, raidSec)
                 : Math.Round(raidSec * (double)(i - start + 1) / (mid + 1));
+            if (time >= 0) midTimes.Add(time);
             var zone = zones[i % zones.Length];
             var baseEntry = orig.Count > 0 ? orig[i % orig.Count] : null;
             list.Add(baseEntry != null
@@ -107,10 +109,14 @@ public static class DarkLabRaid
                         BossChance = wedgeChance, BossEscortAmount = guards.ToString(), SptId = "gravity", BossZone = wedgePick ?? list[i].BossZone,
                         Time = s.WedgeT.To > 0 ? RaidSpawnApplier.CurveTime(s.WedgeT.From, s.WedgeT.To, s.WedgeT.Curve ?? [1, 1, 1], rnd, raidSec) : list[i].Time
                     };
-            wedgeNote = list.Any(IsWedge) ? L.T($"웨지 {wedgeChance:0}%·호위 {guards}", $"Wedge {wedgeChance:0}% +{guards}") : L.T("웨지 항목 없음", "no Wedge entry");
+            var wt = list.FirstOrDefault(IsWedge)?.Time;
+            var wtNote = wt is > 0 ? L.T($"·{wt:0}초", $" at {wt:0}s") : L.T("·시작", " at start");
+            wedgeNote = list.Any(IsWedge) ? L.T($"웨지 {wedgeChance:0}%·호위 {guards}{wtNote}", $"Wedge {wedgeChance:0}% +{guards}{wtNote}") : L.T("웨지 항목 없음", "no Wedge entry");
         }
-        return L.T($"블랙아웃 랩 (연구소): 블랙 디비전 {groups}무리(시작 {start}) {s.GroupChance:0}% {min}~{max}명, {wedgeNote}",
-            $"dark Lab: Black Division {groups} squads ({start} at start) {s.GroupChance:0}% x{min}-{max}, {wedgeNote}");
+        // 12-10 인게임 12차: 도중 무리·웨지가 몇 초로 정해졌는지 기록에 없어 '안 나옴'과 '아직 안 나옴'을 가를 수 없었음 → 시각을 적는다
+        var midNote = midTimes.Count == 0 ? "" : L.T($"(도중 {string.Join("·", midTimes.Order().Select(t => t.ToString("0")))}초)", $" (later at {string.Join(", ", midTimes.Order().Select(t => t.ToString("0")))}s)");
+        return L.T($"블랙아웃 랩 (연구소): 블랙 디비전 {groups}무리(시작 {start}){midNote} {s.GroupChance:0}% {min}~{max}명, {wedgeNote}",
+            $"dark Lab: Black Division {groups} squads ({start} at start){midNote} {s.GroupChance:0}% x{min}-{max}, {wedgeNote}");
     }
 
     private static bool IsBlackDiv(BossLocationSpawn e) => string.Equals(e.BossName, BlackDiv, StringComparison.OrdinalIgnoreCase);
