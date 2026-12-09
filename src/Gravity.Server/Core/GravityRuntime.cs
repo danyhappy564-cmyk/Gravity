@@ -179,7 +179,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         {
             case true:
                 return new RaidBuild(plan with { Groups = [], ScavWaves = [] }, info, null, null, 0, null,
-                    L.T("이벤트: ", "events: ") + Gravity.Events.EventRaid.InfectedNote(loc, cfg, id)) { Infected = true };
+                    L.T("이벤트: ", "events: ") + Gravity.Events.EventRaid.InfectedNote(loc, cfg, id, s, raidSec - simStart)) { Infected = true };
             case false:
                 infNote = Gravity.Events.EventRaid.NoInfectionLine(cfg, id);
                 break;
@@ -235,7 +235,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         // 1.0.6: 트리거 스폰(레버·탈출구·게임 이벤트) 조절은 BlackDiv 게이트·특수 봇 처리 뒤에 남은 항목에만.
         var trigChanged = RaidSpawnApplier.ApplyTriggers(loc, cfg, id, Detect.BlackDiv, new Random(s ^ 0x7A19));
         var (hw, xm, ny, af) = ActiveEvents();
-        var evNote = Gravity.Events.EventRaid.Apply(loc, cfg, id, s, hw, xm, ny, af);
+        var evNote = Gravity.Events.EventRaid.Apply(loc, cfg, id, s, hw, xm, ny, af, raidSec - simStart);
         if (infNote != null) evNote = evNote != null ? infNote + ", " + evNote[(evNote.IndexOf(':') + 2)..] : infNote;
         if (trigChanged > 0)
             evNote = (evNote != null ? evNote + " / " : "") + L.T($"트리거 스폰 {trigChanged}개 조절", $"adjusted {trigChanged} trigger spawns");
@@ -268,7 +268,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             // 2.0.0 정전 연구소: Gravity 맵 계획은 안 쓰고(레이더·PMC는 게임 정전판 그대로) 블랙 디비전·웨지 값만 설정대로.
             if (id == Gravity.Spawn.DarkLabRaid.MapId && cfg.DarkLab.On && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
             {
-                var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, (int)Math.Round(loc.EscapeTimeLimit * 60));
+                var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, (int)Math.Round(loc.EscapeTimeLimit * 60), seed ?? Random.Shared.Next(1, int.MaxValue));
                 // 2.0.0 스커지(Gravity 설정·연구소 켬): 정전판에도 원래 구역으로
                 if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, seed ?? Random.Shared.Next(1, int.MaxValue),
                         (int)Math.Round(loc.EscapeTimeLimit * 60), []) is { } scNote) note += " / " + scNote;
@@ -279,7 +279,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             // 2.0.0 할로윈 좀비판: 게임 좀비판 그대로(맵 계획 안 씀), 좀비 타길라 칸만.
             if (id is Gravity.Events.ZombieMapGate.FactoryEvent or Gravity.Events.ZombieMapGate.LabEvent && cfg.Events != null && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
             {
-                var note = Gravity.Events.ZombieMapGate.ApplyRaid(loc, cfg.Events);
+                var note = Gravity.Events.ZombieMapGate.ApplyRaid(loc, cfg.Events, seed ?? Random.Shared.Next(1, int.MaxValue), (int)Math.Round(loc.EscapeTimeLimit * 60));
                 info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
                 Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
                 return false;

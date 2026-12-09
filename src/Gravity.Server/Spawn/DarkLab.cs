@@ -9,7 +9,13 @@ namespace Gravity.Spawn;
 /// Chance = 연구소 판이 정전판이 될 확률(%). On 끔 또는 0 = 정전판 안 나옴(게임 원래대로).
 /// </summary>
 public sealed record DarkLabSettings(bool On = true, double Chance = 25, int Groups = 5, int Start = 3, double GroupChance = 100,
-    int Min = 2, int Max = 3, double WedgeChance = 100, int Guards = 3);
+    int Min = 2, int Max = 3, double WedgeChance = 100, int Guards = 3)
+{
+    /// <summary>2.0.0(#166) 도중 블랙 디비전 무리 시각 창·비중(To 0 = 판 길이를 고르게 나눔, 구역은 쓰지 않음).</summary>
+    public Gravity.Core.EventBotTime Bd { get; init; } = Gravity.Core.EventBotTime.None;
+    /// <summary>2.0.0(#166) 웨지 시각 창(To 0 = 원래 시각).</summary>
+    public Gravity.Core.EventBotTime WedgeT { get; init; } = Gravity.Core.EventBotTime.None;
+}
 
 /// <summary>
 /// 연구소 → 정전 연구소 바꾸기. 일반 연구소의 HighLevelLocationId가 laboratory_dark라서(GZ 고레벨판과 같은 장치, kb 11.26)
@@ -48,8 +54,9 @@ public static class DarkLabRaid
 
     /// <param name="raidSec">레이드 길이(초). 도중 무리는 이 길이를 (도중 수 + 1)로 나눈 시각마다.</param>
     /// <returns>로그 한 줄.</returns>
-    public static string Apply(LocationBase loc, DarkLabSettings s, int raidSec)
+    public static string Apply(LocationBase loc, DarkLabSettings s, int raidSec, int seed = 1)
     {
+        var rnd = new Random(seed ^ 0xDA4C);
         var list = loc.BossLocationSpawn ??= [];
         var orig = list.Where(IsBlackDiv).ToList();
         var zones = orig.Select(e => e.BossZone).Where(z => !string.IsNullOrEmpty(z)).Distinct().ToArray();
@@ -64,7 +71,9 @@ public static class DarkLabRaid
         var escorts = RaidSpawnApplier.Range(min - 1, max - 1);
         for (var i = 0; i < groups; i++)
         {
-            var time = i < start ? -1 : Math.Round(raidSec * (double)(i - start + 1) / (mid + 1));
+            var time = i < start ? -1
+                : s.Bd.To > 0 ? RaidSpawnApplier.CurveTime(s.Bd.From, s.Bd.To, s.Bd.Curve ?? [1, 1, 1], rnd, raidSec)
+                : Math.Round(raidSec * (double)(i - start + 1) / (mid + 1));
             var zone = zones[i % zones.Length];
             var baseEntry = orig.Count > 0 ? orig[i % orig.Count] : null;
             list.Add(baseEntry != null
@@ -89,7 +98,12 @@ public static class DarkLabRaid
         else
         {
             for (var i = 0; i < list.Count; i++)
-                if (IsWedge(list[i])) list[i] = list[i] with { BossChance = wedgeChance, BossEscortAmount = guards.ToString(), SptId = "gravity" };
+                if (IsWedge(list[i]))
+                    list[i] = list[i] with
+                    {
+                        BossChance = wedgeChance, BossEscortAmount = guards.ToString(), SptId = "gravity",
+                        Time = s.WedgeT.To > 0 ? RaidSpawnApplier.CurveTime(s.WedgeT.From, s.WedgeT.To, s.WedgeT.Curve ?? [1, 1, 1], rnd, raidSec) : list[i].Time
+                    };
             wedgeNote = list.Any(IsWedge) ? L.T($"웨지 {wedgeChance:0}%·호위 {guards}", $"Wedge {wedgeChance:0}% +{guards}") : L.T("웨지 항목 없음", "no Wedge entry");
         }
         return L.T($"정전 연구소: 블랙 디비전 {groups}무리(시작 {start}) {s.GroupChance:0}% {min}~{max}명, {wedgeNote}",

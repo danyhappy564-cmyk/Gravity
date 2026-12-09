@@ -82,6 +82,15 @@ public sealed record NearSettings(
     public string CustomDiff { get; init; } = "normal";
 }
 
+/// <summary>
+/// 2.0.0(#166) 이벤트 봇 시각·구역(관리 페이지 타임라인의 이벤트 보기). 확률은 따로(기존 칸).
+/// To 0 = 원래 시각, Curve = 시각 창 초반·중반·후반 비중(null = 고르게), Zones에 그 맵이 없으면 원래 구역.
+/// </summary>
+public sealed record EventBotTime(double From = 0, double To = 0, double[]? Curve = null, IReadOnlyDictionary<string, string[]>? Zones = null)
+{
+    public static readonly EventBotTime None = new();
+}
+
 /// <summary>시즌 이벤트(0.3). Mode: auto(날짜)·on(항상)·off. 확률은 %.</summary>
 public sealed record EventSettings(
     string Owner, bool Detect,
@@ -106,6 +115,10 @@ public sealed record EventSettings(
     public double ZLab { get; init; } = 25;
     /// <summary>2.0.0 좀비판 담당: auto(MapVariants 5.0판이 있으면 그쪽)·gravity·mapvariants.</summary>
     public string ZOwner { get; init; } = "auto";
+    /// <summary>2.0.0(#166) 산타 시각·구역(events.christmas.santaT).</summary>
+    public EventBotTime SantaT { get; init; } = EventBotTime.None;
+    /// <summary>2.0.0(#166) 좀비 타길라 시각·구역(events.halloween.ztagT) — 감염판·좀비판에서만.</summary>
+    public EventBotTime ZTagT { get; init; } = EventBotTime.None;
 }
 
 public sealed record InfSettings(double DelaySec, int Batch, double PmcShare, double Jitter);
@@ -449,7 +462,8 @@ public static partial class ConfigModel
             ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100),
             Scourge = r.Str("events.scourge.mode", "auto", modes),
             ZFactory = r.Num("events.halloween.zFactory", 25, 0, 100), ZLab = r.Num("events.halloween.zLab", 25, 0, 100),
-            ZOwner = r.Str("events.halloween.zOwner", "auto", "auto", "gravity", "mapvariants")
+            ZOwner = r.Str("events.halloween.zOwner", "auto", "auto", "gravity", "mapvariants"),
+            SantaT = ReadEventTime(r, "events.christmas.santaT."), ZTagT = ReadEventTime(r, "events.halloween.ztagT.")
         };
 
         FactionKind Kind(string p, double chance, int count, int min, int max, double tMin, double tMax)
@@ -536,6 +550,24 @@ public static partial class ConfigModel
             if (Math.Abs(m - 1) > 1e-9) d[id] = m;
         }
         return d;
+    }
+
+    /// <summary>2.0.0(#166) 이벤트 봇 시각 창(분)·비중·맵별 구역. 칸이 없으면 EventBotTime.None과 같은 값.</summary>
+    internal static EventBotTime ReadEventTime(Reader r, string p)
+    {
+        var from = r.Num(p + "from", 0, 0, 180);
+        var to = r.Num(p + "to", 0, 0, 180);
+        if (to > 0 && to < from) to = from;
+        var zones = new Dictionary<string, string[]>();
+        if (r.Node(p + "zones") is JsonObject zo)
+            foreach (var (k, v) in zo)
+                if (k.Length is > 0 and <= 40 && v is JsonArray za)
+                {
+                    var list = za.OfType<JsonValue>().Select(x => x.TryGetValue<string>(out var sv) ? sv : null)
+                        .Where(sv => sv is { Length: > 0 and <= 60 } && sv != "default").Select(sv => sv!).Distinct(StringComparer.Ordinal).ToArray();
+                    if (list.Length > 0) zones[k] = list;
+                }
+        return new EventBotTime(from, to, Curve(r, p + "curve."), zones.Count > 0 ? zones : null);
     }
 
     /// <summary>초반·중반·후반 배수(0~3). 칸이 하나도 없거나 모두 1이면 null(= 1.0.5와 같게 고르게).</summary>
@@ -712,7 +744,11 @@ public static partial class ConfigModel
         var min = (int)r.Num(p + "bd.min", d.Min, 1, 6);
         return new Gravity.Spawn.DarkLabSettings(r.Bool(p + "on", d.On), r.Num(p + "chance", d.Chance, 0, 100),
             (int)r.Num(p + "bd.groups", d.Groups, 0, 10), (int)r.Num(p + "bd.start", d.Start, 0, 10), r.Num(p + "bd.chance", d.GroupChance, 0, 100),
-            min, (int)Math.Max(min, r.Num(p + "bd.max", d.Max, 1, 6)), r.Num(p + "wedge.chance", d.WedgeChance, 0, 100), (int)r.Num(p + "wedge.guards", d.Guards, 0, 6));
+            min, (int)Math.Max(min, r.Num(p + "bd.max", d.Max, 1, 6)), r.Num(p + "wedge.chance", d.WedgeChance, 0, 100), (int)r.Num(p + "wedge.guards", d.Guards, 0, 6))
+        {
+            // 2.0.0(#166) 타임라인 블랙아웃 보기: 도중 무리 시각 창·비중, 웨지 시각 창(0/0 = 원래대로)
+            Bd = ReadEventTime(r, p + "bd."), WedgeT = ReadEventTime(r, p + "wedge.")
+        };
     }
 
     private static Gravity.Factions.ScourgeSettings ReadScourge(Reader r, Dictionary<string, bool> maps)
