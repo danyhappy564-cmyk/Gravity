@@ -1411,7 +1411,7 @@ function makeDefaults(){
     client:{preload:6,perFrame:1,perf:'balanced',pmcAnywhere:false},
     orbit:{extractRefillMode:'infinite',extractRefillCap:20,refillAfterExtract:true,nearAsGhost:false,respectTakeover:true,ghostCount:true},
     diag:{log:'summary',report:true,botLog:false},
-    eventsOwner:'auto',svmOwn:{boss:'gravity'},btr:{on:false,woods:{chance:100,min:180,max:360},streets:{chance:100,min:300,max:600},lighthouse:{chance:70,min:30,max:60}},triggers:{},lab:{blackoutLink:'boost',blackoutMult:3},compat:{otherPmc:'keep',lockWithQuestingBots:false,variantMods:[]},
+    eventsOwner:'auto',svmOwn:{boss:'gravity'},btr:{on:false,woods:{chance:100,min:180,max:360},streets:{chance:100,min:300,max:600},lighthouse:{chance:70,min:30,max:60}},triggers:{},lab:{blackoutLink:'boost',blackoutMult:3,dark:{on:true,chance:25,bd:{groups:5,start:3,chance:100,min:2,max:3},wedge:{chance:100,guards:3}}},compat:{otherPmc:'keep',lockWithQuestingBots:false,variantMods:[]},
     blacklist:{entries:[{id:'59e690b686f7746c9f75e848',bots:['scavs']},{id:'5c110624d174af029e69734c',bots:['all']},{id:'5c1d0efb86f7744baf2e7b7b',bots:['all']}],scavPenCap:40,blockDev:true,blockQuest:true},
     dev:{markers:false,zones:false,overlay:false,verbose:false},settingsVer:116,tierPreset:'auto',tierOwn:{},tierData:tierDataDefaults()};
 }
@@ -2577,11 +2577,27 @@ const spawnCommon={desc:T('모든 맵에 적용되는 기본 흐름입니다.','
       +`<button class="mini-btn" data-nav="tiers">${tr(T('장비 티어 · 봇 레벨 기준','Gear tiers · bot level rules'))} →</button>`);
   const labPmc=mid==='labyrinth'?card(T('미궁 PMC','Labyrinth PMCs'),sw('spawn.allowPmcLabyrinth',T('미궁에도 PMC 스폰','PMCs on the Labyrinth'),T('게임 기본은 미궁 이벤트로 나오는 PMC뿐입니다. 켜면 그 PMC 대신 시작 PMC·보충 PMC가 다른 맵처럼 나옵니다(미궁은 PMC 구역이 없어 게임 스폰 지점을 씁니다).','By default the Labyrinth only has the game’s event PMCs. On = starting and refill PMCs like other maps instead (uses game spawn points, since the Labyrinth has no PMC zones).'))
       +`<p class="small muted" style="margin:4px 0 0">${tr(state.spawn.allowPmcLabyrinth?T('지금: 미궁에 PMC가 나옵니다.','Now: PMCs spawn on the Labyrinth.'):T('지금: 미궁에 Gravity PMC가 나오지 않습니다(게임 기본 이벤트 PMC만).','Now: no Gravity PMCs on the Labyrinth (only the game’s event PMCs).'))}</p>`):'';
+  // 2.0.0 연구소 탭: 정전 연구소 설정은 공통 탭에 있다는 안내(맵 화면 칸 경로는 맵 쪽으로 바뀌므로 칸은 공통 탭에만).
+  const labDark=mid==='laboratory'?card(T('정전 연구소','Blackout Lab'),`<p class="small" style="margin:0 0 8px">${tr(state.lab.dark.on&&state.lab.dark.chance>0?fmt(tr(T('연구소 판의 {p}%가 게임 정전판(불 꺼짐·게이트 탈출만)이 됩니다. 정전판에는 이 탭의 연구소 설정이 쓰이지 않고 정전 연구소 설정만 쓰입니다.','{p}% of Lab raids load the game’s blackout Lab (lights off, gate exits only). This tab’s Lab settings do not apply there; only the Blackout Lab settings do.')),{p:state.lab.dark.chance}):T('지금은 정전 연구소가 나오지 않습니다.','Blackout Lab raids are off.'))}</p><button class="mini-btn" data-spawn-tab="all">${tr(T('정전 연구소 설정 (모든 맵 탭)','Blackout Lab settings (All maps tab)'))} →</button>`,{icon:'◐'}):'';
   // 1.1.0(#67) BTR: 원래 나오는 맵만(삼림·스트리트, 2.0.0 SPT 5.0 등대). 꺼짐 = SPT 값 그대로.
   const btrMaps=[['woods','Woods',T('삼림','Woods')],['streets','TarkovStreets',T('타르코프 스트리트','Streets of Tarkov')],['lighthouse','Lighthouse',T('등대','Lighthouse')]].filter(()=>!mid); // 공통 화면에만(맵 화면은 칸 경로가 맵 쪽으로 바뀜)
   const btrCard=btrMaps.length?card(T('BTR (삼림 · 스트리트 · 등대)','BTR (Woods · Streets · Lighthouse)'),sw('btr.on',T('Gravity가 BTR 빈도 정하기','Gravity sets BTR frequency'),T('끄면 SPT 원래 값(삼림 100%·3~6분, 스트리트 100%·5~10분, 등대 70%·30~60초)을 씁니다. BTR이 원래 나오는 세 맵만 바꾸고 다른 맵에는 넣지 않습니다.','Off = SPT values (Woods 100%, 3–6 min; Streets 100%, 5–10 min; Lighthouse 70%, 30–60 s). Only the three maps that have a BTR; never added elsewhere.'))+btrMaps.map(([k,,name])=>`<div class="cap" style="margin-top:8px">${tr(name)}</div>`+slider('btr.'+k+'.chance',T('나올 확률','Spawn chance'),T('레이드마다 BTR이 나올 확률입니다.','Chance the BTR appears each raid.'),{dis:!state.btr.on})+range('btr.'+k+'.min','btr.'+k+'.max',T('나오는 시각 (레이드 시작 뒤)','Appears at (after raid start)'),T('이 범위 안 무작위 시각에 나옵니다.','Appears at a random time in this range.'),{min:0,max:1800,step:30,unit:UI.sec,dis:!state.btr.on})).join(''),{icon:'⛟'}):'';
-  if(section){if(section==='shared')return shared+btrCard;const bodies={flow,scav,dist,hotspot,limits,near:P.near.render(mid,true)};return spawnCard(mid,section,bodies[section]||'');}
-  const controls=`<div class="grid g2">${labPmc}${spawnCard(mid,'flow',flow)}${spawnCard(mid,'scav',scav)}${spawnCard(mid,'dist',dist)}${spawnCard(mid,'hotspot',hotspot)}${mid&&tlEdit?'':spawnCard(mid,'limits',limits)}${spawnCard(mid,'near',P.near.render(mid,true))}${shared}${btrCard}</div>`;
+  // 2.0.0 정전 연구소: 연구소 판마다 확률로 게임 정전판(laboratory_dark). 블랙 디비전·웨지 값은 정전판에만.
+  const dk=state.lab.dark,dkOff=!dk.on;
+  const darkCard=!mid?card(T('정전 연구소','Blackout Lab'),sw('lab.dark.on',T('연구소 판이 정전판이 될 수 있음','Lab raids can be blackout raids'),T('켜면 연구소를 고를 때마다 아래 확률로 게임의 정전 연구소(불 꺼짐·엘리베이터와 환풍구 탈출 없음·주차장과 격납고 게이트만)로 들어갑니다. 들어가 봐야 압니다. 끄면 정전판이 나오지 않습니다(게임 원래대로).','On = each Lab raid has the chance below to load the game’s blackout Lab (lights off, no elevator or vent exits, only the parking and hangar gates). You find out when you load in. Off = no blackout raids (game default).'))
+      +slider('lab.dark.chance',T('정전 확률','Blackout chance'),T('연구소 판마다 따로 굴립니다. 다음 판은 레이드가 끝날 때(또는 게임을 켤 때) 미리 굴려 두므로, 바꾼 확률은 그다음 굴림부터 적용됩니다. 100 = 연구소는 늘 정전.','Rolled per Lab raid. The next raid is rolled when a raid ends (or when the game starts), so a changed chance applies from the following roll. 100 = the Lab is always dark.'),{dis:dkOff})
+      +`<div class="cap" style="margin-top:8px">${tr(T('정전판 블랙 디비전','Blackout Lab · Black Division'))}</div>`
+      +slider('lab.dark.bd.groups',T('무리 수','Squads'),T('정전판에 나오는 블랙 디비전 무리 수입니다. 게임 원래 값은 5무리입니다.','Black Division squads in the blackout Lab. Game default: 5.'),{min:0,max:10,unit:T('무리',' squads'),dis:dkOff})
+      +slider('lab.dark.bd.start',T('시작할 때 나오는 무리','Squads at raid start'),T('나머지 무리는 레이드 도중 고르게 나눈 시각에 나옵니다(35분 판에 도중 2무리면 약 12분·23분). 무리 수보다 크면 전부 시작할 때.','The rest arrive at evenly spread times during the raid (2 mid-raid squads in a 35-min raid: ~12 and ~23 min). Above the squad count = all at start.'),{min:0,max:10,unit:T('무리',' squads'),dis:dkOff})
+      +slider('lab.dark.bd.chance',T('무리마다 나올 확률','Chance per squad'),'',{dis:dkOff})
+      +range('lab.dark.bd.min','lab.dark.bd.max',T('무리 인원','Squad size'),T('무리마다 이 범위에서 인원이 정해집니다.','Each squad’s size is picked in this range.'),{min:1,max:6,unit:UI.ppl,dis:dkOff})
+      +`<div class="cap" style="margin-top:8px">${tr(T('정전판 웨지 (보스)','Blackout Lab · Wedge (boss)'))}</div>`
+      +slider('lab.dark.wedge.chance',T('웨지 나올 확률','Wedge chance'),T('0 = 정전판에 웨지가 나오지 않습니다.','0 = no Wedge in the blackout Lab.'),{dis:dkOff})
+      +slider('lab.dark.wedge.guards',T('웨지 호위 수','Wedge escorts'),'',{min:0,max:6,unit:UI.ppl,dis:dkOff||!(dk.wedge.chance>0)})
+      +`<div class="chips" style="margin-top:8px"><button class="mini-btn" data-act="darkLabReset" ${dkOff?'disabled':''}>${tr(T('정전판 원래 값으로','Blackout Lab defaults'))}</button></div>`
+      +`<p class="small muted" style="margin:6px 0 0">${tr(T('레이더·PMC 등 다른 봇은 게임 정전판 그대로입니다. 일반 연구소 설정은 정전판에 쓰이지 않습니다.','Raiders, PMCs and other bots stay as in the game’s blackout Lab. Normal Lab settings do not apply to it.'))}</p>`,{icon:'◐'}):'';
+  if(section){if(section==='shared')return shared+btrCard+darkCard;const bodies={flow,scav,dist,hotspot,limits,near:P.near.render(mid,true)};return spawnCard(mid,section,bodies[section]||'');}
+  const controls=`<div class="grid g2">${labPmc}${labDark}${spawnCard(mid,'flow',flow)}${spawnCard(mid,'scav',scav)}${spawnCard(mid,'dist',dist)}${spawnCard(mid,'hotspot',hotspot)}${mid&&tlEdit?'':spawnCard(mid,'limits',limits)}${spawnCard(mid,'near',P.near.render(mid,true))}${shared}${btrCard}${darkCard}</div>`;
   return controlsOnly?controls:header+controls+'</div>';
 }};
 
@@ -4636,6 +4652,7 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
     else{const pv={};STRICT.forEach(([q,v])=>{pv[q.slice(8)]=get(q);writeSetting(q,v);});w.strictPrev=pv;toast(tr(T('티어를 엄격하게 바꿨습니다','Tiers are now strict')));}rerender();}
   else if(a==='resetRole'){state.roles[roleSel]=roleDefaults(roleSel);rerender();}
   else if(a==='copyRole'){const grp=ROLE_GROUPS.find(([,l])=>l.some(x=>x[0]===roleSel))[1];grp.forEach(([id])=>{if(id!==roleSel)state.roles[id]=clone(state.roles[roleSel]);});toast(fmt(tr(T('{n}개 봇에 복사했습니다','Copied to {n} bots')),{n:grp.length-1}));rerender();}
+  else if(a==='darkLabReset'){[['bd.groups',5],['bd.start',3],['bd.chance',100],['bd.min',2],['bd.max',3],['wedge.chance',100],['wedge.guards',3]].forEach(([k,v])=>writeSetting('lab.dark.'+k,v));rerender();}
   else if(a==='curvePreset'){const pre=String(d.p||''),v=String(d.v||'').split(',').map(Number);if(!/^(specials\.(raiders|rogues)\.extraCurve|factions\.(ruaf|untar)\.patrol\.curve)\.$/.test(pre)||v.length!==3||v.some(x=>!(x>=0&&x<=3)))return;
     ['early','mid','late'].forEach((k,i)=>writeSetting(pre+k,v[i]));rerender();if(tlPopKey)openPop(tlPopKey,null,true);}
   else if(a==='scavwAdd'||a==='scavwDel'){const [mid,i]=String(d.v||'').split('|'),m=mapById(mid);if(!m)return;const o=state.maps[mid];if(!Array.isArray(o.scavList))o.scavList=[];const L=o.scavList,w=L[+i];
