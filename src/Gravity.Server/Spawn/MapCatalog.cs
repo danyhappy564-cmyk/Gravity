@@ -10,7 +10,8 @@ namespace Gravity.Spawn;
 public sealed record MapMeta(string Id, int RaidMin, int BotMax, int BasePmc, int BaseScav,
     string[] PmcZones, string[] ScavZones, Dictionary<string, double> Bosses, string[]? BossZones = null,
     bool HasVariant = false, string[]? OriginalPmcZones = null, string[]? OriginalScavZones = null,
-    Dictionary<string, double>? Roster = null, int SvmAddMin = 0, IReadOnlyList<SpawnEntry>? Entries = null);
+    Dictionary<string, double>? Roster = null, int SvmAddMin = 0, IReadOnlyList<SpawnEntry>? Entries = null,
+    string[]? ExtraZones = null, string[]? LairZones = null, string[]? OriginalExtraZones = null, string[]? OriginalLairZones = null);
 
 /// <summary>
 /// 1.0.6 웹 타임라인·트리거 카드용 원래 항목 하나(서버 시작 때 DB 값, 다른 모드가 넣은 것 포함).
@@ -71,7 +72,8 @@ public sealed class MapCatalog
         {
             var m = _meta[i];
             var original = OriginalInfoFor(m.Id);
-            _meta[i] = m with { HasVariant = active.Contains(m.Id), OriginalPmcZones = original?.PmcZones, OriginalScavZones = original?.ScavZones };
+            _meta[i] = m with { HasVariant = active.Contains(m.Id), OriginalPmcZones = original?.PmcZones, OriginalScavZones = original?.ScavZones,
+                OriginalExtraZones = original?.ExtraZones, OriginalLairZones = original?.LairZones };
         }
         return active;
     }
@@ -158,7 +160,7 @@ public sealed class MapCatalog
                 .ToDictionary(g => g.Key, g => g.Max(e => e.BossChance ?? 0), StringComparer.OrdinalIgnoreCase);
             if (b.Waves?.Any(w => w.WildSpawnType == WildSpawnType.marksman) == true) roster["marksman"] = 100;
             _meta.Add(new MapMeta(id, raidSec / 60, cap, basePmc, baseScav, pmcZones, scavZones, bosses, bossZones, Roster: roster,
-                Entries: EntriesOf(b.BossLocationSpawn)));
+                Entries: EntriesOf(b.BossLocationSpawn), ExtraZones: info.ExtraZones, LairZones: info.LairZones));
         }
     }
 
@@ -185,7 +187,9 @@ public sealed class MapCatalog
             var (refPmc, refScav40) = Reference.TryGetValue(id, out var rf) ? rf : (8, 16);
             basePmc = Math.Max(basePmc, refPmc);
             baseScav = Math.Max(baseScav, (int)Math.Round(refScav40 * raidSec / 60.0 / 40.0));
-            return (new MapInfo(id, Math.Max(1, basePmc), Math.Max(0, baseScav), raidSec, pmcZones, scavZones), basePmc, baseScav, raidSec, pmcZones, scavZones);
+            var extra = ExtraZonesOf(b, pmcZones, scavZones);
+            return (new MapInfo(id, Math.Max(1, basePmc), Math.Max(0, baseScav), raidSec, pmcZones, scavZones, extra, LairZonesOf(b, extra)),
+                basePmc, baseScav, raidSec, pmcZones, scavZones);
         }
     }
 
@@ -221,6 +225,28 @@ public sealed class MapCatalog
         if (keep.Length > 0) return keep;
         var open = Split([b.OpenZones]).Where(withPoints.Contains).ToArray();
         return open.Length > 0 ? open : waveZones;
+    }
+
+    /// <summary>
+    /// 2.0.0: 웹 PMC·스캐브 목록 밖이지만 클라 스캐브 보충(ScavDirector)이 고르는 구역 = 지점이 있는 저격 아닌 구역 − PMC − 스캐브.
+    /// 스캐브 웨이브에 없는 구역이라 바닐라 스캐브는 안 나오는 자리다(5.0 인터체인지 ZoneTagilla·ZoneBearCamp, 해안선 ZoneGateTower 등).
+    /// 웹에 보여야 끄거나 비중을 바꿀 수 있다(12-09 전수조사).
+    /// </summary>
+    internal static string[] ExtraZonesOf(LocationBase b, string[] pmc, string[] scav)
+    {
+        var known = new HashSet<string>(pmc.Concat(scav), StringComparer.Ordinal);
+        return (b.SpawnPointParams ?? [])
+            .Select(p => p.BotZoneName).Where(z => !string.IsNullOrWhiteSpace(z) && !known.Contains(z!)
+                && !z!.Contains("snipe", StringComparison.OrdinalIgnoreCase))
+            .Select(z => z!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>2.0.0: 숨은 구역 중 보스·경비 항목(PMC 아닌 BossLocationSpawn)이 쓰는 구역 = 보스 소굴. 스캐브 보충은 기본으로 끈다.</summary>
+    internal static string[] LairZonesOf(LocationBase b, string[] extra)
+    {
+        if (extra.Length == 0) return [];
+        var boss = Split((b.BossLocationSpawn ?? []).Where(e => !IsPmc(e) && e.SptId != "gravity").Select(e => e.BossZone)).ToHashSet(StringComparer.Ordinal);
+        return extra.Where(boss.Contains).ToArray();
     }
 
     // 맵별 기준 인원: (PMC 한 판, 스캐브 40분당). 웹 목업 MAPS 값과 같다.
