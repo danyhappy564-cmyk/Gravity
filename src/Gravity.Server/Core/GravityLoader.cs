@@ -130,6 +130,10 @@ public class GravityLoader(
                 logger.Info($"{GravityInfo.Tag} {L.T("RUAF 검문소 반경은 RUAF 값 그대로", "RUAF checkpoint radius left to RUAF")}: {Gravity.Factions.RuafLink.Status}");
         }
         new RaidStartPatch().Enable();
+        // 2.0.0 좀비판 담당 auto: MapVariants 5.0판(SPTushonka 참조)이 깔렸으면 좀비판 선택을 그쪽에 맡긴다.
+        if (GravityRuntime.Instance != null)
+            GravityRuntime.Instance.MapVariants50 = detect.MapVariants && Directory.GetDirectories(GravityBoot.ModsDir!)
+                .Where(d => Path.GetFileName(d).Contains("mapvariants", StringComparison.OrdinalIgnoreCase)).Any(Gravity.Events.EventControl.IsSpt50Build);
         new DarkLabPatch().Enable();
         GravityRuntime.Instance?.RollDarkLab(); // 서버 시작 직후 첫 목록도 설정을 따르게
 

@@ -259,6 +259,14 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
                 Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
                 return false; // 클라는 관리하지 않는 레이드로 받는다(레이드 시작 응답의 항목은 그대로 들어감)
             }
+            // 2.0.0 할로윈 좀비판: 게임 좀비판 그대로(맵 계획 안 씀), 좀비 타길라 칸만.
+            if (id is Gravity.Events.ZombieMapGate.FactoryEvent or Gravity.Events.ZombieMapGate.LabEvent && cfg.Events != null && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
+            {
+                var note = Gravity.Events.ZombieMapGate.ApplyRaid(loc, cfg.Events);
+                info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
+                Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
+                return false;
+            }
             if (SkipReason(cfg, id, current, abpsClient) is { } why) return Skip(id, why, gearNote);
             Catalog.TryGet(id, out var info);
             if (current != null && Catalog.InfoFor(id, current) is { } curInfo) info = curInfo;
@@ -452,9 +460,35 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var r = Gravity.Spawn.DarkLabGate.Roll(CurrentBase?.Invoke("laboratory"), CurrentBase?.Invoke(Gravity.Spawn.DarkLabRaid.MapId), s, Random.Shared);
             if (r != null && s.On && s.Chance > 0)
                 Verbose($"{GravityInfo.Tag} " + (r.Value ? L.T($"다음 연구소 판: 정전({s.Chance:0}%)", $"next Lab raid: blackout ({s.Chance:0}%)") : L.T($"다음 연구소 판: 평소({s.Chance:0}%)", $"next Lab raid: normal ({s.Chance:0}%)")));
+            RollZombieMaps(r == true);
             return r;
         }
         catch (Exception ex) { warn($"{GravityInfo.Tag} dark lab roll: {ex.Message}"); return null; }
+    }
+
+    /// <summary>2.0.0 MapVariants 5.0판이 깔렸는지(로더가 정함). 좀비판 담당 auto가 이것을 본다.</summary>
+    public bool MapVariants50 { get; set; }
+    /// <summary>웹 진단용: 지금 좀비판 담당(gravity·mapvariants)과 마지막 굴림.</summary>
+    public string ZombieOwner { get; private set; } = "gravity";
+    public (bool? Factory, bool? Lab) LastZombieRoll { get; private set; }
+
+    /// <summary>2.0.0 할로윈 좀비판(#164): 정전 굴림 다음에 공장·연구소 좀비판을 굴린다. 할로윈이 꺼졌거나 담당이 MapVariants면 원래대로.</summary>
+    private void RollZombieMaps(bool darkOn)
+    {
+        try
+        {
+            var ev = Store.Current.Events;
+            if (ev == null) return;
+            ZombieOwner = Gravity.Events.ZombieMapGate.ResolveOwner(ev.ZOwner, MapVariants50);
+            var active = ZombieOwner == "gravity" && ActiveEvents().Halloween && !Detect.SpawnLocked;
+            var r = Gravity.Events.ZombieMapGate.Roll(CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Factory), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.FactoryEvent),
+                CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Lab), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.LabEvent), ev.ZFactory, ev.ZLab, active, darkOn, Random.Shared);
+            LastZombieRoll = r;
+            if (active)
+                Verbose($"{GravityInfo.Tag} " + L.T($"다음 판 좀비판: 공장 {(r.Factory == true ? "좀비" : "평소")}({ev.ZFactory:0}%), 연구소 {(r.Lab == true ? "좀비" : darkOn ? "정전" : "평소")}({ev.ZLab:0}%)",
+                    $"next infected maps: Factory {(r.Factory == true ? "infected" : "normal")} ({ev.ZFactory:0}%), Lab {(r.Lab == true ? "infected" : darkOn ? "blackout" : "normal")} ({ev.ZLab:0}%)"));
+        }
+        catch (Exception ex) { warn($"{GravityInfo.Tag} infected map roll: {ex.Message}"); }
     }
 
     private bool Skip(string id, string why, string? gearNote = null)

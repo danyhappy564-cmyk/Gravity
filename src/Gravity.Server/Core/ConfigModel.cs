@@ -100,6 +100,12 @@ public sealed record EventSettings(
     /// <summary>2.0.0 스커지 이벤트(SPT 5.0 새 이벤트) 켜기: auto(날짜 10/16~10/20)·on·off. 퀘스트·퀘스트 아이템도 이것을 따른다.
     /// 무리 스폰(확률·호위·맵)은 팩션 화면(factions.scourge → GravityConfig.Scourge).</summary>
     public string Scourge { get; init; } = "auto";
+    /// <summary>2.0.0 할로윈 좀비판(#164): 공장을 고를 때 좀비판(factory_event)으로 들어갈 확률(%). 할로윈이 켜졌을 때만.</summary>
+    public double ZFactory { get; init; } = 25;
+    /// <summary>2.0.0 할로윈 좀비판(#164): 연구소를 고를 때 좀비판(laboratory_event)으로 들어갈 확률(%). 정전판을 먼저 굴린다.</summary>
+    public double ZLab { get; init; } = 25;
+    /// <summary>2.0.0 좀비판 담당: auto(MapVariants 5.0판이 있으면 그쪽)·gravity·mapvariants.</summary>
+    public string ZOwner { get; init; } = "auto";
 }
 
 public sealed record InfSettings(double DelaySec, int Batch, double PmcShare, double Jitter);
@@ -441,7 +447,9 @@ public static partial class ConfigModel
         {
             NewYearsDecor = r.Bool("events.newyears.fireworks", true), AprilBots = r.Bool("events.aprilfools.gnomes", true),
             ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100),
-            Scourge = r.Str("events.scourge.mode", "auto", modes)
+            Scourge = r.Str("events.scourge.mode", "auto", modes),
+            ZFactory = r.Num("events.halloween.zFactory", 25, 0, 100), ZLab = r.Num("events.halloween.zLab", 25, 0, 100),
+            ZOwner = r.Str("events.halloween.zOwner", "auto", "auto", "gravity", "mapvariants")
         };
 
         FactionKind Kind(string p, double chance, int count, int min, int max, double tMin, double tMax)
