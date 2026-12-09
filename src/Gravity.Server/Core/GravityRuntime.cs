@@ -207,6 +207,9 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             keepVanillaPmc: pmcWhy != null && id == "labyrinth");
         // 팩션을 보스보다 먼저: 되살린 연구소 게이트 레이더도 특수 봇 설정을 받게 한다.
         var facNote = Gravity.Factions.FactionRaid.Apply(loc, cfg, id, s, raidSec - simStart, Factions, Detect.Ruaf, Detect.BlackDiv, info.PmcZones, Detect.Untar);
+        // 2.0.0 스커지 무리(팩션 화면): 이벤트대로·Gravity 설정·끄기
+        if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, s, raidSec - simStart, info.PmcZones) is { } scNote)
+            facNote = (facNote != null ? facNote + " / " : "") + scNote;
         var gs = BotCfg?.GoonSpawnSystem;
         var goonsAway = GoonRotation.AwayHere(gs?.Enabled ?? false, gs?.LocationPool, id, loc);
         RaidSpawnApplier.ApplyBosses(loc, cfg, id, s, raidSec - simStart, Catalog.BossTemplates, Weekly, realRaid ? BossProgress : null, goonsAway);
@@ -247,6 +250,9 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             if (id == Gravity.Spawn.DarkLabRaid.MapId && cfg.DarkLab.On && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
             {
                 var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, (int)Math.Round(loc.EscapeTimeLimit * 60));
+                // 2.0.0 스커지(Gravity 설정·연구소 켬): 정전판에도 원래 구역으로
+                if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, seed ?? Random.Shared.Next(1, int.MaxValue),
+                        (int)Math.Round(loc.EscapeTimeLimit * 60), []) is { } scNote) note += " / " + scNote;
                 info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
                 Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
                 return false; // 클라는 관리하지 않는 레이드로 받는다(레이드 시작 응답의 항목은 그대로 들어감)

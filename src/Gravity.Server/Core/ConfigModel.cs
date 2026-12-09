@@ -97,12 +97,9 @@ public sealed record EventSettings(
     public string ZTagilla { get; init; } = "default";
     /// <summary>1.1.6 ZTagilla=set일 때 감염 판의 좀비 타길라 확률(%).</summary>
     public double ZTagillaChance { get; init; } = 25;
-    /// <summary>2.0.0 스커지(SPT 5.0 새 이벤트, 연구소 보스 bossScourgeEventLab + 호위): auto(날짜 10/16~10/20)·on·off.</summary>
+    /// <summary>2.0.0 스커지 이벤트(SPT 5.0 새 이벤트) 켜기: auto(날짜 10/16~10/20)·on·off. 퀘스트·퀘스트 아이템도 이것을 따른다.
+    /// 무리 스폰(확률·호위·맵)은 팩션 화면(factions.scourge → GravityConfig.Scourge).</summary>
     public string Scourge { get; init; } = "auto";
-    /// <summary>2.0.0 스커지 판의 보스 확률(%). 게임 값 100.</summary>
-    public double ScourgeChance { get; init; } = 100;
-    /// <summary>2.0.0 스커지 호위 수(0~4). 게임 값 4.</summary>
-    public int ScourgeEscort { get; init; } = 4;
 }
 
 public sealed record InfSettings(double DelaySec, int Batch, double PmcShare, double Jitter);
@@ -225,6 +222,8 @@ public sealed record GravityConfig(
     public Gravity.Spawn.BtrSettings Btr { get; init; } = new();
     /// <summary>2.0.0 정전 연구소(lab.dark.*): 연구소 판마다 확률로 게임 정전판, 정전판 블랙 디비전·웨지 값.</summary>
     public Gravity.Spawn.DarkLabSettings DarkLab { get; init; } = new();
+    /// <summary>2.0.0 스커지 무리(factions.scourge): 이벤트대로·Gravity 설정(맵·시각)·끄기.</summary>
+    public Gravity.Factions.ScourgeSettings Scourge { get; init; } = new();
     public Gravity.Spawn.BossDiffDist BossDiff { get; init; } = new();
     public bool SvmBossKeep { get; init; }
 
@@ -442,8 +441,7 @@ public static partial class ConfigModel
         {
             NewYearsDecor = r.Bool("events.newyears.fireworks", true), AprilBots = r.Bool("events.aprilfools.gnomes", true),
             ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100),
-            Scourge = r.Str("events.scourge.mode", "auto", modes), ScourgeChance = r.Num("events.scourge.chance", 100, 0, 100),
-            ScourgeEscort = (int)Math.Round(r.Num("events.scourge.escort", 4, 0, 4))
+            Scourge = r.Str("events.scourge.mode", "auto", modes)
         };
 
         FactionKind Kind(string p, double chance, int count, int min, int max, double tMin, double tMax)
@@ -503,6 +501,7 @@ public static partial class ConfigModel
             Btr = new Gravity.Spawn.BtrSettings(r.Bool("btr.on", false), Btr(r, "btr.woods.", Gravity.Spawn.BtrSettings.WoodsDefault), Btr(r, "btr.streets.", Gravity.Spawn.BtrSettings.StreetsDefault),
                 Btr(r, "btr.lighthouse.", Gravity.Spawn.BtrSettings.LighthouseDefault)),
             DarkLab = ReadDarkLab(r),
+            Scourge = ReadScourge(r, FacMaps("factions.scourge.maps")),
             ClientOpts = new ClientOptions((int)r.Num("client.perFrame", 1, 1, 5),
                 r.Num("settingsVer", 0, 0, 999) >= 110 ? (int)r.Num("client.preload", 6, 0, 20) : 0, r.Bool("client.pmcAnywhere", false),
                 r.Bool("dev.markers", false), r.Bool("dev.zones", false), r.Bool("dev.overlay", false), r.Bool("dev.verbose", false))
@@ -706,6 +705,15 @@ public static partial class ConfigModel
         return new Gravity.Spawn.DarkLabSettings(r.Bool(p + "on", d.On), r.Num(p + "chance", d.Chance, 0, 100),
             (int)r.Num(p + "bd.groups", d.Groups, 0, 10), (int)r.Num(p + "bd.start", d.Start, 0, 10), r.Num(p + "bd.chance", d.GroupChance, 0, 100),
             min, (int)Math.Max(min, r.Num(p + "bd.max", d.Max, 1, 6)), r.Num(p + "wedge.chance", d.WedgeChance, 0, 100), (int)r.Num(p + "wedge.guards", d.Guards, 0, 6));
+    }
+
+    private static Gravity.Factions.ScourgeSettings ReadScourge(Reader r, Dictionary<string, bool> maps)
+    {
+        const string p = "factions.scourge.";
+        var t0 = r.Num(p + "tMin", 10, 0, 100);
+        return new Gravity.Factions.ScourgeSettings(r.Str(p + "mode", "event", "event", "gravity", "off"), maps.Count > 0 ? maps : null,
+            r.Num(p + "chance", 100, 0, 100), (int)Math.Round(r.Num(p + "escort", 4, 0, 4)), r.Str(p + "style", "start", "start", "window"),
+            t0, Math.Max(t0, r.Num(p + "tMax", 40, 0, 100)));
     }
 
     private static Gravity.Spawn.BtrMap Btr(Reader r, string p, Gravity.Spawn.BtrMap d)
