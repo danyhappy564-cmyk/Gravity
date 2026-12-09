@@ -340,12 +340,18 @@ public static class RaidSpawnApplier
                 // 1.2.0: 비중대로 무리마다 하나를 고른다(바꿀 수 없는 역할 — 블랙 디비전 미설치 등 — 은 빼고 나머지 비중으로).
                 var pick = PickMixRole(rule.Mix, e, role, blackDivInstalled, rnd ?? Random.Shared);
                 if (pick != null && !string.Equals(pick, role, StringComparison.OrdinalIgnoreCase))
-                    n = n with { BossName = pick, BossEscortType = pick };
+                {
+                    var actual = BlackDivSwapRole(pick, blackDivInstalled);
+                    n = n with { BossName = actual, BossEscortType = actual };
+                }
             }
             else if (rule.Role.Length > 0 && !string.Equals(rule.Role, role, StringComparison.OrdinalIgnoreCase)
                 && CanSwapRole(e, role, rule.Role, blackDivInstalled)
                 && (rule.RolePct >= 100 || (rule.RolePct > 0 && (rnd ?? Random.Shared).NextDouble() * 100 < rule.RolePct)))
-                n = n with { BossName = rule.Role, BossEscortType = rule.Role };
+            {
+                var actual = BlackDivSwapRole(rule.Role, blackDivInstalled);
+                n = n with { BossName = actual, BossEscortType = actual };
+            }
             if (n == e) continue;
             list[i] = n;
             changed++;
@@ -370,11 +376,21 @@ public static class RaidSpawnApplier
         return cand[^1].Key;
     }
 
-    /// <summary>역할 바꾸기는 플레이어 조작 트리거(interactObject)의 레이더만, BlackDiv는 설치됐을 때만.</summary>
+    /// <summary>게임 기본 블랙 디비전(레이더형) 역할. BlackDiv 모드가 없을 때 레버 무리를 이것으로 바꾼다.</summary>
+    internal const string NativeBlackDiv = "pmcBotBlackDiv";
+
+    /// <summary>
+    /// 역할 바꾸기는 플레이어 조작 트리거(interactObject)의 레이더만. 블랙 디비전은 늘 고를 수 있다 —
+    /// BlackDiv 모드가 있으면 모드 역할(blackDivAssault), 없으면 게임 기본 역할(pmcBotBlackDiv)로 바뀐다(BlackDivSwapRole).
+    /// </summary>
     internal static bool CanSwapRole(BossLocationSpawn e, string from, string to, bool blackDivInstalled) =>
         string.Equals(e.TriggerName, "interactObject", StringComparison.OrdinalIgnoreCase)
         && string.Equals(from, "pmcBot", StringComparison.OrdinalIgnoreCase)
-        && (to is "exUsec" or "pmcBot" || (to == "blackDivAssault" && blackDivInstalled));
+        && to is "exUsec" or "pmcBot" or "blackDivAssault";
+
+    /// <summary>설정의 "블랙 디비전"(blackDivAssault) → 실제로 넣을 역할. 모드가 없으면 게임 기본 pmcBotBlackDiv.</summary>
+    internal static string BlackDivSwapRole(string role, bool blackDivInstalled) =>
+        role == "blackDivAssault" && !blackDivInstalled ? NativeBlackDiv : role;
 
     /// <summary>특수 봇 시각 창(분) → 게임 Time(초). 끝이 0이면 원래대로(-1 = 판 시작).</summary>
     internal static double SpecialTime(double from, double to, Random rnd, double raidSec, double original = -1)

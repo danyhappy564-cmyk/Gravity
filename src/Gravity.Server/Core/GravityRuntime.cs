@@ -343,7 +343,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             else if (ConfigModel.SpecialRoles.FirstOrDefault(kv => kv.Value == bn).Key is { } sid) specials.Add(sid);
             else if (Gravity.Factions.FactionRaid.RuafRoles.Contains(bn)) specials.Add("ruaf");
             else if (Gravity.Factions.FactionRaid.UntarRoles.Contains(bn)) specials.Add("untar");
-            else if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(bn)) specials.Add(bn.Equals("bossWedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv");
+            else if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(bn)) specials.Add(bn.Contains("Wedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv");
             else specials.Add(bn);
         }
         // 클라 스캐브 관리 조건은 ClientSettingsBuilder와 같다(연구소는 allowScavLab일 때만, 방식과 상관없이).
@@ -365,7 +365,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         if (special is not null) return special;
         if (Gravity.Factions.FactionRaid.RuafRoles.Contains(role)) return "ruaf";
         if (Gravity.Factions.FactionRaid.UntarRoles.Contains(role)) return "untar";
-        if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(role)) return role.Equals("bossWedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv";
+        if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(role)) return role.Contains("Wedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv";
         return role;
     }
 

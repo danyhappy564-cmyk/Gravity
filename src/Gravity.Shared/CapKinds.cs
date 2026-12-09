@@ -21,7 +21,9 @@ namespace Gravity.Shared
         private static readonly HashSet<string> Specials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "pmcBot", "exUsec", "sectantPriest", "sectantWarrior", "arenaFighterEvent", "arenaFighter",
               // 2.0.0 SPT 5.0: 등대 별장 로그(exUsecFree). 해안선 탑 경비(sentry)는 BTR 사수처럼 other(바닐라).
-              "exUsecFree" };
+              "exUsecFree",
+              // 2.0.0: 레버 무리를 바꿔 넣는 게임 기본 블랙 디비전(레이더형). 팩션 관리가 켜지면 팩션으로 먼저 센다.
+              "pmcBotBlackDiv" };
 
         private static readonly HashSet<string> Events = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {

@@ -1613,7 +1613,7 @@ function specLane(m){const r=mapRoster(m).items;return SPECIALS.flatMap(([id,n])
 function mapEntries(m){const meta=serverMeta&&(serverMeta.maps||[]).find(x=>x.id===m.id);return meta&&Array.isArray(meta.entries)?meta.entries:null;}
 const TL_OPEN_KEY='gravity.tlOpen';let tlOpen={};try{tlOpen=JSON.parse(localStorage.getItem(TL_OPEN_KEY)||'{}')||{};}catch(e){tlOpen={};}
 function tlToggle(id){tlOpen[id]=!tlOpen[id];try{localStorage.setItem(TL_OPEN_KEY,JSON.stringify(tlOpen));}catch(e){}}
-const ROLE_NAME={pmcBot:T('레이더','Raiders'),exUsec:T('로그','Rogues'),blackDivAssault:T('블랙 디비전','Black Division'),sectantPriest:T('컬티스트','Cultists'),arenaFighterEvent:T('블러드하운드','Bloodhounds'),
+const ROLE_NAME={pmcBot:T('레이더','Raiders'),exUsec:T('로그','Rogues'),blackDivAssault:T('블랙 디비전','Black Division'),pmcBotBlackDiv:T('블랙 디비전','Black Division'),sectantPriest:T('컬티스트','Cultists'),arenaFighterEvent:T('블러드하운드','Bloodhounds'),
   bossPartisan:T('파르티잔','Partisan'),bossBoarSniper:T('카반 저격수','Kaban snipers'),bossKillaAgro:T('킬라(미궁)','Killa (Labyrinth)'),tagillaHelperAgro:T('타길라 부하','Tagilla helpers')};
 const spawnRoleName=r=>ROLE_NAME[r]?tr(ROLE_NAME[r]):r;
 function trigLabel(id){const x=/^autoId_0*(\d+)_EXFIL$/.exec(id||'');if(x)return fmt(tr(T('탈출구 스위치 {n}','Exfil switch {n}')),{n:x[1]});if(/D2_LEVER/i.test(id))return tr(T('D2 레버','D2 lever'));
@@ -2827,7 +2827,7 @@ function trigRow(g,pre){const P1=`triggers.${g.mid}.${g.trig}.${g.role}.`,r=trig
 /** 12-06 피드백: 레버가 부르는 무리를 레이더·로그·블랙 디비전 중 확률로(무리마다 판 시작 때 굴림). 서버 TriggerRule.Mix.
     값이 아직 없으면 예전 role/rolePct에서 기본값을 만들고, 처음 움직일 때 세 칸을 함께 저장한다(data-init). */
 function trigMixCtl(P1,r){const base=P1+'mix',pct=typeof r.rolePct==='number'?r.rolePct:100,def=r.role?{pmcBot:100-pct,[r.role]:pct}:{pmcBot:100};
-  const parts=[['pmcBot',T('레이더 (원래)','Raiders (original)'),'#6ea8ff'],['exUsec',T('로그','Rogues'),'#a78bfa'],...(facInst('blackdiv')?[['blackDivAssault',T('블랙 디비전','Black Division'),'#e8b04b']]:[])];
+  const parts=[['pmcBot',T('레이더 (원래)','Raiders (original)'),'#6ea8ff'],['exUsec',T('로그','Rogues'),'#a78bfa'],['blackDivAssault',T('블랙 디비전','Black Division'),'#e8b04b']];
   const vals=parts.map(([k])=>{const v=get(base+'.'+k);return typeof v==='number'?v:(def[k]||0);}),sum=vals.reduce((a,b)=>a+b,0),label=T('레버가 부르는 무리 · 확률','Group the trigger calls · chances');
   parts.forEach(([k,l])=>reg(base+'.'+k,T(label.ko+' · '+l.ko,label.en+' · '+l.en)));
   const init=esc(JSON.stringify(Object.fromEntries(parts.map(([k],i)=>[base+'.'+k,vals[i]]))));

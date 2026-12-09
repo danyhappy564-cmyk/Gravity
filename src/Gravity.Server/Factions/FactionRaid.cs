@@ -26,7 +26,9 @@ public static class FactionRaid
     internal const string UntarLead = "bossuntarlead", UntarOfficer = "bossuntarofficer", UntarFollower = "followeruntar";
     internal static readonly string[] BlackDivRoles =
         ["blackDivLead", "blackDivAssault", "blackDivBreacher", "blackDivSupport", "bossWedge", "blackDivIb",
-         "848420", "848421", "848422", "848423", "848424", "848426"];
+         "848420", "848421", "848422", "848423", "848424", "848426",
+         // 게임 기본 블랙 디비전·웨지 역할
+         "pmcBotBlackDiv", "blackDivision", "bossBullyBlackDiv", "followerBullyBlackDiv", "bossWedgeLab", "followerWedgeLab"];
 
     /// <summary>
     /// 클라가 맵 상한을 셀 때 뺄 봇 역할(판정 41): "Gravity가 관리"이고 "PMC 동시 상한을 같이 씀"이 꺼진 팩션.
