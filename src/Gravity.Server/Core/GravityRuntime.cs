@@ -206,9 +206,11 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, Factions.SptPmc.GetValueOrDefault(id),
             keepVanillaPmc: pmcWhy != null && id == "labyrinth");
         // 팩션을 보스보다 먼저: 되살린 연구소 게이트 레이더도 특수 봇 설정을 받게 한다.
-        var facNote = Gravity.Factions.FactionRaid.Apply(loc, cfg, id, s, raidSec - simStart, Factions, Detect.Ruaf, Detect.BlackDiv, info.PmcZones, Detect.Untar);
+        // 2.0.0: 팩션·스커지 대체 구역은 보스 지점이 있는 PMC 구역만(보스형 봇은 Boss 지점에서만 나온다).
+        var bossPmcZones = MapCatalog.BossCapable(loc, info.PmcZones);
+        var facNote = Gravity.Factions.FactionRaid.Apply(loc, cfg, id, s, raidSec - simStart, Factions, Detect.Ruaf, Detect.BlackDiv, bossPmcZones, Detect.Untar);
         // 2.0.0 스커지 무리(팩션 화면): 이벤트대로·Gravity 설정·끄기
-        if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, s, raidSec - simStart, info.PmcZones) is { } scNote)
+        if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, s, raidSec - simStart, bossPmcZones) is { } scNote)
             facNote = (facNote != null ? facNote + " / " : "") + scNote;
         var gs = BotCfg?.GoonSpawnSystem;
         var goonsAway = GoonRotation.AwayHere(gs?.Enabled ?? false, gs?.LocationPool, id, loc);

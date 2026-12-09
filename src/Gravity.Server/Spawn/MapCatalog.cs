@@ -240,6 +240,19 @@ public sealed class MapCatalog
         return v.Count == 0 ? 0 : v.Average();
     }
 
+    /// <summary>
+    /// 2.0.0: 보스형 항목(팩션 대체 구역·스커지)에 쓸 구역 = 보스(Boss) 분류 스폰 지점이 있는 구역만. 게임은 보스형 항목을
+    /// Boss 지점에서만 내보내고, 없으면 오류를 남기고 아무 지점에서나 내보낸다(등대 Zone_LongRoad 등). 남는 게 없으면 원래 목록.
+    /// </summary>
+    internal static string[] BossCapable(LocationBase b, string[] zones)
+    {
+        var withBoss = (b.SpawnPointParams ?? [])
+            .Where(p => !string.IsNullOrWhiteSpace(p.BotZoneName) && p.Categories?.Contains("Boss") == true)
+            .Select(p => p.BotZoneName!).ToHashSet(StringComparer.Ordinal);
+        var keep = zones.Where(withBoss.Contains).ToArray();
+        return keep.Length > 0 ? keep : zones;
+    }
+
     internal static string[] Split(IEnumerable<string?> lists) =>
         lists.Where(s => !string.IsNullOrWhiteSpace(s))
             .SelectMany(s => s!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
