@@ -177,6 +177,8 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
         {
             GravityBoot.Ensure(modHelper);
             var det = GravityBoot.Detect!;
+            // 2.0.0(#166) 타임라인 이벤트 보기용 원래 값(이벤트 설정을 고치기 전에)
+            try { EventBotsMeta.Capture(seasonal); } catch (Exception ex) { logger.Warning($"{GravityInfo.Tag} event bots meta: {ex.Message}"); }
             // SPT 버그 우회는 담당·스폰 잠금과 상관없이(빠진 칸만 채움, 이미 고쳐진 SPT에서는 아무것도 안 함)
             if (EventControl.FixEventBotMapping(seasonal) is { Count: > 0 } fixedRoles)
                 logger.Info($"{GravityInfo.Tag} {L.T("스커지 봇 생성 오류 우회(SPT 이벤트 역할 표에 추가)", "Scourge bot generation fix (added to SPT event role table)")}: {string.Join(", ", fixedRoles)}");

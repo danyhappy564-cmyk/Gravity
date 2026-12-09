@@ -98,7 +98,8 @@ public class GravityWeb : IHttpListener
                                 svm = Gravity.Events.GravityEventLoader.Svm,
                                 applied = Gravity.Events.GravityEventLoader.Applied,
                                 active = Gravity.Events.GravityEventLoader.ActiveNow(),
-                                zombie = new { owner = rt.ZombieOwner, mapVariants50 = rt.MapVariants50, factory = rt.LastZombieRoll.Factory, lab = rt.LastZombieRoll.Lab }
+                                zombie = new { owner = rt.ZombieOwner, mapVariants50 = rt.MapVariants50, factory = rt.LastZombieRoll.Factory, lab = rt.LastZombieRoll.Lab },
+                                bots = Gravity.Events.EventBotsMeta.Build(rt.CurrentBase)
                             },
                             factions = new
                             {
