@@ -15,6 +15,48 @@ public static class EventRaid
     public static readonly HashSet<string> AprilBosses = new(StringComparer.OrdinalIgnoreCase)
         { "peacefullZryachiyEvent", "ravangeZryachiyEvent", "sectactPriestEvent", "sectantPredvestnik", "gifter" };
 
+    /// <summary>이 맵 감염판 확률(%): 특수 봇 '감염자'가 켜져 있으면 그 맵 값(1.0 호환), 아니면 이벤트 탭 값.</summary>
+    public static double InfectionChance(GravityConfig cfg, string mapId)
+    {
+        var inf = cfg.Specials?.GetValueOrDefault("infected");
+        return inf is { On: true } ? inf.Chance.GetValueOrDefault(mapId, 0) : cfg.Events?.Zombies ?? 0;
+    }
+
+    /// <summary>
+    /// 2.0.0(#166) 이번 판이 감염판인지 굴린다. 감염 칸이 없거나(할로윈 꺼짐·감염 0 맵) 이벤트 설정이 없으면 null.
+    /// true = 감염판(복제본은 그대로 — 호출 쪽이 게임 기본 스폰으로 넘긴다). false = 감염 없음으로 바꿔 둠(감염 비율 0·감염자 항목 확률 0).
+    /// 같은 복제본에 다시 부르면 감염 비율이 이미 0이라 null(두 번 굴리지 않음).
+    /// </summary>
+    public static bool? RollInfection(LocationBase loc, GravityConfig cfg, string mapId, int seed)
+    {
+        var h = loc.Events?.Halloween2024;
+        if (cfg.Events == null || h is not { InfectionPercentage: > 0 }) return null;
+        var rnd = new Random(seed ^ 0xE7E47);
+        if (rnd.NextDouble() * 100 < InfectionChance(cfg, mapId)) return true;
+        h.InfectionPercentage = 0;
+        foreach (var b in loc.BossLocationSpawn ?? [])
+            if (b.BossName?.StartsWith("infected", StringComparison.OrdinalIgnoreCase) == true) b.BossChance = 0;
+        return false;
+    }
+
+    /// <summary>감염판에 Gravity가 바꾸는 것: 좀비 타길라 칸만(1.1.6). 로그 한 줄.</summary>
+    public static string InfectedNote(LocationBase loc, GravityConfig cfg, string mapId)
+    {
+        var ev = cfg.Events!;
+        var pct = loc.Events?.Halloween2024?.InfectionPercentage ?? 0;
+        if (ev.ZTagilla != "default")
+            foreach (var b in loc.BossLocationSpawn ?? [])
+                if (string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase))
+                    b.BossChance = ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance;
+        return L.T($"감염 판(비율 {pct:0}%)", $"infected raid ({pct:0}%)");
+    }
+
+    private static string NoInfectionNote(GravityConfig cfg, string mapId) =>
+        L.T($"감염 없음(확률 {InfectionChance(cfg, mapId):0}%)", $"no infection (chance {InfectionChance(cfg, mapId):0}%)");
+
+    /// <summary>감염 없음 로그 한 줄(BuildRaid가 먼저 굴렸을 때 붙임).</summary>
+    public static string NoInfectionLine(GravityConfig cfg, string mapId) => L.T("이벤트: ", "events: ") + NoInfectionNote(cfg, mapId);
+
     /// <param name="halloween">할로윈 또는 만우절이 켜짐(밤 컬티스트 의식이 들어감)</param>
     /// <param name="christmas">크리스마스·새해 또는 만우절이 켜짐(산타가 들어감)</param>
     /// <param name="newYearOnly">새해만 켜짐: 장식 칸을 끄면 춤추는 트리(호로보드) 확률 0(평소 DB 값)</param>
@@ -25,30 +67,8 @@ public static class EventRaid
         var ev = cfg.Events;
         if (ev == null) return null;
         var notes = new List<string>();
-        var rnd = new Random(seed ^ 0xE7E47);
-
-        var h = loc.Events?.Halloween2024;
-        if (h is { InfectionPercentage: > 0 })
-        {
-            var inf = cfg.Specials?.GetValueOrDefault("infected");
-            double chance = inf is { On: true } ? inf.Chance.GetValueOrDefault(mapId, 0) : ev.Zombies;
-            if (rnd.NextDouble() * 100 < chance)
-            {
-                notes.Add(L.T($"감염 판(비율 {h.InfectionPercentage:0}%)", $"infected raid ({h.InfectionPercentage:0}%)"));
-                // 1.1.6 좀비 타길라: 감염 판에서만 웹 값(default면 게임 확률 그대로)
-                if (ev.ZTagilla != "default")
-                    foreach (var b in loc.BossLocationSpawn ?? [])
-                        if (string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase))
-                            b.BossChance = ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance;
-            }
-            else
-            {
-                h.InfectionPercentage = 0;
-                foreach (var b in loc.BossLocationSpawn ?? [])
-                    if (b.BossName?.StartsWith("infected", StringComparison.OrdinalIgnoreCase) == true) b.BossChance = 0;
-                notes.Add(L.T($"감염 없음(확률 {chance:0}%)", $"no infection (chance {chance:0}%)"));
-            }
-        }
+        if (RollInfection(loc, cfg, mapId, seed) is { } infected)
+            notes.Add(infected ? InfectedNote(loc, cfg, mapId) : NoInfectionNote(cfg, mapId));
 
         if (newYearOnly && !ev.NewYearsDecor && loc.Events?.Khorovod is { Chance: > 0 } kh)
         {

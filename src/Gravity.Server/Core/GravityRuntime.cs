@@ -156,7 +156,11 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     }
 
     /// <summary>한 판 계산 결과(복제본에 이미 적용됨).</summary>
-    public sealed record RaidBuild(SpawnPlan Plan, MapInfo Info, string? PmcWhy, string? ScavNote, int OtherPmc, string? FacNote, string? EvNote);
+    public sealed record RaidBuild(SpawnPlan Plan, MapInfo Info, string? PmcWhy, string? ScavNote, int OtherPmc, string? FacNote, string? EvNote)
+    {
+        /// <summary>2.0.0(#166) 할로윈 감염판: 복제본에 Gravity 계획을 넣지 않았다(게임 기본 스폰). 좀비 타길라 칸만 바뀜.</summary>
+        public bool Infected { get; init; }
+    }
 
     /// <summary>
     /// 복제본 loc에 스폰 계획·팩션·보스·이벤트를 적용한다(바깥 상태는 안 바꿈 — 레이드와 개발 페이지 시뮬레이션이 같이 쓴다).
@@ -168,6 +172,18 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     public RaidBuild BuildRaid(string id, LocationBase loc, GravityConfig cfg, MapInfo info, int raidSec, int simStart, int s, bool hasClient, bool scavRaid, bool realRaid = false)
     {
         var plan = SpawnPlanner.Plan(cfg, info, raidSec, simStart, s, clientAliveCap: hasClient);
+        // 2.0.0(#166) 할로윈 감염판은 게임 기본 스폰 그대로(좀비는 게임이 판 중에 봇 자리에서 만든다 — Gravity 계획·상한이 자리를 먼저 채우면 좀비가 줄어듦).
+        // 감염판인지 먼저 굴리고, 걸리면 좀비 타길라 칸만 바꾸고 끝. 안 걸리면 감염을 꺼 둔 채 평소 계획(EventRaid.Apply는 다시 굴리지 않음).
+        string? infNote = null;
+        switch (Gravity.Events.EventRaid.RollInfection(loc, cfg, id, s))
+        {
+            case true:
+                return new RaidBuild(plan with { Groups = [], ScavWaves = [] }, info, null, null, 0, null,
+                    L.T("이벤트: ", "events: ") + Gravity.Events.EventRaid.InfectedNote(loc, cfg, id)) { Infected = true };
+            case false:
+                infNote = Gravity.Events.EventRaid.NoInfectionLine(cfg, id);
+                break;
+        }
         // 스캐브: 클라 플러그인이 없으면 바닐라 그대로(웨이브 밖 자동 스폰이 있어 웨이브만 바꿔서는 통제가 안 된다).
         // 클라가 있으면 시작 스캐브(설정한 지연 시각의 묶음)만 서버가 넣고 이후는 클라의 ScavDirector가 맡는다.
         plan = plan with { ScavWaves = hasClient && cfg.MapFor(id).StartScav ? plan.ScavWaves.Where(w => w.IsStart).ToList() : [] };
@@ -220,6 +236,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         var trigChanged = RaidSpawnApplier.ApplyTriggers(loc, cfg, id, Detect.BlackDiv, new Random(s ^ 0x7A19));
         var (hw, xm, ny, af) = ActiveEvents();
         var evNote = Gravity.Events.EventRaid.Apply(loc, cfg, id, s, hw, xm, ny, af);
+        if (infNote != null) evNote = evNote != null ? infNote + ", " + evNote[(evNote.IndexOf(':') + 2)..] : infNote;
         if (trigChanged > 0)
             evNote = (evNote != null ? evNote + " / " : "") + L.T($"트리거 스폰 {trigChanged}개 조절", $"adjusted {trigChanged} trigger spawns");
         // 1.0.6 진단: Gravity가 넣은 특수 봇 무리(추가 스폰·원래 없는 맵 복제) 수
@@ -278,6 +295,15 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60) + simStart; // 5.0: double? → double
             var s = seed ?? Random.Shared.Next(1, int.MaxValue);
             var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true);
+            if (b.Infected)
+            {
+                // 감염판: 관리하지 않는 레이드(정전·좀비판과 같은 길). 클라는 게임 기본 스폰으로 받는다.
+                Gravity.Spawn.BtrControl.Apply(BtrTable, cfg.Btr); // BTR은 봇 상한과 상관없어 감염판에도 설정대로
+                var inNote = b.EvNote + L.T(" / 게임 기본 스폰", " / game default spawns");
+                info_($"{GravityInfo.Tag} {id}: {inNote}" + (gearNote != null ? " / " + gearNote : ""));
+                Last = new LastRaid(DateTime.Now, $"{id}: {inNote}", null, null);
+                return false;
+            }
             if (Detect.Ruaf) Gravity.Factions.RuafLink.ApplyRadius(cfg.Ruaf is { Managed: true } ru ? ru.CheckpointRadius : 0);
             // 1.1.0(#67) BTR: 레이드 시작 응답이 이 표를 그대로 싣는다(삼림·스트리트·등대).
             Gravity.Spawn.BtrControl.Apply(BtrTable, cfg.Btr);
