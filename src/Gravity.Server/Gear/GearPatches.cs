@@ -479,12 +479,13 @@ public class GearBotPatch : AbstractPatch
     }
 
     /// <summary>장비 기록 한 줄: 역할 티어 레벨 주무기 방탄 최고 등급(조끼·리그·헬멧·판), 방탄복(조끼 또는 방탄 리그)·헤드셋·앞뒤판 있음(O/-), 옷 출처(상의/하의, 1.0.5), 조준경·부품 수(1.0.9), 머리 칸 장비 있음(1.1.0 #68).</summary>
-    internal static string BotLine(GearPick pick, BotBase bot, GearItems? items = null)
+    internal static string BotLine(GearPick pick, BotBase bot, GearItems? items = null, IReadOnlyDictionary<MongoId, TemplateItem>? tpls = null)
     {
         items ??= GearRuntime.Items;
+        tpls ??= GearRuntime.Templates;
         string? weapon = null, weaponItem = null;
         double armor = 0;
-        bool vest = false, ear = false, plate = false;
+        bool vest = false, ear = false, plate = false, helmEar = false;
         string head = "-"; string? headId = null;
         foreach (var it in bot.Inventory?.Items ?? [])
         {
@@ -494,6 +495,8 @@ public class GearBotPatch : AbstractPatch
             if (info is { ArmorClass: > 0 }) armor = Math.Max(armor, info.ArmorClass);
             if (it.SlotId == "ArmorVest" || (it.SlotId == "TacticalVest" && info is { ArmorClass: > 0 })) vest = true;
             if (it.SlotId == "Earpiece") ear = true;
+            // 1.2.2 #151: 헬멧에 단 헤드셋(RAC·ComTac V/VI)은 귀 칸을 막지만 헤드셋이다 → Oh
+            if (it.SlotId?.StartsWith("mod_equipment", StringComparison.OrdinalIgnoreCase) == true && tpls?.GetValueOrDefault(it.Template)?.Properties?.BlocksEarpiece == true) helmEar = true;
             if (it.SlotId == "Headwear") { headId = it.Id.ToString(); head = info is { ArmorClass: > 0 } ? "O" : "c"; } // O=방탄 헬멧, c=모자 등
             if (string.Equals(it.SlotId, "front_plate", StringComparison.OrdinalIgnoreCase) || string.Equals(it.SlotId, "back_plate", StringComparison.OrdinalIgnoreCase)) plate = true;
         }
@@ -509,11 +512,26 @@ public class GearBotPatch : AbstractPatch
             : (items.ClothingLevel.TryGetValue(m.ToString(), out var lv) ? "vanilla Lv" + lv : "vanilla") : "-";
         string On(bool b) => b ? "O" : "-";
         return $"{pick.RoleId}\tT{pick.Tier + 1}\tLv{bot.Info?.Level ?? 0}\t{wname}\t{L.T("방탄", "armor")} {armor:0}"
-            + $"\t{L.T("방탄복", "vest")} {On(vest)}\t{L.T("헤드셋", "ear")} {On(ear)}\t{L.T("앞뒤판", "plate")} {On(plate)}"
+            + $"\t{L.T("방탄복", "vest")} {On(vest)}\t{L.T("헤드셋", "ear")} {(ear ? "O" : helmEar ? "Oh" : "-")}\t{L.T("앞뒤판", "plate")} {On(plate)}"
             + $"\t{L.T("옷", "outfit")} {Src(bot.Customization?.Body)}/{Src(bot.Customization?.Feet)}"
             + $"\t{L.T("조준경", "scope")} {On(scope)}\t{L.T("부품", "parts")} {parts}"
             + $"\t{L.T("머리", "head")} {head}"
-            + Belt(bot, items);
+            + Belt(bot, items)
+            + (ear || helmEar ? "" : EarDiag(pick, bot, tpls));
+    }
+
+    /// <summary>
+    /// 1.2.2 #151 진단: 헤드셋이 없는 봇만 — 머리·얼굴 칸 장비가 헤드셋을 막는지(BlocksEarpiece)와 Gravity 표의 헤드셋 확률.
+    /// 레이드 기록(86명 66%, 기대 ~79%)과 견본 API(T5 70%)가 달라 어느 쪽 탓인지 가르려고 남긴다.
+    /// </summary>
+    internal static string EarDiag(GearPick pick, BotBase bot, IReadOnlyDictionary<MongoId, TemplateItem>? tpls)
+    {
+        var items = bot.Inventory?.Items ?? [];
+        // SPT는 장착된 모든 아이템(헬멧 부품 포함)의 BlocksEarpiece를 본다(BotGeneratorHelper.IsItemIncompatibleWithCurrentItems).
+        bool blocked = tpls != null && items.Any(i => i.SlotId != "Earpiece" && tpls.GetValueOrDefault(i.Template)?.Properties?.BlocksEarpiece == true);
+        var table = GearRuntime.Active()?.TableFor(pick.RoleId, pick.Tier);
+        var chance = table != null && table.Chance.TryGetValue("earpiece", out var c) ? c.ToString("0") : "spt";
+        return $"\t{L.T("헤드셋없음", "noEar")} {(blocked ? L.T("머리장비가막음", "blockedByHead") : L.T("확률", "roll"))} {chance}%";
     }
 
     private static (int Parts, bool Scope) WeaponParts(IEnumerable<SPTarkov.Server.Core.Models.Eft.Common.Tables.Item>? all, string? weaponItem, GearItems items)
