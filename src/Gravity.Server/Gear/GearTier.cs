@@ -102,6 +102,7 @@ public static class GearTier
         var r = (sptRole ?? "").ToLowerInvariant();
         if (r.StartsWith("ruaf")) return "ruaf";
         if (r == "blackdivib") return "wedge";
+        if (r == "blackdivision") return null; // 2.0.0: 게임 기본 블랙 디비전(5.0)은 게임 장비 그대로 — 모드 표(blackDivAssault 등)로 보내지 않는다
         if (r.StartsWith("blackdiv")) return "blackdiv";
         if (r.StartsWith("infected")) return null; // 1.1.6: 감염자(이벤트 좀비)는 장비를 건드리지 않는다
         if (r.StartsWith("sectant")) return r switch // 1.1.6 #106 컬티스트를 갈래마다 따로
@@ -135,9 +136,9 @@ public static class GearTier
             "followerkojaniy" => "f_shturman",
             "followerzryachiy" => "f_zryachiy",
             "pmcbot" => "raider",
-            "exusec" => "rogue",
+            "exusec" or "exusecfree" => "rogue", // 2.0.0: 5.0 등대 로그 무리는 exUsecFree
             "arenafighter" or "arenafighterevent" => "bloodhound",
-            "bosswedge" => "wedge",
+            // 2.0.0: bossWedge는 5.0 게임 기본 웨지(쇄빙선) — 모드 웨지 표(blackDivIb)로 보내지 않는다
             _ => null
         };
     }
