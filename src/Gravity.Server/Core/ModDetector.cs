@@ -70,7 +70,7 @@ public static class ModDetector
 
     internal static readonly (string Key, string Label, string[] Maps)[] VariantMods =
     [
-        // 2.0.0: Manimal 백포트(인터체인지·등대·연구소)·fumscustoms(1.3 세관)는 SPT 5.0(EFT 1.3)에 이미 들어간 맵이라 5.0판이 나오지 않는다 → 목록에서 뺐다.
+        // 2.0.0: Manimal 백포트(인터체인지·등대·랩 (연구소))·fumscustoms(1.3 세관)는 SPT 5.0(EFT 1.3)에 이미 들어간 맵이라 5.0판이 나오지 않는다 → 목록에서 뺐다.
         ("factoryclassic", "FactoryClassic", ["factory4_day", "factory4_night"]),
         // 1.1.0: 세관 클래식(LennoxP90-CustomsClassic, MapVariants 1.1.0+). 클래식 판의 보스는 그 모드 config/bosses.json이 맡는다(VariantBossOwners).
         ("customsclassic", "CustomsClassic", ["bigmap"]),

@@ -5,8 +5,8 @@ using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 namespace Gravity.Spawn;
 
 /// <summary>
-/// 정전 연구소(lab.dark.*). 처음 값 = 게임 정전판(laboratory_dark) 원래 값: 블랙 디비전 5무리(시작 3)·100%·2~3명, 웨지 100%·호위 3.
-/// Chance = 연구소 판이 정전판이 될 확률(%). On 끔 또는 0 = 정전판 안 나옴(게임 원래대로).
+/// 블랙아웃 랩 (연구소)(lab.dark.*). 처음 값 = 게임 블랙아웃판(laboratory_dark) 원래 값: 블랙 디비전 5무리(시작 3)·100%·2~3명, 웨지 100%·호위 3.
+/// Chance = 랩 (연구소) 판이 블랙아웃판이 될 확률(%). On 끔 또는 0 = 블랙아웃판 안 나옴(게임 원래대로).
 /// </summary>
 public sealed record DarkLabSettings(bool On = true, double Chance = 25, int Groups = 5, int Start = 3, double GroupChance = 100,
     int Min = 2, int Max = 3, double WedgeChance = 100, int Guards = 3)
@@ -18,8 +18,8 @@ public sealed record DarkLabSettings(bool On = true, double Chance = 25, int Gro
 }
 
 /// <summary>
-/// 연구소 → 정전 연구소 바꾸기. 일반 연구소의 HighLevelLocationId가 laboratory_dark라서(GZ 고레벨판과 같은 장치, kb 11.26)
-/// 클라는 연구소를 고를 때 레벨이 연구소 RequiredPlayerLevelMax를 넘으면 정전판으로 들어간다. 원래 값(99·100)이면 SPT에선 안 나온다.
+/// 랩 (연구소) → 블랙아웃 랩 바꾸기. 일반 랩의 HighLevelLocationId가 laboratory_dark라서(GZ 고레벨판과 같은 장치, kb 11.26)
+/// 클라는 랩 (연구소)을 고를 때 레벨이 랩 RequiredPlayerLevelMax를 넘으면 블랙아웃판으로 들어간다. 원래 값(99·100)이면 SPT에선 안 나온다.
 /// 클라가 레이드가 끝날 때마다 맵 목록을 다시 받으므로, 목록을 만들기 전에 굴려 두 칸을 바꾼다.
 /// </summary>
 public static class DarkLabGate
@@ -27,7 +27,7 @@ public static class DarkLabGate
     private static int? _labMax, _darkMin;
     private static readonly object Lock = new();
 
-    /// <summary>이번 목록의 정전 여부. 두 맵 자료 중 하나라도 없으면 아무것도 안 하고 null.</summary>
+    /// <summary>이번 목록의 블랙아웃 여부. 두 맵 자료 중 하나라도 없으면 아무것도 안 하고 null.</summary>
     public static bool? Roll(LocationBase? lab, LocationBase? dark, DarkLabSettings s, Random rnd)
     {
         if (lab == null || dark == null) return null;
@@ -46,7 +46,7 @@ public static class DarkLabGate
     internal static void Forget() { lock (Lock) { _labMax = null; _darkMin = null; } }
 }
 
-/// <summary>정전판 레이드 복제본의 블랙 디비전(pmcBotBlackDiv)·웨지(bossWedgeLab) 항목만 설정대로 고친다. 레이더·PMC 등 나머지는 그대로.</summary>
+/// <summary>블랙아웃판 레이드 복제본의 블랙 디비전(pmcBotBlackDiv)·웨지(bossWedgeLab) 항목만 설정대로 고친다. 레이더·PMC 등 나머지는 그대로.</summary>
 public static class DarkLabRaid
 {
     public const string MapId = "laboratory_dark", BlackDiv = "pmcBotBlackDiv", Wedge = "bossWedgeLab";
@@ -109,7 +109,7 @@ public static class DarkLabRaid
                     };
             wedgeNote = list.Any(IsWedge) ? L.T($"웨지 {wedgeChance:0}%·호위 {guards}", $"Wedge {wedgeChance:0}% +{guards}") : L.T("웨지 항목 없음", "no Wedge entry");
         }
-        return L.T($"정전 연구소: 블랙 디비전 {groups}무리(시작 {start}) {s.GroupChance:0}% {min}~{max}명, {wedgeNote}",
+        return L.T($"블랙아웃 랩 (연구소): 블랙 디비전 {groups}무리(시작 {start}) {s.GroupChance:0}% {min}~{max}명, {wedgeNote}",
             $"dark Lab: Black Division {groups} squads ({start} at start) {s.GroupChance:0}% x{min}-{max}, {wedgeNote}");
     }
 

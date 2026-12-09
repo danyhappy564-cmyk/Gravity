@@ -111,7 +111,7 @@ public sealed record EventSettings(
     public string Scourge { get; init; } = "auto";
     /// <summary>2.0.0 할로윈 좀비판(#164): 공장을 고를 때 좀비판(factory_event)으로 들어갈 확률(%). 할로윈이 켜졌을 때만.</summary>
     public double ZFactory { get; init; } = 25;
-    /// <summary>2.0.0 할로윈 좀비판(#164): 연구소를 고를 때 좀비판(laboratory_event)으로 들어갈 확률(%). 정전판을 먼저 굴린다.</summary>
+    /// <summary>2.0.0 할로윈 좀비판(#164): 랩 (연구소)을 고를 때 좀비판(laboratory_event)으로 들어갈 확률(%). 블랙아웃판을 먼저 굴린다.</summary>
     public double ZLab { get; init; } = 25;
     /// <summary>2.0.0 좀비판 담당: auto(MapVariants 5.0판이 있으면 그쪽)·gravity·mapvariants.</summary>
     public string ZOwner { get; init; } = "auto";
@@ -207,7 +207,7 @@ public sealed record FactionSettings(bool Managed, bool ShareCap, IReadOnlyDicti
     public bool Native { get; init; }
 }
 
-/// <summary>블랙 디비전(0.4). TMin·TMax는 레이드 %, 연구소 웨지·게이트, 블랙아웃 연동.</summary>
+/// <summary>블랙 디비전(0.4). TMin·TMax는 레이드 %, 랩 (연구소) 웨지·게이트, 블랙아웃 연동.</summary>
 public sealed record BlackDivSettings(bool Managed, bool ShareCap, IReadOnlyDictionary<string, bool> Maps,
     double Chance, double TMin, double TMax, int HuntMin, int HuntMax, double LabsGate, bool Wedge, double WedgeChance,
     string BlackoutLink, double BlackoutMult, string Style = "waves")
@@ -239,7 +239,7 @@ public sealed record GravityConfig(
     public IReadOnlySet<string> BossKeepRoles { get; init; } = new HashSet<string>();
     /// <summary>1.1.0(#67) BTR 빈도(삼림·스트리트, 2.0.0 등대, 꺼짐 = SPT 그대로).</summary>
     public Gravity.Spawn.BtrSettings Btr { get; init; } = new();
-    /// <summary>2.0.0 정전 연구소(lab.dark.*): 연구소 판마다 확률로 게임 정전판, 정전판 블랙 디비전·웨지 값.</summary>
+    /// <summary>2.0.0 블랙아웃 랩 (연구소)(lab.dark.*): 랩 판마다 확률로 게임 블랙아웃판, 블랙아웃판 블랙 디비전·웨지 값.</summary>
     public Gravity.Spawn.DarkLabSettings DarkLab { get; init; } = new();
     /// <summary>2.0.0 스커지 무리(factions.scourge): 이벤트대로·Gravity 설정(맵·시각)·끄기.</summary>
     public Gravity.Factions.ScourgeSettings Scourge { get; init; } = new();
@@ -255,7 +255,7 @@ public sealed record GravityConfig(
 
     public MapSettings MapFor(string id) => Maps.TryGetValue(id, out var m) ? m : ConfigModel.DefaultMap(id);
 
-    /// <summary>Gravity가 이 맵 스캐브를 내는지: 연구소는 allowScavLab일 때만, 1.1.4 maps.&lt;맵&gt;.scavVanilla면 안 냄(바닐라 웨이브·자동 스폰 그대로).</summary>
+    /// <summary>Gravity가 이 맵 스캐브를 내는지: 랩 (연구소)은 allowScavLab일 때만, 1.1.4 maps.&lt;맵&gt;.scavVanilla면 안 냄(바닐라 웨이브·자동 스폰 그대로).</summary>
     public bool GravityScavs(string id) => (id != "laboratory" || Spawn.AllowScavLab) && !MapFor(id).ScavVanilla;
 
     /// <summary>켜진 카드만 맵 값으로 합친다. 다른 카드는 항상 최신 공통 값을 따른다.</summary>
@@ -325,7 +325,7 @@ public static partial class ConfigModel
 
     // 공장·미궁은 좁아서 큰 맵 거리(120·80m)로는 지점이 남지 않는다(11-09 미궁 판: 스캐브 지점 9개 전부 80m 안).
     public static bool Small(string map) => map.StartsWith("factory") || map == "labyrinth";
-    // 연구소는 중간 크기라 120m면 시작 분대가 지점을 못 찾아 만료된다(11-09 0.3 판: 7분에 만료 2) → 80m.
+    // 랩 (연구소)은 중간 크기라 120m면 시작 분대가 지점을 못 찾아 만료된다(11-09 0.3 판: 7분에 만료 2) → 80m.
     public static double DefaultPmcDist(string map) => Small(map) ? 40 : map == "laboratory" ? 80 : 120;
     public static double DefaultScavDist(string map) => Small(map) ? 30 : 80;
 

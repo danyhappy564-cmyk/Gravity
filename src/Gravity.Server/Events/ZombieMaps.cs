@@ -4,11 +4,11 @@ using SPTarkov.Server.Core.Models.Eft.Common;
 namespace Gravity.Events;
 
 /// <summary>
-/// 2.0.0 할로윈 좀비판(#164, 사용자 12-09 "연구소/공장 따로 비율"). SPT 5.0 게임 자료에는 좀비판 맵 factory_event·laboratory_event가
-/// 따로 있지만 꺼져 있다(Enabled:false). 정전 연구소(DarkLabGate)와 같은 장치로 잇는다: 클라는 맵을 고를 때 레벨이 그 맵의
+/// 2.0.0 할로윈 좀비판(#164, 사용자 12-09 "랩 (연구소)/공장 따로 비율"). SPT 5.0 게임 자료에는 좀비판 맵 factory_event·laboratory_event가
+/// 따로 있지만 꺼져 있다(Enabled:false). 블랙아웃 랩 (연구소)(DarkLabGate)와 같은 장치로 잇는다: 클라는 맵을 고를 때 레벨이 그 맵의
 /// RequiredPlayerLevelMax를 넘으면 HighLevelLocationId 맵으로 들어간다(kb 11.26). 그래서 맵 목록을 보내기 전에 굴려
-/// 공장·연구소의 연결 칸을 좀비판으로 바꾸거나 원래대로 되돌린다.
-/// 연구소는 정전판을 먼저 굴리고, 정전이 걸리면 좀비판은 굴리지 않는다(두 판이 겹치지 않음).
+/// 공장·랩 (연구소)의 연결 칸을 좀비판으로 바꾸거나 원래대로 되돌린다.
+/// 랩 (연구소)은 블랙아웃판을 먼저 굴리고, 블랙아웃이 걸리면 좀비판은 굴리지 않는다(두 판이 겹치지 않음).
 /// </summary>
 public static class ZombieMapGate
 {
@@ -26,8 +26,8 @@ public static class ZombieMapGate
     };
 
     /// <param name="active">Gravity가 굴릴 때인지(할로윈 켜짐 + 담당 Gravity). 아니면 두 맵을 원래대로 되돌린다.</param>
-    /// <param name="darkOn">이번 연구소 굴림이 정전판이면 true — 연구소 좀비판은 굴리지 않는다.</param>
-    /// <returns>(공장 좀비판, 연구소 좀비판). 맵 자료가 없으면 그 칸은 null.</returns>
+    /// <param name="darkOn">이번 랩 (연구소) 굴림이 블랙아웃판이면 true — 랩 좀비판은 굴리지 않는다.</param>
+    /// <returns>(공장 좀비판, 랩 (연구소) 좀비판). 맵 자료가 없으면 그 칸은 null.</returns>
     public static (bool? Factory, bool? Lab) Roll(LocationBase? fac, LocationBase? facEv, LocationBase? lab, LocationBase? labEv,
         double facChance, double labChance, bool active, bool darkOn, Random rnd)
     {
@@ -43,7 +43,7 @@ public static class ZombieMapGate
             }
             if (lab != null && labEv != null)
             {
-                // 연구소의 원래 연결은 정전판(laboratory_dark). 최대 레벨은 DarkLabGate가 방금 정했으므로 손대지 않는다(좀비판일 때만 0).
+                // 랩 (연구소)의 원래 연결은 블랙아웃판(laboratory_dark). 최대 레벨은 DarkLabGate가 방금 정했으므로 손대지 않는다(좀비판일 때만 0).
                 _lab ??= new Orig(lab.HighLevelLocationId, null, labEv.Enabled);
                 var on = active && !darkOn && labChance > 0 && rnd.NextDouble() * 100 < labChance;
                 Set(lab, labEv, _lab, on, darkOn ? 0 : null);

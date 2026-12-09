@@ -23,7 +23,7 @@ public sealed record UntarConfig(IReadOnlyDictionary<string, UntarMap> Maps, Unt
 
 /// <summary>
 /// 0.4 팩션 관리·다른 모드 PMC 구분에 쓰는 읽기 전용 자료. 서버 시작 때 한 번 채운다.
-/// 다른 모드의 설정 파일과 SPT 원본 파일을 읽기만 하고, 다른 모드의 코드는 부르지 않는다(Blackout 정전 여부만 리플렉션으로 읽음).
+/// 다른 모드의 설정 파일과 SPT 원본 파일을 읽기만 하고, 다른 모드의 코드는 부르지 않는다(Blackout 블랙아웃 여부만 리플렉션으로 읽음).
 /// </summary>
 public sealed class FactionData
 {
@@ -35,16 +35,16 @@ public sealed class FactionData
     public UntarConfig? Untar { get; init; }
     /// <summary>BlackDiv 설정의 사냥조 맵(=모드 기본 맵).</summary>
     public IReadOnlyList<string> BlackDivMaps { get; init; } = [];
-    /// <summary>Blackout 설정의 정전 확률(%). 없으면 null.</summary>
+    /// <summary>Blackout 설정의 블랙아웃 확률(%). 없으면 null.</summary>
     public double? BlackoutChance { get; init; }
-    /// <summary>이번 연구소 판이 정전인지(Blackout이 정해 둔 값). 모르면 null.</summary>
+    /// <summary>이번 랩 (연구소) 판이 블랙아웃인지(Blackout이 정해 둔 값). 모르면 null.</summary>
     public Func<bool?> BlackoutNow { get; init; } = () => null;
-    /// <summary>SPT 원본 연구소 데이터의 게이트 트리거 항목(트리거 id → 항목들). 게이트 복원·BlackDiv 게이트 본보기.</summary>
+    /// <summary>SPT 원본 랩 (연구소) 데이터의 게이트 트리거 항목(트리거 id → 항목들). 게이트 복원·BlackDiv 게이트 본보기.</summary>
     public IReadOnlyDictionary<string, List<BossLocationSpawn>> LabGateVanilla { get; init; } = new Dictionary<string, List<BossLocationSpawn>>();
     /// <summary>맵 → SPT 원본 PMC 항목 지문 개수(pmc.json 맞춤 웨이브 + 맵 base.json).</summary>
     public IReadOnlyDictionary<string, Dictionary<string, int>> SptPmc { get; init; } = new Dictionary<string, Dictionary<string, int>>();
 
-    /// <summary>연구소 게이트 트리거 → 게이트 구역(SPT 원본 데이터 기준).</summary>
+    /// <summary>랩 (연구소) 게이트 트리거 → 게이트 구역(SPT 원본 데이터 기준).</summary>
     public static readonly IReadOnlyDictionary<string, string> LabGates = new Dictionary<string, string>
     {
         ["autoId_00632_EXFIL"] = "BotZoneGate1", ["autoId_00014_EXFIL"] = "BotZoneGate2"
@@ -102,7 +102,7 @@ public sealed class FactionData
     public static string[] ReadBlackDivMaps(string jsonc) =>
         Strings(ParseJsonc(jsonc)?["spawns"]?["huntMaps"]).Select(x => x.ToLowerInvariant()).ToArray();
 
-    /// <summary>Blackout config.json → 정전 확률.</summary>
+    /// <summary>Blackout config.json → 블랙아웃 확률.</summary>
     public static double? ReadBlackoutChance(string jsonc) =>
         ParseJsonc(jsonc)?["blackoutChance"] is JsonValue v && v.GetValueKind() == JsonValueKind.Number ? v.GetValue<double>() : null;
 
@@ -184,7 +184,7 @@ public sealed class FactionData
                 if (pmcJson != null || bossNode != null) sptPmc[map] = bag;
                 if (map == "laboratory" && bossNode != null)
                 {
-                    var all = Try(L.T("SPT 연구소 항목", "SPT Labs entries"), () => deserialize(bossNode.ToJsonString())) ?? [];
+                    var all = Try(L.T("SPT 랩 (연구소) 항목", "SPT Labs entries"), () => deserialize(bossNode.ToJsonString())) ?? [];
                     foreach (var trig in LabGates.Keys)
                         gates[trig] = all.Where(e => e.TriggerId == trig).ToList();
                 }
@@ -198,7 +198,7 @@ public sealed class FactionData
         };
     }
 
-    /// <summary>Blackout 모드의 이번 판 정전 여부를 읽는 함수(읽기만). 모드가 없거나 모양이 바뀌었으면 늘 null.</summary>
+    /// <summary>Blackout 모드의 이번 판 블랙아웃 여부를 읽는 함수(읽기만). 모드가 없거나 모양이 바뀌었으면 늘 null.</summary>
     private static Func<bool?> BlackoutReader()
     {
         try

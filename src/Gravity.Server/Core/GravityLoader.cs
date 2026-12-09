@@ -118,7 +118,7 @@ public class GravityLoader(
             logger.Info($"{GravityInfo.Tag} {L.T("자동 감지된 변형 맵", "Auto-detected map variants")}: {string.Join(", ", catalog.AutomaticVariants)}");
         foreach (var m in catalog.All.Where(m => m.HasVariant && m.OriginalPmcZones == null))
             logger.Warning($"{GravityInfo.Tag} {m.Id}: {L.T("SPT 원본 구역을 못 읽어 웹의 원본 배치 편집을 비활성화합니다", "could not read the SPT original zones; original-layout zone editing is disabled in the web UI")}");
-        if (sptData == null) logger.Warning($"{GravityInfo.Tag} {L.T("SPT_Data 폴더를 못 찾아 다른 모드 PMC 구분·연구소 게이트 복원을 끕니다", "SPT_Data folder not found; other-mod PMC detection and Labs gate restore are off")}");
+        if (sptData == null) logger.Warning($"{GravityInfo.Tag} {L.T("SPT_Data 폴더를 못 찾아 다른 모드 PMC 구분·랩 (연구소) 게이트 복원을 끕니다", "SPT_Data folder not found; other-mod PMC detection and Labs gate restore are off")}");
         // 1.1.0(#67) BTR 빈도: 켠 경우 서버 시작 때도 한 번(레이드마다 다시 맞춘다).
         Gravity.Spawn.BtrControl.Apply(GravityRuntime.Instance.BtrTable, store.Current.Btr);
         RaidStartPatch.Activity = activity;
@@ -226,7 +226,7 @@ public class GravityLoader(
         if (detect.VariantMaps.Count > 0) found.Add(L.T("변형 맵 ", "map variants ") + string.Join(", ", detect.VariantMaps.Select(kv => $"{kv.Key}({string.Join("·", kv.Value)})")));
         if (found.Count > 0) { logger.Info($"{GravityInfo.Tag} {L.T("감지", "Detected")}: {string.Join(", ", found)}"); DiagLog.Remember("INFO", L.T("감지: ", "Detected: ") + string.Join(", ", found)); }
         if (detect.Ruaf || detect.BlackDiv)
-            logger.Info($"{GravityInfo.Tag} " + L.T($"팩션 자료: RUAF 맵 {fd.Ruaf.Count}개, BlackDiv 맵 {fd.BlackDivMaps.Count}개, 연구소 게이트 원본 {fd.LabGateVanilla.Values.Sum(v => v.Count)}개, PMC 지문 맵 {fd.SptPmc.Count}개",
+            logger.Info($"{GravityInfo.Tag} " + L.T($"팩션 자료: RUAF 맵 {fd.Ruaf.Count}개, BlackDiv 맵 {fd.BlackDivMaps.Count}개, 랩 (연구소) 게이트 원본 {fd.LabGateVanilla.Values.Sum(v => v.Count)}개, PMC 지문 맵 {fd.SptPmc.Count}개",
                 $"Faction data: RUAF {fd.Ruaf.Count} maps, BlackDiv {fd.BlackDivMaps.Count} maps, {fd.LabGateVanilla.Values.Sum(v => v.Count)} original Labs gate entries, PMC fingerprints {fd.SptPmc.Count} maps"));
         return Task.CompletedTask;
     }

@@ -11,7 +11,7 @@ namespace Gravity.Events;
 /// </summary>
 public static class EventRaid
 {
-    /// <summary>SPT 만우절이 넣는 이벤트 보스(seasonalevents.json halloweensummon·halloweennightcult, 산타). 연구소 태길라는 원래 보스와 이름이 같아 뺀다.</summary>
+    /// <summary>SPT 만우절이 넣는 이벤트 보스(seasonalevents.json halloweensummon·halloweennightcult, 산타). 랩 (연구소) 태길라는 원래 보스와 이름이 같아 뺀다.</summary>
     public static readonly HashSet<string> AprilBosses = new(StringComparer.OrdinalIgnoreCase)
         { "peacefullZryachiyEvent", "ravangeZryachiyEvent", "sectactPriestEvent", "sectantPredvestnik", "gifter" };
 

@@ -29,7 +29,7 @@ public static class GearRuntime
 
     /// <summary>
     /// 2.0.0: Gravity 지원 맵(ConfigModel.KnownMaps)이 아닌 맵의 봇이면 true — 장비·레벨·체력 스킬을 바꾸지 않는다.
-    /// SPT 5.0 쇄빙선·정전 연구소·터미널은 바닐라(사용자 12-09). 맵을 모르는 생성(null·빈 값)은 그대로 적용한다.
+    /// SPT 5.0 쇄빙선·블랙아웃 랩 (연구소)·터미널은 바닐라(사용자 12-09). 맵을 모르는 생성(null·빈 값)은 그대로 적용한다.
     /// </summary>
     public static bool OffMap(string? location) =>
         !string.IsNullOrEmpty(location) && !Gravity.Core.ConfigModel.KnownMaps.Contains(location, StringComparer.OrdinalIgnoreCase);

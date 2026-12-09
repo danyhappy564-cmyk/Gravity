@@ -362,7 +362,7 @@ public static partial class ConfigModel
         }
 
         var bl = new List<BlacklistEntry>();
-        // 칸이 아예 없으면 웹 기본 목록(스캐브 M995, 모두 T-7 열화상 고글·연구소 빨간 카드). 사용자가 비운 배열은 그대로 둔다.
+        // 칸이 아예 없으면 웹 기본 목록(스캐브 M995, 모두 T-7 열화상 고글·랩 (연구소) 빨간 카드). 사용자가 비운 배열은 그대로 둔다.
         if (r.Node("blacklist.entries") is null)
             bl.AddRange([new("59e690b686f7746c9f75e848", ["scavs"]), new("5c110624d174af029e69734c", ["all"]), new("5c1d0efb86f7744baf2e7b7b", ["all"])]);
         else if (r.Node("blacklist.entries") is JsonArray ea)

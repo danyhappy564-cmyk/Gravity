@@ -393,7 +393,7 @@ public static class FactionRaid
         var blackout = b.BlackoutLink == "always" ? null : data.BlackoutNow();
         var allowed = !(b.BlackoutLink == "only" && blackout == false);
         var mult = b.BlackoutLink == "boost" && blackout == true ? b.BlackoutMult : 1;
-        var link = blackout == null ? "" : blackout.Value ? L.T("(정전 판", " (blackout raid") + (mult > 1 ? $" ×{mult:0.#}" : "") + ")" : L.T("(정전 아님)", " (no blackout)");
+        var link = blackout == null ? "" : blackout.Value ? L.T("(블랙아웃 판", " (blackout raid") + (mult > 1 ? $" ×{mult:0.#}" : "") + ")" : L.T("(블랙아웃 아님)", " (no blackout)");
 
         // 웨지 무리
         var wedgeChance = Math.Min(100, b.WedgeChance * mult);
@@ -440,6 +440,6 @@ public static class FactionRaid
             }
         }
         var gateNote = data.LabGateVanilla.Count == 0 ? L.T("게이트 원본 없음(그대로)", "no original gate entries (unchanged)") : L.T($"게이트 {taken}곳({gateChance:0}%)", $"gates {taken} ({gateChance:0}%)");
-        return L.T("연구소 ", "Labs ") + $"{wedgeNote}, {gateNote}{link}";
+        return L.T("랩 (연구소) ", "Labs ") + $"{wedgeNote}, {gateNote}{link}";
     }
 }

@@ -221,7 +221,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         // 공장(클라 없음)은 4.1과 같이 PMC를 비운다.
         var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, Factions.SptPmc.GetValueOrDefault(id),
             keepVanillaPmc: pmcWhy != null && id == "labyrinth");
-        // 팩션을 보스보다 먼저: 되살린 연구소 게이트 레이더도 특수 봇 설정을 받게 한다.
+        // 팩션을 보스보다 먼저: 되살린 랩 (연구소) 게이트 레이더도 특수 봇 설정을 받게 한다.
         // 2.0.0: 팩션·스커지 대체 구역은 보스 지점이 있는 PMC 구역만(보스형 봇은 Boss 지점에서만 나온다).
         var bossPmcZones = MapCatalog.BossCapable(loc, info.PmcZones);
         var facNote = Gravity.Factions.FactionRaid.Apply(loc, cfg, id, s, raidSec - simStart, Factions, Detect.Ruaf, Detect.BlackDiv, bossPmcZones, Detect.Untar);
@@ -265,11 +265,11 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var variant = IsVariant(id, current);
             cfg = ConfigForLayout(cfg, id, current);
             if (Catalog.TryGet(id, out _)) LastLayout[id] = variant ? "variant" : "original";
-            // 2.0.0 정전 연구소: Gravity 맵 계획은 안 쓰고(레이더·PMC는 게임 정전판 그대로) 블랙 디비전·웨지 값만 설정대로.
+            // 2.0.0 블랙아웃 랩 (연구소): Gravity 맵 계획은 안 쓰고(레이더·PMC는 게임 블랙아웃판 그대로) 블랙 디비전·웨지 값만 설정대로.
             if (id == Gravity.Spawn.DarkLabRaid.MapId && cfg.DarkLab.On && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
             {
                 var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, (int)Math.Round(loc.EscapeTimeLimit * 60), seed ?? Random.Shared.Next(1, int.MaxValue));
-                // 2.0.0 스커지(Gravity 설정·연구소 켬): 정전판에도 원래 구역으로
+                // 2.0.0 스커지(Gravity 설정·랩 (연구소) 켬): 블랙아웃판에도 원래 구역으로
                 if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, seed ?? Random.Shared.Next(1, int.MaxValue),
                         (int)Math.Round(loc.EscapeTimeLimit * 60), []) is { } scNote) note += " / " + scNote;
                 info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
@@ -298,7 +298,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true);
             if (b.Infected)
             {
-                // 감염판: 관리하지 않는 레이드(정전·좀비판과 같은 길). 클라는 게임 기본 스폰으로 받는다.
+                // 감염판: 관리하지 않는 레이드(블랙아웃·좀비판과 같은 길). 클라는 게임 기본 스폰으로 받는다.
                 Gravity.Spawn.BtrControl.Apply(BtrTable, cfg.Btr); // BTR은 봇 상한과 상관없어 감염판에도 설정대로
                 var inNote = b.EvNote + L.T(" / 게임 기본 스폰", " / game default spawns");
                 info_($"{GravityInfo.Tag} {id}: {inNote}" + (gearNote != null ? " / " + gearNote : ""));
@@ -389,7 +389,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             else if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(bn)) specials.Add(bn.Contains("Wedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv");
             else specials.Add(bn);
         }
-        // 클라 스캐브 관리 조건은 ClientSettingsBuilder와 같다(연구소는 allowScavLab일 때만, 방식과 상관없이).
+        // 클라 스캐브 관리 조건은 ClientSettingsBuilder와 같다(랩 (연구소)은 allowScavLab일 때만, 방식과 상관없이).
         var scavManaged = hasClient && cfg.GravityScavs(id);
         var scav = b.Plan.ScavWaves.Sum(w => w.SlotsMax)
             + (!scavManaged ? 0 : cfg.MapFor(id).ScavStyle switch
@@ -478,7 +478,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         return gr.Allowed != null ? L.T($"장비: 모드 아이템 무기 {gr.Weapons}·장비 {gr.Equipment}·부품 {gr.Attachments}", $"gear: mod items {gr.Weapons} weapons · {gr.Equipment} gear · {gr.Attachments} attachments") : L.T("장비: Gravity", "gear: Gravity");
     }
 
-    /// <summary>2.0.0 맵 목록을 보내기 전에 정전 연구소 여부를 굴린다(DarkLabPatch). 바꾼 것은 서버 DB의 연구소·정전판 레벨 칸 두 개뿐.</summary>
+    /// <summary>2.0.0 맵 목록을 보내기 전에 블랙아웃 랩 (연구소) 여부를 굴린다(DarkLabPatch). 바꾼 것은 서버 DB의 랩·블랙아웃판 레벨 칸 두 개뿐.</summary>
     public bool? RollDarkLab()
     {
         try
@@ -486,7 +486,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var s = Store.Current.DarkLab;
             var r = Gravity.Spawn.DarkLabGate.Roll(CurrentBase?.Invoke("laboratory"), CurrentBase?.Invoke(Gravity.Spawn.DarkLabRaid.MapId), s, Random.Shared);
             if (r != null && s.On && s.Chance > 0)
-                Verbose($"{GravityInfo.Tag} " + (r.Value ? L.T($"다음 연구소 판: 정전({s.Chance:0}%)", $"next Lab raid: blackout ({s.Chance:0}%)") : L.T($"다음 연구소 판: 평소({s.Chance:0}%)", $"next Lab raid: normal ({s.Chance:0}%)")));
+                Verbose($"{GravityInfo.Tag} " + (r.Value ? L.T($"다음 랩 (연구소) 판: 블랙아웃({s.Chance:0}%)", $"next Lab raid: blackout ({s.Chance:0}%)") : L.T($"다음 랩 (연구소) 판: 평소({s.Chance:0}%)", $"next Lab raid: normal ({s.Chance:0}%)")));
             RollZombieMaps(r == true);
             return r;
         }
@@ -499,7 +499,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     public string ZombieOwner { get; private set; } = "gravity";
     public (bool? Factory, bool? Lab) LastZombieRoll { get; private set; }
 
-    /// <summary>2.0.0 할로윈 좀비판(#164): 정전 굴림 다음에 공장·연구소 좀비판을 굴린다. 할로윈이 꺼졌거나 담당이 MapVariants면 원래대로.</summary>
+    /// <summary>2.0.0 할로윈 좀비판(#164): 블랙아웃 굴림 다음에 공장·랩 (연구소) 좀비판을 굴린다. 할로윈이 꺼졌거나 담당이 MapVariants면 원래대로.</summary>
     private void RollZombieMaps(bool darkOn)
     {
         try
@@ -512,7 +512,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
                 CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Lab), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.LabEvent), ev.ZFactory, ev.ZLab, active, darkOn, Random.Shared);
             LastZombieRoll = r;
             if (active)
-                Verbose($"{GravityInfo.Tag} " + L.T($"다음 판 좀비판: 공장 {(r.Factory == true ? "좀비" : "평소")}({ev.ZFactory:0}%), 연구소 {(r.Lab == true ? "좀비" : darkOn ? "정전" : "평소")}({ev.ZLab:0}%)",
+                Verbose($"{GravityInfo.Tag} " + L.T($"다음 판 좀비판: 공장 {(r.Factory == true ? "좀비" : "평소")}({ev.ZFactory:0}%), 랩 (연구소) {(r.Lab == true ? "좀비" : darkOn ? "블랙아웃" : "평소")}({ev.ZLab:0}%)",
                     $"next infected maps: Factory {(r.Factory == true ? "infected" : "normal")} ({ev.ZFactory:0}%), Lab {(r.Lab == true ? "infected" : darkOn ? "blackout" : "normal")} ({ev.ZLab:0}%)"));
         }
         catch (Exception ex) { warn($"{GravityInfo.Tag} infected map roll: {ex.Message}"); }
