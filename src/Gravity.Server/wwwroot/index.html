@@ -1956,11 +1956,11 @@ function timelineBase(m,big=false){
   {const lt=tr(l),MX=72,tw=Math.min(MX,tlTextW(lt,LFS)),gx=+(53-(tw+14)/2).toFixed(1);labs+=`<rect x="5" y="${(ly-17.5).toFixed(1)}" width="96" height="24" rx="12" fill="#0b1017" fill-opacity=".8" stroke="${col}" stroke-opacity=".28" pointer-events="none" class="tl-labpill"/>`;
     labs+=(tog?`<text x="${(gx+4).toFixed(1)}" y="${ly}" fill="${col}" font-size="${LFS}" text-anchor="middle" data-tlopen="${id}" class="tlc" style="cursor:pointer">${open?'▾':'▸'}</text>`:`<circle cx="${(gx+4).toFixed(1)}" cy="${ly-5.5}" r="4.5" fill="${col}"/>`)
       +`<text x="${(gx+14).toFixed(1)}" y="${ly}" fill="#eef2f8" font-size="${LFS}" font-weight="600"${tlFit(lt,LFS,MX)}${tog?` data-tlopen="${id}" class="tlc" style="cursor:pointer"`:''}>${tr(l)}</text>`;}});
-  // 12-10 사용자 "시작 보호가 자꾸 이름표를 가림": 빗금·손잡이는 아래 시간 눈금 쪽에만, 줄 안에는 이름 뒤에 깔리는 옅은 점선만
+  // 12-10 사용자 "시작 보호가 자꾸 이름표를 가림": 손잡이·글은 아래 시간 눈금 쪽에. 같은 날 "타임라인에 빗금 되는 거는 살려주셈": 빗금은 줄 전체에 깔되 글자보다 먼저 그려 이름 뒤로, 글자에는 어두운 테두리
   const protX=c.protect.on?x(c.protect.sec/60):0;
-  if(c.protect.on)s+=`<line x1="${protX}" x2="${protX}" y1="${top+5}" y2="${top+TH}" stroke="#f0c070" stroke-opacity=".3" stroke-dasharray="2 5" pointer-events="none"/>`;
+  if(c.protect.on)s+=`<rect x="${x(0)}" y="${top+5}" width="${Math.max(2,protX-x(0)).toFixed(1)}" height="${TH-5}" fill="url(#hatch${m.id})" class="tl-hatch" pointer-events="none"/><line x1="${protX}" x2="${protX}" y1="${top+5}" y2="${top+TH}" stroke="#f0c070" stroke-opacity=".3" stroke-dasharray="2 5" pointer-events="none"/>`;
   const yp=Y.pmc;
-  s+=`<rect x="${x(0)-6}" y="${yp-14}" width="12" height="28" rx="5" fill="#6ea8ff"/><text x="${x(0)+6}" y="${yp-19}" fill="#d8e6ff" font-size="13" font-weight="600"${pp('start')}>${tr(T('시작','Start'))} ${p.start}</text>`;
+  s+=`<rect x="${x(0)-6}" y="${yp-14}" width="12" height="28" rx="5" fill="#6ea8ff"/><text x="${x(0)+6}" y="${yp-19}" fill="#d8e6ff" font-size="13" font-weight="600" stroke="#101722" stroke-width="5" stroke-linejoin="round" paint-order="stroke"${pp('start')}>${tr(T('시작','Start'))} ${p.start}</text>`;
   if(p.startOnly)s+=`<text x="${x(p.raid*.35)}" y="${yp+5}" fill="#b7d0ff" font-size="14">${tr(T('시작 스폰만 — 웨이브 없음','Start spawns only — no waves'))}</text>`;
   else if(p.inf){const t0=p.waves[0]?.t||0;s+=`<rect x="${x(t0)}" y="${yp-7}" width="${Math.max(0,x(p.end)-x(t0))}" height="14" rx="7" fill="#6ea8ff" fill-opacity=".22" stroke="#6ea8ff" stroke-opacity=".7"${pp('inf')}/>`;
     p.waves.forEach(w=>{s+=`<circle cx="${x(w.t)}" cy="${yp}" r="3" fill="#d8e6ff"><title>${w.t.toFixed(1)}${u('min_')} · ${w.min}–${w.max}</title></circle>`;});
@@ -1998,7 +1998,7 @@ function timelineBase(m,big=false){
       +`<text x="${x(t1)+12}" y="${Y.scourge+5}" fill="#f0b0a6" font-size="12.5" opacity="${op}"${pp('fac|scourge')}>${lab}</text>`;}
   sg.forEach(g=>{const id='spec:'+g.id;s+=specLaneSvg(g,x,Y0[id],LS[lanes.findIndex(l=>l[0]===id)],ed,L,W,R);});
   evl.forEach(id=>{const y=Y['ev:'+id],b=evBots(m.id,tlEv).find(z=>z.id===id),fx=b.fixed;s+=`<rect x="6" y="${Y0['ev:'+id]+5}" width="${W-12}" height="${LH-10}" rx="9" fill="${EVB_COL[id]}" fill-opacity=".07" stroke="${EVB_COL[id]}" stroke-opacity=".35" pointer-events="none"/>`
-    +`<text x="${x(0)+14}" y="${y-9}" fill="#c3cede" font-size="12.5"${ed&&!fx?pp('evbot|'+id):''}>${esc(tr(EV_NAME[tlEv])+' · '+evSub(id,b,p.raid))}${ed&&!fx?' ✎':''}</text>`+evMarks(id,b,{x,y:y+(id==='summon'?4:3),raid:p.raid,ed,m});});
+    +`<text x="${x(0)+14}" y="${y-9}" fill="#c3cede" font-size="12.5" stroke="#101722" stroke-width="5" stroke-linejoin="round" paint-order="stroke"${ed&&!fx?pp('evbot|'+id):''}>${esc(tr(EV_NAME[tlEv])+' · '+evSub(id,b,p.raid))}${ed&&!fx?' ✎':''}</text>`+evMarks(id,b,{x,y:y+(id==='summon'?4:3),raid:p.raid,ed,m});});
   if(Y.trig){const h=LS[lanes.findIndex(l=>l[0]==='trig')],y0=Y0.trig;if(tlOpen.trig)s+=tlChips(tg,L,y0+34,W,L,R,ed,'#f0a6c8');else s+=`<text x="${L}" y="${Y.trig+5}" fill="#f6c6dc" font-size="12">${esc(tg.map(g=>spawnRoleName(g.role)+' '+(g.role==='bossPartisan'?'':g.chance+'%')).join(' · '))}</text>`;}
   const step=p.raid>90?15:p.raid>30?10:5;let unitOn=false;for(let t=0;t<=p.raid;t+=step){const join=t+step>p.raid&&t>0&&x(p.raid)-x(t)<40;if(join)unitOn=true;s+=`<text x="${join?x(t)+10:x(t)}" y="${H-10}" fill="#8f9bb0" font-size="13" text-anchor="${join?'end':'middle'}">${t}${join?`<tspan fill="#647089" font-size="12"> ${tr(T('분','min'))}</tspan>`:''}</text><line x1="${x(t)}" x2="${x(t)}" y1="${H-36}" y2="${H-30}" stroke="#46526a"/>`;}
   if(c.protect.on){const by=top+TH+7,pt=fmt(tr(T('시작 보호 {s}초','Start protection {s}s')),{s:c.protect.sec}),lx=protX+9,clash=!p.startOnly&&lx+tlTextW(pt,12.5)>x(p.end)-34; // 'PMC 중단' 글자와 겹치면 글자만 뺀다(막대에 올리면 보임)
