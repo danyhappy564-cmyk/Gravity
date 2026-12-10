@@ -1637,10 +1637,12 @@ function mapEntries(m){const meta=serverMeta&&(serverMeta.maps||[]).find(x=>x.id
 const TL_OPEN_KEY='gravity.tlOpen';let tlOpen={};try{tlOpen=JSON.parse(localStorage.getItem(TL_OPEN_KEY)||'{}')||{};}catch(e){tlOpen={};}
 function tlToggle(id){tlOpen[id]=!tlOpen[id];try{localStorage.setItem(TL_OPEN_KEY,JSON.stringify(tlOpen));}catch(e){}}
 const ROLE_NAME={pmcBot:T('레이더','Raiders'),exUsec:T('로그','Rogues'),blackDivAssault:T('블랙 디비전','Black Division'),pmcBotBlackDiv:T('블랙 디비전','Black Division'),sectantPriest:T('컬티스트','Cultists'),arenaFighterEvent:T('블러드하운드','Bloodhounds'),
-  bossPartisan:T('파르티잔','Partisan'),bossBoarSniper:T('카반 저격수','Kaban snipers'),bossKillaAgro:T('킬라(미궁)','Killa (Labyrinth)'),tagillaHelperAgro:T('타길라 부하','Tagilla helpers')};
+  bossPartisan:T('파르티잔','Partisan'),bossBoarSniper:T('카반 저격수','Kaban snipers'),bossKillaAgro:T('킬라(미궁)','Killa (Labyrinth)'),tagillaHelperAgro:T('타길라 부하','Tagilla helpers'),
+  sectactPriestEvent:T('할로윈 의식 컬티스트','Halloween ritual cultists'),ravangeZryachiyEvent:T('복수의 즈랴치','Vengeful Zryachiy')};
 const spawnRoleName=r=>ROLE_NAME[r]?tr(ROLE_NAME[r]):r;
 function trigLabel(id){const x=/^autoId_0*(\d+)_EXFIL$/.exec(id||'');if(x)return fmt(tr(T('탈출구 스위치 {n}','Exfil switch {n}')),{n:x[1]});if(/D2_LEVER/i.test(id))return tr(T('D2 레버','D2 lever'));
-  const ev={raider_simple_patroling:T('순찰 트리거','Patrol trigger'),PARTISAN_TRIGGER:T('파르티잔 등장','Partisan event'),BossBoarBorn:T('카반 등장 때','When Kaban spawns'),EVENT_FOR_KILLA:T('킬라 이벤트','Killa event'),AGRO_HELPERS_EVENT:T('타길라 부하 이벤트','Tagilla helper event'),MASS_HELPERS_EVENT:T('타길라 부하 대거','Mass helper event')}[id];return ev?tr(ev):id;}
+  const ev={raider_simple_patroling:T('순찰 트리거','Patrol trigger'),PARTISAN_TRIGGER:T('파르티잔 등장','Partisan event'),BossBoarBorn:T('카반 등장 때','When Kaban spawns'),EVENT_FOR_KILLA:T('킬라 이벤트','Killa event'),AGRO_HELPERS_EVENT:T('타길라 부하 이벤트','Tagilla helper event'),MASS_HELPERS_EVENT:T('타길라 부하 대거','Mass helper event'),
+    ZryachiyPeaceKill:T('즈랴치 처치 뒤','After Zryachiy dies'),SummonComplete:T('의식 성공 뒤','After the ritual')}[id];return ev?tr(ev):id;}
 function trigRule(mid,trig,role){const r=((state.triggers||{})[mid]||{})[trig];return (r&&r[role])||{};}
 function trigChance(mid,e){const r=trigRule(mid,e.triggerId,e.role);return typeof r.chance==='number'?r.chance:e.chance;}
 /** 트리거 항목을 트리거·역할로 묶는다. [{key, mid, trig, role, kind, n, chance, orig, zones}] */
