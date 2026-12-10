@@ -394,6 +394,7 @@ svg.tl-ev{width:100%;height:auto;display:block}
 .roster h4{margin:0 0 6px;font-size:13px}
 .roster-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
 .roster-row.dis{opacity:.55}
+.roster-row .mini-btn{width:34px;padding-left:0;padding-right:0;text-align:center}
 .roster-row .nm{flex:1;min-width:0}
 .roster details{margin-top:8px}.roster summary{cursor:pointer;font-size:12.5px;color:var(--muted,#8f9bb0)}
 .roster .addlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -910,7 +911,7 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .rsstate.on{border-color:#e8b04b66;background:#e8b04b1f;color:var(--gold)}
 .rolesw input:checked~.rsstate.off,.rolesw input:not(:checked)~.rsstate.on{display:none}
 .tl-split{align-items:stretch}
-.tl-split>.roster{display:flex;flex-direction:column;justify-content:center}
+.tl-split>.roster{display:flex;flex-direction:column;justify-content:flex-start} /* 12-10: 세로 가운데면 보기(평소·할로윈·크리스마스·블랙아웃)를 바꿀 때 목록이 위아래로 움직임 */
 .roster h4{font-size:14px;text-align:center;padding-bottom:6px}
 .roster details.roster-add>summary{font-size:14.5px;font-weight:700;color:var(--gold);text-align:center;padding:6px 0;border-top:1px solid var(--line)}
 .roster details.roster-more>summary{text-align:center;border-top:1px solid var(--line);padding-top:6px}
@@ -1606,12 +1607,18 @@ function mapRoster(m){const meta=serverMeta&&(serverMeta.maps||[]).find(x=>x.id=
   {const S=state.factions&&state.factions.scourge;if(S){const on=scgOn(m.id),lab=m.id==='laboratory'||m.id==='laboratory_dark';
     if(on||(lab&&S.mode!=='gravity'))items.push({type:'scg',id:'scourge',name:T('스커지','Scourge'),on,tag:S.mode==='gravity'?'add':'event',off:false});else add.push({type:'scg',id:'scourge',name:T('스커지','Scourge')});}}
   return {items,add};}
-function rosterBox(m){const {items,add}=mapRoster(m),tag={van:[T('원본','Original'),'good'],add:[T('추가','Added'),'blue'],mod:[T('모드','Mod'),''],event:[T('이벤트','Event'),'gold']};
+/** 이벤트 보기에서만 더 나오는 봇(산타·블랙 디비전·좀비…). ✎ = 그 줄을 고치는 창. 값을 바꾸면 바로 다시 그린다(LIVE.rosterEv). */
+function rosterEvRows(m){if(tlEv==='normal'||!evMeta())return '';const bots=evBots(m.id,tlEv),h=state.events.halloween;
+  return evIds(m,tlEv).map(id=>{const b=bots.find(z=>z.id===id),name=tr(EVB_NAME[id]||T(b.role,b.role)),r=id==='summon'?ritualGroups(m)[0]:null,pop=r?'trig|'+r.key:b.fixed?'':'evbot|'+id,
+      on=id==='summon'?h.summon!==false:id==='bd'?evChance(id,b)>0&&+state.lab.dark.bd.groups>0:evChance(id,b)>0;
+    return `<div class="roster-row${on?'':' dis'}">${pop?`<button class="mini-btn" data-pop="${pop}" aria-label="${esc(fmt(tr(T('{n} 고치기','Edit {n}')),{n:name}))}">✎</button>`:''}<span class="nm">${esc(name)}${on?'':' · '+tr(T('끔','Off'))}</span>${pill(tr(EV_NAME[tlEv]),'gold')}</div>`;}).join('');}
+function rosterBox(m){const z=evZView(m),R=mapRoster(m),items=z?[]:R.items,add=z?[]:R.add, // 좀비판은 평소 설정을 쓰지 않으므로 평소 줄을 빼고 그 판의 봇만
+   tag={van:[T('원본','Original'),'good'],add:[T('추가','Added'),'blue'],mod:[T('모드','Mod'),''],event:[T('이벤트','Event'),'gold']};
   const row=x=>`<div class="roster-row${x.off?' dis':''}"><button class="mini-btn ${x.on?'on':''}" data-roster="${x.type}|${x.id}|${m.id}" ${x.off?'disabled':''} aria-pressed="${x.on}">${x.on?'✓':'—'}</button><span class="nm">${tr(x.name).replace(/ ·.*/,'')}</span>${pill(tr(tag[x.tag][0]),tag[x.tag][1])}</div>`;
-  return `<div class="roster"><h4>${tr(T('이 맵 등장 목록','On this map'))}</h4>${items.map(row).join('')||`<p class="small muted">${tr(T('이 맵에 원래 나오는 보스·특수 봇이 없습니다.','No bosses or special bots on this map by default.'))}</p>`}`
+  return `<div class="roster"><h4>${tr(T('이 맵 등장 목록','On this map'))}</h4>${items.map(row).join('')||(z?'':`<p class="small muted">${tr(T('이 맵에 원래 나오는 보스·특수 봇이 없습니다.','No bosses or special bots on this map by default.'))}</p>`)}<div data-live="rosterEv" data-arg="${m.id}">${rosterEvRows(m)}</div>`
    // 12-06 피드백: '+ 다른 봇 추가'는 크게·금색, 설명 글은 '자세히' 안에(문장마다 가운데 점)
    +(add.length?`<details class="roster-add"><summary>＋ ${tr(T('다른 봇 추가','Add another bot'))}</summary><div class="addlist">${add.map(x=>`<button class="mini-btn" data-roster="${x.type}|${x.id}|${m.id}">${tr(x.name).replace(/ ·.*/,'')}</button>`).join('')}</div></details>`:'')
-   +`<details class="roster-more"><summary class="small muted">${tr(T('자세히','Details'))}</summary>${dotList([tr(tlEdit?T('켠 것만 타임라인에 그립니다.','Only checked bots are drawn.'):T('켠 것만 타임라인에 그립니다.','Only checked bots are drawn.')),tr(tlEdit?T('확률·인원은 타임라인의 이름을 누르거나 "이 맵에서 바로 수정"에서 고칩니다.','Edit chances and sizes by clicking their names on the timeline or under "Edit this map here".'):T('확률·인원은 각 페이지에서 정합니다.','Chances and sizes are set on their own pages.')),items.some(x=>x.off)?tr(T('흐린 줄은 보스·특수 봇·팩션 페이지에서 전체가 꺼져 있거나(레이더·로그 "원래 스폰 유지" 포함) 모드가 없는 것입니다.','Dimmed rows are off on their own page (incl. raiders/rogues "keep original spawns") or the mod is missing.')):''])}</details></div>`;}
+   +`<details class="roster-more"><summary class="small muted">${tr(T('자세히','Details'))}</summary>${dotList([z?tr(T('좀비판에는 이 봇만 나옵니다. 평소 봇 목록은 [평소] 보기에 있습니다.','Only these bots appear in the zombie raid. The normal list is in the Normal view.')):tr(tlEdit?T('켠 것만 타임라인에 그립니다.','Only checked bots are drawn.'):T('켠 것만 타임라인에 그립니다.','Only checked bots are drawn.')),tr(tlEdit?T('확률·인원은 타임라인의 이름을 누르거나 "이 맵에서 바로 수정"에서 고칩니다.','Edit chances and sizes by clicking their names on the timeline or under "Edit this map here".'):T('확률·인원은 각 페이지에서 정합니다.','Chances and sizes are set on their own pages.')),items.some(x=>x.off)?tr(T('흐린 줄은 보스·특수 봇·팩션 페이지에서 전체가 꺼져 있거나(레이더·로그 "원래 스폰 유지" 포함) 모드가 없는 것입니다.','Dimmed rows are off on their own page (incl. raiders/rogues "keep original spawns") or the mod is missing.')):''])}</details></div>`;}
 function rosterToggle(key){const[type,id,mid]=key.split('|');
   if(type==='boss'){writeSetting(`bosses.${id}.maps.${mid}`,!state.bosses[id].maps[mid]);return;}
   if(type==='fac'){const F=state.factions[id],act=facNative(id)?!!F.native:true;facManage(id);
@@ -1665,7 +1672,10 @@ function specGroups(m){const ents=mapEntries(m),lane=specLane(m),ids=[...new Set
     return {id,name:def[1],col:ex?'#c4a7ff':'#9fc3ff',ex,open:!!tlOpen['spec:'+id],timed,trig,extra,sum,fresh:(ents&&!mine.length&&(c>0))||false};});}
 const escSize=s=>{const a=String(s||'0').split(',').map(x=>parseInt(x,10)).filter(x=>x>=0);return a.length?Math.round(a.reduce((p,q)=>p+q,0)/a.length):0;};
 /** 특수 봇이 아닌 역할의 트리거 스폰(미궁 킬라·타길라 부하, 카반 저격수, 파르티잔). */
-function trigOther(m){const ents=mapEntries(m);if(!ents)return [];const sr=Object.values(SPEC_ROLE);return trigGroups(m,ents.filter(e=>e.trigger&&!sr.includes(e.role)&&e.role!=='bossPartisan'));} // 1.1.6: 파르티잔은 보스 줄에서만
+function trigOther(m){const ents=mapEntries(m);if(!ents)return [];const sr=Object.values(SPEC_ROLE);return trigGroups(m,ents.filter(e=>e.trigger&&!sr.includes(e.role)&&e.role!=='bossPartisan'&&!RITUAL.some(r=>r.role===e.role)));} // 1.1.6: 파르티잔은 보스 줄에서만
+/** 할로윈 의식(12-10 사용자 "할로윈에서만 나오잖아"): 평소 줄이 아니라 [할로윈] 보기의 의식 보스 줄에서만 보이고 고친다. 서버에서 할로윈이 꺼져 맵 자료에 없으면 게임 값으로 채운다. */
+const RITUAL=[{role:'sectactPriestEvent',trigger:'botEvent',triggerId:'ZryachiyPeaceKill',chance:100,time:999999,zone:'',escort:'5'},{role:'ravangeZryachiyEvent',trigger:'botEvent',triggerId:'SummonComplete',chance:100,time:99999,zone:'',escort:'0'}];
+function ritualGroups(m){const ents=mapEntries(m)||[];return trigGroups(m,RITUAL.map(r=>ents.find(e=>e.role===r.role&&e.triggerId===r.triggerId)||r));}
 const TL_CHIP=158;
 function tlChipRows(n,W,L,R){return Math.max(1,Math.ceil(n/Math.max(1,Math.floor((W-L-R)/TL_CHIP))));}
 function specLaneH(g,W,L,R){if(!g.open)return 50;return 34+((g.timed.length?1:0)+(g.trig.length?tlChipRows(g.trig.length,W,L,R):0)+(g.extra?1:0))*24+8;}
@@ -1785,19 +1795,22 @@ function evHead(m,ev){const off=evActive(ev)===false,items=[],z=evZView(m),lab=m
   return `${warn}<div class="tl-evhead">${items.map(t=>`<p>${t}</p>`).join('')}${ev!=='blackout'?`<div class="chips" style="margin-top:6px"><button class="btn" data-nav="events">${tr(ev==='halloween'&&z?T('이벤트 탭에서 켜기·확률 바꾸기','Change on/off and chances on the Events tab'):T('이벤트 탭에서 켜기·끄기','Turn on/off on the Events tab'))}</button></div>`:''}</div>`;}
 /* 이벤트 줄 한 줄의 설명(확률·시각)과 점·띠. 평소 타임라인 안의 줄과 좀비판 타임라인이 같이 쓴다. */
 function evSub(id,b,raid){const o=evT(id),win=(+o.to||0)>0,when=win?fmt(tr(T('{a}~{b}분','{a}–{b} min')),{a:o.from||0,b:o.to}):null;
+  if(id==='summon')return state.events.halloween.summon===false?tr(T('소환 이벤트 꺼짐','Summon event off')):tr(T('의식 순서대로 나옴 (정해진 시각 없음)','Appear in ritual order (no set time)'));
   if(b.fixed)return tr(T('게임이 정함','Game decides'));
   if(evZmId(id)){const md=o.mode||'default';if(md==='off')return tr(T('끔','Off'));
     return md==='set'?fmt(tr(T('{n}무리 · {p}%','{n} groups · {p}%')),{n:+o.groups||0,p:+o.chance||0}):fmt(tr(T('게임 값 · {n}무리','Game values · {n}')),{n:(b.times||[]).filter(t=>t<raid*60).length||b.count});}
   if(id==='bd')return fmt(tr(T('{n}무리 · {p}%','{n} squads · {p}%')),{n:+state.lab.dark.bd.groups||0,p:evChance(id,b)})+(when?' · '+when:'');
   return evChance(id,b)+'% · '+(when||tr(T('원래 시각','original time')));}
-function evMarks(id,b,{x,y,raid,ed}){const fx=!!b.fixed,col=EVB_COL[id]||'#8a94a6',name=tr(EVB_NAME[id]||T(b.role,b.role)),o=evT(id),win=!fx&&(+o.to||0)>0,ch=evChance(id,b);let s='';
+function evMarks(id,b,{x,y,raid,ed,m}){const fx=!!b.fixed,col=EVB_COL[id]||'#8a94a6',name=tr(EVB_NAME[id]||T(b.role,b.role)),o=evT(id),win=!fx&&(+o.to||0)>0,ch=evChance(id,b);let s='';
   const pop=ed&&!fx?` data-pop="evbot|${id}" class="tlc" style="cursor:pointer"`:'';
   const dot=(t,k,dx=0)=>`<circle cx="${(x(t)+dx).toFixed(1)}" cy="${y}" r="${fx?6:7}" fill="${col}" fill-opacity="${fx?.55:ch>0?.9:.3}" stroke="#e3edff" stroke-opacity=".45"${pop}><title>${esc(name)}${k?' · '+esc(k):''}</title></circle>`;
   const band=(a,bb,cv)=>{const w=[cv.early??1,cv.mid??1,cv.late??1].map(v=>Math.max(0,+v||0)),mx=Math.max(...w,1e-4);let g='';for(let k=0;k<3;k++){const x0=x(a+(bb-a)*k/3),x1=x(a+(bb-a)*(k+1)/3);g+=`<rect x="${x0}" y="${y-10}" width="${Math.max(2,x1-x0).toFixed(1)}" height="20" rx="5" fill="${col}" opacity="${(0.15+0.65*w[k]/mx).toFixed(2)}"/>`;}
     return `<g${ed?` data-drag="evw|${id}" data-pop="evbot|${id}" class="tlc tld"`:''}><title>${esc(name)}</title>${g}</g>`;};
   const atStart=tr(T('판 시작','raid start')),starts=n=>{let g='';for(let k=0;k<n;k++)g+=dot(0,atStart,k*Math.min(9,72/Math.max(1,n)));return g;};
   const groups=(g,st)=>{st=Math.min(st,g);const mid=g-st;let r=starts(st);if(mid>0){if(win)r+=band(+o.from||0,+o.to,o.curve||{});else for(let k=1;k<=mid;k++)r+=dot(raid*k/(mid+1),tr(T('고르게 나눔','evenly spaced')));}return r;};
-  if(id==='summon')return `<line x1="${x(0)}" x2="${x(raid)}" y1="${y}" y2="${y}" stroke="${col}" stroke-opacity=".5" stroke-dasharray="6 6"/><text x="${x(raid/2)}" y="${y-6}" fill="#a3adbf" font-size="14" text-anchor="middle">${esc(tr(T('의식을 치르면 나옴','Appears when the ritual is done')))}</text>`;
+  if(id==='summon'){const on=state.events.halloween.summon!==false,w=Math.max(206,(x(raid)-x(0))/3),g=ritualGroups(m),
+      step=[[tr(T('평화로운 즈랴치','Peaceful Zryachiy')),tr(T('판 시작','raid start')),null],...g.map(r=>[spawnRoleName(r.role),trigLabel(r.trig)+' · '+r.chance+'%',r])];
+    return step.map(([n,t,r],k)=>{const cx=x(0)+k*w,act=ed&&r;return `${k?`<path d="M${cx-11} ${y-5} l6 5 -6 5" fill="none" stroke="${col}" stroke-width="1.6"/>`:''}<g${act?` data-pop="trig|${r.key}" class="tlc" style="cursor:pointer"`:''} opacity="${!on||(r&&!(r.chance>0))?.4:1}"><rect x="${cx}" y="${y-3}" width="${w-16}" height="20" rx="6" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-opacity="${act?.7:.3}"/><text x="${cx+7}" y="${y+11}" fill="#e8eefa" font-size="11">${esc(n+' · '+t)}<title>${esc(n+' · '+t)}</title></text></g>`;}).join('');}
   if(id==='bd'){const d=state.lab.dark.bd;return groups(clampN(+d.groups||0,0,10),clampN(+d.start||0,0,10));}
   if(evZmId(id)){const md=o.mode||'default';
     if(md==='off')return `<line x1="${x(0)}" x2="${x(raid)}" y1="${y}" y2="${y}" stroke="${col}" stroke-opacity=".35" stroke-dasharray="3 7"${pop}/>`;
@@ -1819,7 +1832,7 @@ function evTimeline(m,ev,ed){
   ids.forEach((id,i)=>{const y0=top+i*LH,y=y0+LH/2,b=bots.find(z=>z.id===id),name=tr(EVB_NAME[id]||T(b.role,b.role)),sub=evSub(id,b,raid),pop=ed&&!b.fixed?` data-pop="evbot|${id}" class="tlc" style="cursor:pointer"`:'';
     s+=`<rect x="6" y="${y0+4}" width="${W-12}" height="${LH-8}" rx="9" fill="#ffffff" opacity="${i%2?0.025:0.045}"/>`
       +`<text x="14" y="${y-3}" fill="#eef2f8" font-size="15" font-weight="600"${tlFit(name,15,112)}${pop}>${esc(name)}</text><text x="14" y="${y+15}" fill="#a3adbf" font-size="13"${tlFit(sub,13,112)}${pop}>${esc(sub)}</text>`
-      +evMarks(id,b,{x,y,raid,ed});});
+      +evMarks(id,b,{x,y,raid,ed,m});});
   return s+'</svg>';}
 function evZoneBox(m,id){const base=EVB_BASE[id],sel=((evT(id).zones||{})[m.id])||[],orig=[...new Set(evBots(m.id,EVB_EV[id]||'halloween').filter(b=>b.id===id).flatMap(b=>b.zones||[]))],zl=z=>zoneLabel(z)||z;
   const all=[...new Set([...orig,...(BOSSZ[m.id]||[])])];if(all.length<2)return '';
@@ -1917,7 +1930,7 @@ function timelineBase(m,big=false){
       +`<text x="${x(t1)+12}" y="${Y.scourge+5}" fill="#f0b0a6" font-size="12.5" opacity="${op}"${pp('fac|scourge')}>${lab}</text>`;}
   sg.forEach(g=>{const id='spec:'+g.id;s+=specLaneSvg(g,x,Y0[id],LS[lanes.findIndex(l=>l[0]===id)],ed,L,W,R);});
   evl.forEach(id=>{const y=Y['ev:'+id],b=evBots(m.id,tlEv).find(z=>z.id===id),fx=b.fixed;s+=`<rect x="6" y="${Y0['ev:'+id]+5}" width="${W-12}" height="${LH-10}" rx="9" fill="${EVB_COL[id]}" fill-opacity=".07" stroke="${EVB_COL[id]}" stroke-opacity=".35" pointer-events="none"/>`
-    +`<text x="${x(0)+14}" y="${y-9}" fill="#c3cede" font-size="12.5"${ed&&!fx?pp('evbot|'+id):''}>${esc(tr(EV_NAME[tlEv])+' · '+evSub(id,b,p.raid))}${ed&&!fx?' ✎':''}</text>`+evMarks(id,b,{x,y:y+(id==='summon'?4:3),raid:p.raid,ed});});
+    +`<text x="${x(0)+14}" y="${y-9}" fill="#c3cede" font-size="12.5"${ed&&!fx?pp('evbot|'+id):''}>${esc(tr(EV_NAME[tlEv])+' · '+evSub(id,b,p.raid))}${ed&&!fx?' ✎':''}</text>`+evMarks(id,b,{x,y:y+(id==='summon'?4:3),raid:p.raid,ed,m});});
   if(Y.trig){const h=LS[lanes.findIndex(l=>l[0]==='trig')],y0=Y0.trig;if(tlOpen.trig)s+=tlChips(tg,L,y0+34,W,L,R,ed,'#f0a6c8');else s+=`<text x="${L}" y="${Y.trig+5}" fill="#f6c6dc" font-size="12">${esc(tg.map(g=>spawnRoleName(g.role)+' '+(g.role==='bossPartisan'?'':g.chance+'%')).join(' · '))}</text>`;}
   const step=p.raid>90?15:p.raid>30?10:5;let unitOn=false;for(let t=0;t<=p.raid;t+=step){const join=t+step>p.raid&&t>0&&x(p.raid)-x(t)<40;if(join)unitOn=true;s+=`<text x="${join?x(t)+10:x(t)}" y="${H-10}" fill="#8f9bb0" font-size="13" text-anchor="${join?'end':'middle'}">${t}${join?`<tspan fill="#647089" font-size="12"> ${tr(T('분','min'))}</tspan>`:''}</text><line x1="${x(t)}" x2="${x(t)}" y1="${H-36}" y2="${H-30}" stroke="#46526a"/>`;}
   if(!unitOn)s+=`<text x="${W-R}" y="${H-10}" fill="#647089" font-size="12" text-anchor="end">${tr(T('분','min'))}</text>`;
@@ -2028,7 +2041,7 @@ function popSpecs(kind,arg,m){if(kind==='evbot')return evPopSpecs(arg,m);const c
     // 원래 무리가 없는 맵(1.0.6 #39)은 원래 스폰 칸(시각)을 숨긴다.
     if(ex&&!mapRoster(m).items.some(x=>x.type==='spec'&&x.id===arg&&x.tag==='van'))for(let i=rows.length-1;i>=0;i--)if(/\.(tFrom|tTo|vanillaMax)$/.test(rows[i][1]))rows.splice(i,1);
     return {title:tr(def[1]),extra:ex?`<div class="small muted" style="margin-top:6px">${tr(T('추가 무리 시각 비중','Extra group timing'))}</div>`+curvePresetBtns(P0+'extraCurve.',sp.extraCurve,!sp.on):'',note:tr(ex?T('원래 스폰(레버·탈출구 같은 이벤트 무리)은 확률·인원이 맵 기본 그대로이고 시각만 바꿀 수 있습니다(이벤트 무리는 시각도 그대로). 추가 스폰은 Gravity가 따로 넣는 무리입니다. 이 종류를 아예 끄려면 자세한 수정의 "켜기"를 끄십시오.','Original groups keep the map’s chance and size; only their time can change (event groups keep their time). Extra is a separate Gravity group. To turn this type off entirely, switch off "Enable" under Details.'):T('시각·인원은 이 종류가 나오는 모든 맵에, 확률은 이 맵에만 적용됩니다. 0%면 이 맵에 안 나옵니다.','Time and size apply on every map; chance only on this map. 0% = never here.')),rows};}
-  if(kind==='trig'){const [tm,trig,role]=String(arg||'').split('~');const g=trigGroups(mapById(tm)||m,(mapEntries(mapById(tm)||m)||[]).filter(e=>e.trigger)).find(x=>x.trig===trig&&x.role===role);if(!g)return null;
+  if(kind==='trig'){const [tm,trig,role]=String(arg||'').split('~');const tmap=mapById(tm)||m,g=(RITUAL.some(r=>r.role===role)?ritualGroups(tmap):trigGroups(tmap,(mapEntries(tmap)||[]).filter(e=>e.trigger))).find(x=>x.trig===trig&&x.role===role);if(!g)return null;
     const r=trigRule(tm,trig,role),P1=`triggers.${tm}.${trig}.${role}.`,swap=g.kind==='interactObject'&&role==='pmcBot';
     const kw=trigKeepOffNote(tm,role);
     const extra=(kw?notice(kw,'warn'):'')+(swap?`<div class="tp-startmode trig-mix">${trigMixCtl(P1,r)}</div>`:'');
@@ -4501,7 +4514,7 @@ function showSavebar(on){const sb=$('#savebar');if(!sb)return;const still=!docum
   sb.classList.add('sb-out');sbT=setTimeout(()=>{sb.hidden=true;sb.classList.remove('sb-out');},170);}
 function updateSavebar(){const ch=changes(),a=flatten(state),b=flatten(saved);ch.forEach(p=>{const m=/^maps\.([^.]+)\.scavList$/.exec(p);if(m){a[p]=scavListText(state,m[1]);b[p]=scavListText(saved,m[1]);}});showSavebar(!!ch.length);$('#dirty').textContent=fmt(u('unsaved'),{n:ch.length});
   $('#changes').innerHTML=ch.slice(0,40).map(p=>`<li>${esc(labelFor(p))}: <span class="mono">${esc(String(b[p]??'—'))}</span> → <b class="mono" style="color:#cfe0ff">${esc(String(a[p]??'—'))}</b></li>`).join('')+(ch.length>40?`<li>… +${ch.length-40}</li>`:'');}
-const LIVE={timeline:a=>timeline(mapById(a),true),stat:a=>statBox(mapById(a)),lvprev:()=>lvPreview(),gcprev:()=>gcPreview()};
+const LIVE={timeline:a=>timeline(mapById(a),true),stat:a=>statBox(mapById(a)),lvprev:()=>lvPreview(),gcprev:()=>gcPreview(),rosterEv:a=>rosterEvRows(mapById(a))};
 function refreshLive(){document.querySelectorAll('[data-live]').forEach(el=>{el.innerHTML=LIVE[el.dataset.live](el.dataset.arg);});}
 let toastT;function toast(msg){clearTimeout(toastT);const t=$('#toast');t.textContent=msg;t.hidden=false;toastT=setTimeout(()=>t.hidden=true,2200);}
 
