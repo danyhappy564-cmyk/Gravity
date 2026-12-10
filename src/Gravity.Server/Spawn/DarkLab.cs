@@ -46,7 +46,7 @@ public static class DarkLabGate
     internal static void Forget() { lock (Lock) { _labMax = null; _darkMin = null; } }
 }
 
-/// <summary>블랙아웃판 레이드 복제본의 블랙 디비전(pmcBotBlackDiv)·웨지(bossWedgeLab) 항목만 설정대로 고친다. 레이더·PMC 등 나머지는 그대로.</summary>
+/// <summary>블랙아웃판 레이드 복제본의 블랙 디비전(pmcBotBlackDiv)·웨지(bossWedgeLab) 항목만 설정대로 고친다. 나머지 봇은 평소 랩 설정이 맡는다(GravityRuntime.PlanBlackoutAsLab).</summary>
 public static class DarkLabRaid
 {
     public const string MapId = "laboratory_dark", BlackDiv = "pmcBotBlackDiv", Wedge = "bossWedgeLab";
@@ -119,6 +119,8 @@ public static class DarkLabRaid
             $"dark Lab: Black Division {groups} squads ({start} at start){midNote} {s.GroupChance:0}% x{min}-{max}, {wedgeNote}");
     }
 
+    /// <summary>블랙아웃판에만 있는 봇(블랙 디비전·웨지). 나머지(PMC·레이더)는 평소 랩 설정으로 바꾼다.</summary>
+    internal static bool IsBlackoutBot(BossLocationSpawn e) => IsBlackDiv(e) || IsWedge(e);
     private static bool IsBlackDiv(BossLocationSpawn e) => string.Equals(e.BossName, BlackDiv, StringComparison.OrdinalIgnoreCase);
-    private static bool IsWedge(BossLocationSpawn e) => string.Equals(e.BossName, Wedge, StringComparison.OrdinalIgnoreCase);
+    internal static bool IsWedge(BossLocationSpawn e) => string.Equals(e.BossName, Wedge, StringComparison.OrdinalIgnoreCase);
 }

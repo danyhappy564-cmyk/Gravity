@@ -5,7 +5,6 @@ namespace Gravity.Events;
 
 /// <summary>
 /// 0.3 판마다 이벤트 봇 확률. 이벤트가 실제로 켜져 레이드 복제본에 이벤트 항목이 있을 때만 바꾼다(담당이 누구든).
-/// 감염자: 이번 판이 감염 판인지 굴려 아니면 감염 비율 0·감염자 항목 확률 0. 감염 정도는 SPT 값 그대로.
 /// 밤 컬티스트 의식(sectantPredvestnik)·산타(gifter): 그 이벤트가 켜졌을 때만 항목 확률을 웹 값으로.
 /// DB에는 이벤트가 아닐 때도 확률 0인 gifter 항목이 여러 맵에 있어, 이벤트 확인 없이 바꾸면 산타가 나온다(인게임 11-09).
 /// </summary>
@@ -15,48 +14,18 @@ public static class EventRaid
     public static readonly HashSet<string> AprilBosses = new(StringComparer.OrdinalIgnoreCase)
         { "peacefullZryachiyEvent", "ravangeZryachiyEvent", "sectactPriestEvent", "sectantPredvestnik", "gifter" };
 
-    /// <summary>이 맵 감염판 확률(%): 특수 봇 '감염자'가 켜져 있으면 그 맵 값(1.0 호환), 아니면 이벤트 탭 값.</summary>
-    public static double InfectionChance(GravityConfig cfg, string mapId)
-    {
-        var inf = cfg.Specials?.GetValueOrDefault("infected");
-        return inf is { On: true } ? inf.Chance.GetValueOrDefault(mapId, 0) : cfg.Events?.Zombies ?? 0;
-    }
-
     /// <summary>
-    /// 2.0.0(#166) 이번 판이 감염판인지 굴린다. 감염 칸이 없거나(할로윈 꺼짐·감염 0 맵) 이벤트 설정이 없으면 null.
-    /// true = 감염판(복제본은 그대로 — 호출 쪽이 게임 기본 스폰으로 넘긴다). false = 감염 없음으로 바꿔 둠(감염 비율 0·감염자 항목 확률 0).
-    /// 같은 복제본에 다시 부르면 감염 비율이 이미 0이라 null(두 번 굴리지 않음).
+    /// 2.0.0(#167) 일반 맵 감염 끄기(안전장치 — 보통은 서버 시작 때 EventControl.DropMapInfection이 이미 0으로 만든다.
+    /// 서버를 켠 뒤 스폰 모듈을 켠 경우 등에 남는다). 감염 비율 0, 감염자 항목 확률 0. 바꿨으면 true.
     /// </summary>
-    public static bool? RollInfection(LocationBase loc, GravityConfig cfg, string mapId, int seed)
+    public static bool ClearInfection(LocationBase loc)
     {
-        var h = loc.Events?.Halloween2024;
-        if (cfg.Events == null || h is not { InfectionPercentage: > 0 }) return null;
-        var rnd = new Random(seed ^ 0xE7E47);
-        if (rnd.NextDouble() * 100 < InfectionChance(cfg, mapId)) return true;
+        if (loc.Events?.Halloween2024 is not { InfectionPercentage: > 0 } h) return false;
         h.InfectionPercentage = 0;
         foreach (var b in loc.BossLocationSpawn ?? [])
             if (b.BossName?.StartsWith("infected", StringComparison.OrdinalIgnoreCase) == true) b.BossChance = 0;
-        return false;
+        return true;
     }
-
-    /// <summary>감염판에 Gravity가 바꾸는 것: 좀비 타길라 칸만(1.1.6). 로그 한 줄.</summary>
-    public static string InfectedNote(LocationBase loc, GravityConfig cfg, string mapId, int seed = 1, double raidSec = 0)
-    {
-        var ev = cfg.Events!;
-        RetimeAll(loc, "infectedTagilla", ev.ZTagT, mapId, new Random(seed ^ 0x2A61), raidSec);
-        var pct = loc.Events?.Halloween2024?.InfectionPercentage ?? 0;
-        if (ev.ZTagilla != "default")
-            foreach (var b in loc.BossLocationSpawn ?? [])
-                if (string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase))
-                    b.BossChance = ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance;
-        return L.T($"감염 판(비율 {pct:0}%)", $"infected raid ({pct:0}%)");
-    }
-
-    private static string NoInfectionNote(GravityConfig cfg, string mapId) =>
-        L.T($"감염 없음(확률 {InfectionChance(cfg, mapId):0}%)", $"no infection (chance {InfectionChance(cfg, mapId):0}%)");
-
-    /// <summary>감염 없음 로그 한 줄(BuildRaid가 먼저 굴렸을 때 붙임).</summary>
-    public static string NoInfectionLine(GravityConfig cfg, string mapId) => L.T("이벤트: ", "events: ") + NoInfectionNote(cfg, mapId);
 
     /// <summary>
     /// 2.0.0(#166) 이 역할 항목들의 시각·구역을 타임라인 이벤트 설정대로. To 0이면 시각 그대로, 구역은 맵 지점에 있는 것만(지점 자료가 없으면 그대로)
@@ -96,8 +65,7 @@ public static class EventRaid
         var ev = cfg.Events;
         if (ev == null) return null;
         var notes = new List<string>();
-        if (RollInfection(loc, cfg, mapId, seed) is { } infected)
-            notes.Add(infected ? InfectedNote(loc, cfg, mapId) : NoInfectionNote(cfg, mapId));
+        if (ClearInfection(loc)) notes.Add(L.T("일반 맵 감염 끔", "normal-map infection off"));
 
         if (newYearOnly && !ev.NewYearsDecor && loc.Events?.Khorovod is { Chance: > 0 } kh)
         {

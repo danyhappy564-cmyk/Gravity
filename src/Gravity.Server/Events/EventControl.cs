@@ -58,6 +58,19 @@ public static class EventControl
         return added;
     }
 
+    /// <summary>2.0.0(#167) 일반 맵 감염(2024년 할로윈 방식) 빼기: 좀비는 좀비 공장·좀비 랩 (연구소)에만. SPT가 이벤트를 적용하기 전에
+    /// 일반 맵 감염 비율을 0으로 하면 비명 좀비·좀비 무리·보스 확률 줄이기(ScaleBossChancesByInfection)가 모두 없어진다.
+    /// 칸을 지우지 않고 0으로 두는 이유: SPT가 이 표를 globals.LocationInfection(맵 화면의 감염 표시)에도 옮긴다. 몇 칸 바꿨는지 돌려준다.</summary>
+    public static int DropMapInfection(SeasonalEventConfig cfg)
+    {
+        var n = 0;
+        foreach (var e in cfg.Events ?? [])
+            if (e.Settings?.ZombieSettings?.MapInfectionAmount is { } m)
+                foreach (var k in m.Keys.ToList())
+                    if (!k.EndsWith("_event", StringComparison.OrdinalIgnoreCase) && m[k] > 0) { m[k] = 0; n++; }
+        return n;
+    }
+
     /// <summary>담당이 Gravity일 때 SPT 이벤트 설정을 고친다. 바꾼 내용을 사람이 읽을 줄로 돌려준다.</summary>
     /// <param name="seasonalOutfits">1.1.0 장비 화면 '계절 외형'(gear.seasonal). 끄면 크리스마스 봇 외형 바꾸기를 하지 않는다.</param>
     public static List<string> Apply(SeasonalEventConfig cfg, EventSettings ev, bool seasonalOutfits = true)
@@ -87,10 +100,6 @@ public static class EventControl
                 e.StartMonth = 1; e.StartDay = 1; e.EndMonth = 12; e.EndDay = 31;
             }
             var st = e.Settings;
-            if (st != null && e.Type == SeasonalEventType.Halloween)
-            {
-                if (st.ZombieSettings != null) st.ZombieSettings.Enabled = ev.Zombies > 0;
-            }
             if (st != null && e.Type == SeasonalEventType.Christmas)
             {
                 st.EnableSanta = ev.Santa > 0;
@@ -183,6 +192,9 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
             if (EventControl.FixEventBotMapping(seasonal) is { Count: > 0 } fixedRoles)
                 logger.Info($"{GravityInfo.Tag} {L.T("스커지 봇 생성 오류 우회(SPT 이벤트 역할 표에 추가)", "Scourge bot generation fix (added to SPT event role table)")}: {string.Join(", ", fixedRoles)}");
             if (det.SpawnLocked) return Task.CompletedTask;
+            // #167 담당이 누구든(스폰을 Gravity가 맡을 때): 일반 맵 감염은 쓰지 않는다
+            if (GravityBoot.Store!.Current.SpawnModule && EventControl.DropMapInfection(seasonal) is > 0 and var dropped)
+                logger.Info($"{GravityInfo.Tag} {L.T($"할로윈 일반 맵 감염 끔({dropped}칸) — 좀비는 좀비 공장·좀비 랩 (연구소)에만", $"Halloween infection on normal maps off ({dropped} entries) — zombies only on the infected Factory and Labs")}");
             var ev = GravityBoot.Store!.Current.Events ?? ConfigModel.Default().Events!;
             var svmDir = det.SvmFolder == null ? null : Path.Combine(GravityBoot.ModsDir!, det.SvmFolder);
             Svm = EventControl.IsSpt50Build(svmDir) ? EventControl.ReadSvm(svmDir) : null;

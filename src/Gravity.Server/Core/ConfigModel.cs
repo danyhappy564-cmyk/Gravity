@@ -94,7 +94,7 @@ public sealed record EventBotTime(double From = 0, double To = 0, double[]? Curv
 /// <summary>시즌 이벤트(0.3). Mode: auto(날짜)·on(항상)·off. 확률은 %.</summary>
 public sealed record EventSettings(
     string Owner, bool Detect,
-    string Halloween, double Zombies, double NightCult, bool Summon, bool HalloweenGear,
+    string Halloween, double NightCult, bool Summon, bool HalloweenGear,
     string Christmas, double Santa, bool Gifts, bool Snow, bool ChristmasGear,
     string NewYears, string AprilFools)
 {
@@ -102,9 +102,9 @@ public sealed record EventSettings(
     public bool NewYearsDecor { get; init; } = true;
     /// <summary>1.1.0 만우절 이벤트 보스(events.aprilfools.gnomes): 산타·밤 컬티스트·즈랴치 소환 이벤트. 끄면 만우절에만 확률 0.</summary>
     public bool AprilBots { get; init; } = true;
-    /// <summary>1.1.6 좀비 타길라(infectedTagilla, 감염 판에만): default(게임 확률 그대로)·off·set.</summary>
+    /// <summary>1.1.6 좀비 타길라(infectedTagilla, 2.0.0부터 좀비판에만): default(게임 확률 그대로)·off·set.</summary>
     public string ZTagilla { get; init; } = "default";
-    /// <summary>1.1.6 ZTagilla=set일 때 감염 판의 좀비 타길라 확률(%).</summary>
+    /// <summary>1.1.6 ZTagilla=set일 때 좀비 타길라 확률(%).</summary>
     public double ZTagillaChance { get; init; } = 25;
     /// <summary>2.0.0 스커지 이벤트(SPT 5.0 새 이벤트) 켜기: auto(날짜 10/16~10/20)·on·off. 퀘스트·퀘스트 아이템도 이것을 따른다.
     /// 무리 스폰(확률·호위·맵)은 팩션 화면(factions.scourge → GravityConfig.Scourge).</summary>
@@ -117,8 +117,11 @@ public sealed record EventSettings(
     public string ZOwner { get; init; } = "auto";
     /// <summary>2.0.0(#166) 산타 시각·구역(events.christmas.santaT).</summary>
     public EventBotTime SantaT { get; init; } = EventBotTime.None;
-    /// <summary>2.0.0(#166) 좀비 타길라 시각·구역(events.halloween.ztagT) — 감염판·좀비판에서만.</summary>
+    /// <summary>2.0.0(#166) 좀비 타길라 시각·구역(events.halloween.ztagT) — 좀비판에서만.</summary>
     public EventBotTime ZTagT { get; init; } = EventBotTime.None;
+    /// <summary>2.0.0(#167) 좀비 공장·좀비 랩 (연구소)의 일반 좀비·PMC 좀비·PMC 줄(events.halloween.zmap.*). 처음은 게임 값.</summary>
+    public Gravity.Events.ZombieMapRows ZFactoryRows { get; init; } = Gravity.Events.ZombieMapRows.Factory;
+    public Gravity.Events.ZombieMapRows ZLabRows { get; init; } = Gravity.Events.ZombieMapRows.Lab;
 }
 
 public sealed record InfSettings(double DelaySec, int Batch, double PmcShare, double Jitter);
@@ -423,7 +426,7 @@ public static partial class ConfigModel
         }
 
         var specials = new Dictionary<string, SpecialSettings>();
-        foreach (var id in SpecialRoles.Keys.Append("snipers").Append("infected"))
+        foreach (var id in SpecialRoles.Keys.Append("snipers"))
         {
             var p = $"specials.{id}.";
             var chance = new Dictionary<string, double>();
@@ -441,7 +444,7 @@ public static partial class ConfigModel
             if (r.Node(p + "keep") is JsonObject ko)
                 foreach (var (k, _) in ko)
                     keep[k] = r.Bool(p + "keep." + k, true);
-            specials[id] = new SpecialSettings(r.Bool(p + "on", id != "infected"), chance, sMin, (int)Math.Max(sMin, r.Num(p + "max", 0, 0, 10)),
+            specials[id] = new SpecialSettings(r.Bool(p + "on", true), chance, sMin, (int)Math.Max(sMin, r.Num(p + "max", 0, 0, 10)),
                 r.Bool(p + "vanilla", true), extra, eMin, (int)Math.Max(eMin, r.Num(p + "extraMax", eMin, 0, 10)), keep,
                 tFrom, Math.Max(tFrom, tTo), xFrom, Math.Max(xFrom, xTo), (int)r.Num(p + "vanillaMax", 0, 0, 40),
                 (int)r.Num(p + "extraCount", 1, 1, 6), Curve(r, p + "extraCurve."), Squad(r, p + "extraSquad.", 8));
@@ -452,7 +455,7 @@ public static partial class ConfigModel
         string[] modes = ["auto", "on", "off"];
         var events = new EventSettings(
             r.Str("eventsOwner", "auto", "auto", "ppes", "svm", "gravity", "spt"), r.Bool("events.detect", true),
-            r.Str("events.halloween.mode", "auto", modes), r.Num("events.halloween.zombies", 30, 0, 100),
+            r.Str("events.halloween.mode", "auto", modes),
             r.Num("events.halloween.nightCult", 40, 0, 100), r.Bool("events.halloween.summon", true), r.Bool("events.halloween.gear", true),
             r.Str("events.christmas.mode", "auto", modes), r.Num("events.christmas.santa", 25, 0, 100),
             r.Bool("events.christmas.gifts", true), r.Bool("events.christmas.snow", true), r.Bool("events.christmas.gear", true),
@@ -463,7 +466,9 @@ public static partial class ConfigModel
             Scourge = r.Str("events.scourge.mode", "auto", modes),
             ZFactory = r.Num("events.halloween.zFactory", 25, 0, 100), ZLab = r.Num("events.halloween.zLab", 25, 0, 100),
             ZOwner = r.Str("events.halloween.zOwner", "auto", "auto", "gravity", "mapvariants"),
-            SantaT = ReadEventTime(r, "events.christmas.santaT."), ZTagT = ReadEventTime(r, "events.halloween.ztagT.")
+            SantaT = ReadEventTime(r, "events.christmas.santaT."), ZTagT = ReadEventTime(r, "events.halloween.ztagT."),
+            ZFactoryRows = ReadZombieMap(r, "events.halloween.zmap.factory.", Gravity.Events.ZombieMapRows.Factory),
+            ZLabRows = ReadZombieMap(r, "events.halloween.zmap.lab.", Gravity.Events.ZombieMapRows.Lab)
         };
 
         FactionKind Kind(string p, double chance, int count, int min, int max, double tMin, double tMax)
@@ -550,6 +555,21 @@ public static partial class ConfigModel
             if (Math.Abs(m - 1) > 1e-9) d[id] = m;
         }
         return d;
+    }
+
+    /// <summary>2.0.0(#167) 좀비판 세 줄(zas 일반 좀비·zpm PMC 좀비·zpc PMC). 칸이 없으면 그 맵 처음 값.</summary>
+    internal static Gravity.Events.ZombieMapRows ReadZombieMap(Reader r, string p, Gravity.Events.ZombieMapRows d)
+    {
+        Gravity.Events.EventGroupRow Row(string q, Gravity.Events.EventGroupRow def)
+        {
+            var min = (int)r.Num(q + "min", def.Min, 1, 10);
+            var t = ReadEventTime(r, q);
+            var from = r.Num(q + "from", def.Time.From, 0, 180);
+            var to = r.Num(q + "to", def.Time.To, 0, 180);
+            return new(r.Str(q + "mode", "default", "default", "off", "set"), (int)r.Num(q + "groups", def.Groups, 0, 30), (int)r.Num(q + "start", def.Start, 0, 30),
+                r.Num(q + "chance", def.Chance, 0, 100), min, (int)Math.Max(min, r.Num(q + "max", def.Max, 1, 10)), t with { From = from, To = to > 0 ? Math.Max(from, to) : to });
+        }
+        return new(Row(p + "zas.", d.Zombie), Row(p + "zpm.", d.PmcZombie), Row(p + "zpc.", d.Pmc));
     }
 
     /// <summary>2.0.0(#166) 이벤트 봇 시각 창(분)·비중·맵별 구역. 칸이 없으면 EventBotTime.None과 같은 값.</summary>

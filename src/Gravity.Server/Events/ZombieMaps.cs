@@ -72,20 +72,26 @@ public static class ZombieMapGate
     /// <summary>시험용: 기억한 원래 값을 지운다.</summary>
     internal static void Forget() { lock (Lock) { _fac = null; _lab = null; } }
 
-    /// <summary>좀비판 레이드: Gravity 맵 계획은 쓰지 않고(게임 좀비판 그대로) 좀비 타길라 칸만 설정대로. 로그 한 줄.</summary>
+    /// <summary>좀비판 레이드: Gravity 맵 계획은 쓰지 않는다. 줄마다 게임 값이면 게임 항목 그대로, 끔·직접 정하기면 그 줄만 바꾼다. 로그 한 줄.</summary>
+    /// <param name="mapId">관리 페이지가 구역을 저장하는 원래 맵 id(factory4_day·laboratory).</param>
     public static string ApplyRaid(LocationBase loc, EventSettings ev, int seed = 1, double raidSec = 0, string? mapId = null)
     {
-        var note = L.T("좀비판(게임 기본 봇)", "infected map (game bots)");
-        // 구역은 관리 페이지가 원래 맵 id(factory4_day·laboratory)로 저장한다.
-        EventRaid.RetimeAll(loc, "infectedTagilla", ev.ZTagT, mapId ?? loc.Id ?? "", new Random(seed ^ 0x2A61), raidSec);
-        if (ev.ZTagilla == "default") return note;
-        var n = 0;
-        foreach (var b in loc.BossLocationSpawn ?? [])
-            if (string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase))
-            {
-                b.BossChance = ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance;
-                n++;
-            }
-        return n > 0 ? note + " / " + L.T($"좀비 타길라 {(ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance):0}%", $"zombie Tagilla {(ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance):0}%") : note;
+        var map = mapId ?? loc.Id ?? "";
+        var notes = new List<string>();
+        var rows = string.Equals(map, Lab, StringComparison.OrdinalIgnoreCase) ? ev.ZLabRows : ev.ZFactoryRows;
+        var rnd = new Random(seed ^ 0x20B1);
+        if (EventGroups.Apply(loc, EventGroups.Zombie, "일반 좀비", "zombies", rows.Zombie, map, rnd, raidSec) is { } z) notes.Add(z);
+        if (EventGroups.Apply(loc, EventGroups.PmcZombie, "PMC 좀비", "PMC zombies", rows.PmcZombie, map, rnd, raidSec) is { } pz) notes.Add(pz);
+        if (EventGroups.Apply(loc, EventGroups.Pmc, "PMC", "PMCs", rows.Pmc, map, rnd, raidSec) is { } pm) notes.Add(pm);
+        EventRaid.RetimeAll(loc, "infectedTagilla", ev.ZTagT, map, new Random(seed ^ 0x2A61), raidSec);
+        if (ev.ZTagilla != "default")
+        {
+            var chance = ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance;
+            var n = 0;
+            foreach (var b in loc.BossLocationSpawn ?? [])
+                if (string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase)) { b.BossChance = chance; n++; }
+            if (n > 0) notes.Add(L.T($"좀비 타길라 {chance:0}%", $"zombie Tagilla {chance:0}%"));
+        }
+        return notes.Count == 0 ? L.T("좀비판(게임 기본 봇)", "infected map (game bots)") : L.T("좀비판: ", "infected map: ") + string.Join(" / ", notes);
     }
 }
