@@ -280,7 +280,14 @@ public static class RaidSpawnApplier
         BossLocationSpawn Detail(BossLocationSpawn e, BossSettings b)
         {
             var n = e;
-            if (!b.Followers) n = n with { BossEscortAmount = "0" };
+            // 글루하르·카반·콜론타이는 호위가 Supports 목록이라 호위 수 칸만 바꾸면 아무 일도 없다(Escorts). 나이트의 목록은 빅 파이프·버드아이(구성원)라 아래에서 따로.
+            bool listed = Escorts.Has(n), knight = string.Equals(e.BossName, "bossKnight", StringComparison.OrdinalIgnoreCase);
+            if (listed && !knight)
+            {
+                if (!b.Followers) n = Escorts.Resize(n, 0);
+                else if (b.EscMax > 0) n = Escorts.Resize(n, rnd.Next(b.EscMin, b.EscMax + 1));
+            }
+            else if (!b.Followers) n = n with { BossEscortAmount = "0" };
             else if (b.EscMax > 0) n = n with { BossEscortAmount = Range(b.EscMin, b.EscMax) };
             // 1.1.6 #106: 군즈 빅 파이프·버드아이는 호위(BossEscortAmount, 로그)가 아니라 Supports 항목이다 → 구성원 스위치로 1/0.
             if (string.Equals(e.BossName, "bossKnight", StringComparison.OrdinalIgnoreCase) && n.Supports is { } sup && sup.Any() && (!b.BigPipe || !b.BirdEye))
@@ -290,6 +297,10 @@ public static class RaidSpawnApplier
                     "followerbirdeye" => new BossSupport { BossEscortType = s.BossEscortType, BossEscortDifficulty = s.BossEscortDifficulty, BossEscortAmount = b.BirdEye ? s.BossEscortAmount : "0" },
                     _ => s
                 }).ToList() };
+            // 나이트와 같이 오는 로그(exUsec): 게임은 목록(구성원)이 있으면 호위 수 칸의 로그를 만들지 않는다 → 목록에 더한다.
+            if (listed && knight && b.Followers && b.EscMax > 0 && rnd.Next(b.EscMin, b.EscMax + 1) is > 0 and var rogues)
+                n = n with { BossEscortAmount = "0", Supports = [.. n.Supports!, new BossSupport { BossEscortType = string.IsNullOrEmpty(e.BossEscortType) ? "exUsec" : e.BossEscortType,
+                    BossEscortAmount = rogues.ToString(), BossEscortDifficulty = new ListOrT<string>(["normal"], null) }] };
             if (b.TTo > 0)
             {
                 var t = (b.TFrom + rnd.NextDouble() * (b.TTo - b.TFrom)) * 60;
@@ -299,7 +310,7 @@ public static class RaidSpawnApplier
             if (b.Diff is { Length: > 0 })
             {
                 var d = b.Diff == "random" ? Diffs[rnd.Next(Diffs.Length)] : b.Diff == "dist" ? cfg.BossDiff.Pick(rnd) : b.Diff;
-                n = n with { BossDifficulty = d, BossEscortDifficulty = d };
+                n = Escorts.Difficulty(n with { BossDifficulty = d, BossEscortDifficulty = d }, d);
             }
             if (b.Zones != null && b.Zones.TryGetValue(mapId, out var zs))
             {
