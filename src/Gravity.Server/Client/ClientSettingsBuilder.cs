@@ -9,13 +9,15 @@ public static class ClientSettingsBuilder
 {
     private const int MaxRefill = 200;
 
-    public static ClientRaidSettings Unmanaged(string mapId) => new(
-        mapId, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, "vanilla", 0, new Dictionary<string, double>(), false,
+    /// <param name="cap">2.0.0 0보다 크면 클라가 맵 동시 상한만 이 값으로 건다(좀비판).</param>
+    public static ClientRaidSettings Unmanaged(string mapId, int cap = 0) => new(
+        mapId, false, 0, 0, 0, 0, cap, 0, 0, 0, 0, false, 0, 0, "vanilla", 0, new Dictionary<string, double>(), false,
         new GroupCapDto(false, "raid", "split", []), new ScavDto(false, 0, 0, 0, 0, 0, 0, 0, 0, 0), null, [],
         BuildNear(ConfigModel.Default().Near));
 
     public static ClientRaidSettings Build(GravityConfig cfg, MapInfo map, SpawnPlan plan, bool managed,
-        bool ruafInstalled = false, bool blackDivInstalled = false, OrbitInfo? orbit = null, bool untarInstalled = false)
+        bool ruafInstalled = false, bool blackDivInstalled = false, OrbitInfo? orbit = null, bool untarInstalled = false,
+        IReadOnlyDictionary<string, string>? roleCaps = null)
     {
         var s = cfg.SpawnFor(map.Id);
         var ms = cfg.MapFor(map.Id);
@@ -82,7 +84,7 @@ public static class ClientSettingsBuilder
             plan.Groups.Select(g => g.Size).ToArray(),
             // 계획 분대 웨이브는 TriggerId에 이 표식을 단다(RaidSpawnApplier): 클라가 Gravity 분대만 보정·예약하게(4차 재검토 2번)
             Gravity.Shared.WaveMark.Prefix,
-            CapsDto(s.CapsOrDefault, ruafInstalled, blackDivInstalled, untarInstalled, cfg),
+            roleCaps is { Count: > 0 } ? CapsDto(s.CapsOrDefault, ruafInstalled, blackDivInstalled, untarInstalled, cfg) with { Roles = roleCaps } : CapsDto(s.CapsOrDefault, ruafInstalled, blackDivInstalled, untarInstalled, cfg),
             // 1.0.1: 시작 분대 번호(WaveMark 끝 번호)와 "플레이어 시작 지점만" 스위치
             plan.Groups.Select((g, i) => (g, i)).Where(x => x.g.IsStart).Select(x => x.i).ToArray(), s.StartPlayerOnly, s.WavePoints, s.TotalCap,
             s.MaxRespawnPmc > 0 ? s.MaxRespawnPmc : -1, s.MaxRespawnScav > 0 ? s.MaxRespawnScav : -1,

@@ -89,6 +89,8 @@ public sealed record NearSettings(
 public sealed record EventBotTime(double From = 0, double To = 0, double[]? Curve = null, IReadOnlyDictionary<string, string[]>? Zones = null)
 {
     public static readonly EventBotTime None = new();
+    /// <summary>2.0.0(#167) 맵 동시 상한: table(상한 표대로, 좀비판은 게임 값)·ignore(무시하고 나옴)·respect(자리가 날 때까지 기다림).</summary>
+    public string Cap { get; init; } = "table";
 }
 
 /// <summary>시즌 이벤트(0.3). Mode: auto(날짜)·on(항상)·off. 확률은 %.</summary>
@@ -122,6 +124,13 @@ public sealed record EventSettings(
     /// <summary>2.0.0(#167) 좀비 공장·좀비 랩 (연구소)의 일반 좀비·PMC 좀비·PMC 줄(events.halloween.zmap.*). 처음은 게임 값.</summary>
     public Gravity.Events.ZombieMapRows ZFactoryRows { get; init; } = Gravity.Events.ZombieMapRows.Factory;
     public Gravity.Events.ZombieMapRows ZLabRows { get; init; } = Gravity.Events.ZombieMapRows.Lab;
+    /// <summary>2.0.0(#167) 좀비판 맵 동시 상한(0 = 게임 값). 클라 플러그인이 건다.</summary>
+    public int ZFactoryCap { get; init; }
+    public int ZLabCap { get; init; }
+    /// <summary>2.0.0(#167) 할로윈 의식 봇의 상한 방식(평화로운 즈랴치·의식 컬티스트·복수의 즈랴치): table·ignore·respect.</summary>
+    public string RitualPeace { get; init; } = "table";
+    public string RitualCult { get; init; } = "table";
+    public string RitualRevenge { get; init; } = "table";
 }
 
 public sealed record InfSettings(double DelaySec, int Batch, double PmcShare, double Jitter);
@@ -468,7 +477,10 @@ public static partial class ConfigModel
             ZOwner = r.Str("events.halloween.zOwner", "auto", "auto", "gravity", "mapvariants"),
             SantaT = ReadEventTime(r, "events.christmas.santaT."), ZTagT = ReadEventTime(r, "events.halloween.ztagT."),
             ZFactoryRows = ReadZombieMap(r, "events.halloween.zmap.factory.", Gravity.Events.ZombieMapRows.Factory),
-            ZLabRows = ReadZombieMap(r, "events.halloween.zmap.lab.", Gravity.Events.ZombieMapRows.Lab)
+            ZLabRows = ReadZombieMap(r, "events.halloween.zmap.lab.", Gravity.Events.ZombieMapRows.Lab),
+            ZFactoryCap = (int)r.Num("events.halloween.zmap.factory.botCap", 0, 0, 60), ZLabCap = (int)r.Num("events.halloween.zmap.lab.botCap", 0, 0, 60),
+            RitualPeace = ReadCap(r, "events.halloween.ritual.peace"), RitualCult = ReadCap(r, "events.halloween.ritual.cult"),
+            RitualRevenge = ReadCap(r, "events.halloween.ritual.revenge")
         };
 
         FactionKind Kind(string p, double chance, int count, int min, int max, double tMin, double tMax)
@@ -567,7 +579,10 @@ public static partial class ConfigModel
             var from = r.Num(q + "from", def.Time.From, 0, 180);
             var to = r.Num(q + "to", def.Time.To, 0, 180);
             return new(r.Str(q + "mode", "default", "default", "off", "set"), (int)r.Num(q + "groups", def.Groups, 0, 30), (int)r.Num(q + "start", def.Start, 0, 30),
-                r.Num(q + "chance", def.Chance, 0, 100), min, (int)Math.Max(min, r.Num(q + "max", def.Max, 1, 10)), t with { From = from, To = to > 0 ? Math.Max(from, to) : to });
+                r.Num(q + "chance", def.Chance, 0, 100), min, (int)Math.Max(min, r.Num(q + "max", def.Max, 1, 10)), t with { From = from, To = to > 0 ? Math.Max(from, to) : to })
+            {
+                Style = r.Str(q + "style", "waves", "waves", "infinite", "start"), Every = r.Num(q + "every", 60, 30, 600)
+            };
         }
         return new(Row(p + "zas.", d.Zombie), Row(p + "zpm.", d.PmcZombie), Row(p + "zpc.", d.Pmc));
     }
@@ -587,8 +602,10 @@ public static partial class ConfigModel
                         .Where(sv => sv is { Length: > 0 and <= 60 } && sv != "default").Select(sv => sv!).Distinct(StringComparer.Ordinal).ToArray();
                     if (list.Length > 0) zones[k] = list;
                 }
-        return new EventBotTime(from, to, Curve(r, p + "curve."), zones.Count > 0 ? zones : null);
+        return new EventBotTime(from, to, Curve(r, p + "curve."), zones.Count > 0 ? zones : null) { Cap = ReadCap(r, p + "cap") };
     }
+
+    private static string ReadCap(Reader r, string path) => r.Str(path, "table", "table", "ignore", "respect");
 
     /// <summary>초반·중반·후반 배수(0~3). 칸이 하나도 없거나 모두 1이면 null(= 1.0.5와 같게 고르게).</summary>
     internal static double[]? Curve(Reader r, string p)

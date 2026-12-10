@@ -127,6 +127,8 @@ namespace Gravity.Client.Patches
                 var c = RaidContext.Current;
                 if (c != null && !c.CapApplied && !Plugin.AbpsPresent && Singleton<IBotGame>.Instantiated)
                     CapPatch.Apply(Singleton<IBotGame>.Instance.BotsController, c);
+                if (c == null && RaidContext.CapOnly > 0 && !Plugin.AbpsPresent && Singleton<IBotGame>.Instantiated)
+                    CapPatch.ApplyCapOnly(Singleton<IBotGame>.Instance.BotsController);
             }
             catch (Exception ex)
             {

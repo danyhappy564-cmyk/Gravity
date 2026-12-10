@@ -95,7 +95,9 @@ namespace Gravity.Shared
     /// FactionRoles = 팩션 종류로 셀 모드 역할(이름 또는 번호).
     /// </summary>
     public sealed record CapTableDto(int PmcReserve, int PmcGroups, IReadOnlyDictionary<string, CapKindDto> Kinds,
-        IReadOnlyList<string>? FactionRoles = null);
+        IReadOnlyList<string>? FactionRoles = null, IReadOnlyDictionary<string, string>? Roles = null);
+    // 2.0.0 Roles: 이번 레이드에서 종류 방식 대신 쓸 역할별 방식(이벤트 봇마다 상한 무시·지킴). 없으면 null.
+    // 2.0.0 Managed=false여도 Cap>0이면 클라가 맵 동시 상한만 그 값으로 건다(좀비판).
 
     public sealed record CapKindDto(string Mode, int Max);
 

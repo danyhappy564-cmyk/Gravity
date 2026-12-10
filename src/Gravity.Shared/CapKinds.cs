@@ -52,6 +52,15 @@ namespace Gravity.Shared
         public static bool Excluded(CapTableDto? t, string kind) =>
             t != null && t.Kinds != null && t.Kinds.TryGetValue(kind, out var k) && k != null && k.Mode == Separate;
 
+        /// <summary>2.0.0 역할별 방식(이벤트 봇)이 있으면 그것, 없으면 종류 방식으로 상한 계산에서 빼는지.</summary>
+        public static bool ExcludedRole(CapTableDto? t, string role, string kind)
+        {
+            if (t?.Roles != null)
+                foreach (var kv in t.Roles)
+                    if (string.Equals(kv.Key, role, StringComparison.OrdinalIgnoreCase)) return kv.Value == Separate;
+            return Excluded(t, kind);
+        }
+
         /// <summary>종류별 최대 인원(0 = 없음).</summary>
         public static int MaxOf(CapTableDto? t, string kind) =>
             t != null && t.Kinds != null && t.Kinds.TryGetValue(kind, out var k) && k != null ? Math.Max(0, k.Max) : 0;

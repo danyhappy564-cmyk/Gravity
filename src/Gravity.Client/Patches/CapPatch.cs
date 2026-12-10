@@ -21,6 +21,7 @@ namespace Gravity.Client.Patches
             {
                 var c = RaidContext.Current;
                 if (c != null) Apply(__instance, c);
+                else ApplyCapOnly(__instance);
             }
             catch (Exception ex)
             {
@@ -34,14 +35,28 @@ namespace Gravity.Client.Patches
             if (bc == null) return;
             var cap = c.S.Cap;
             if (cap <= 0) return;
-            bc._maxCount = cap;
-            if (bc.BotSpawner != null)
-            {
-                bc.BotSpawner.SetMaxBots(cap);
-                bc.ZonesLeaveController?.SetMaxBots(cap);
-            }
+            SetCap(bc, cap);
             c.CapApplied = true;
             Log.Info($"{c.S.MapId} 동시 상한 {cap}");
+        }
+
+        /// <summary>2.0.0 좀비판: 스폰은 게임에 맡기고 맵 동시 상한만 서버 값으로. 게임 원래 값도 기록에 남긴다.</summary>
+        internal static void ApplyCapOnly(BotsController? bc)
+        {
+            var cap = RaidContext.CapOnly;
+            if (bc == null || cap <= 0 || RaidContext.CapOnlyApplied) return;
+            int before = bc._maxCount;
+            SetCap(bc, cap);
+            RaidContext.CapOnlyApplied = true;
+            Log.Info($"맵 동시 상한 {before} → {cap}(스폰은 게임 그대로)");
+        }
+
+        private static void SetCap(BotsController bc, int cap)
+        {
+            bc._maxCount = cap;
+            if (bc.BotSpawner == null) return;
+            bc.BotSpawner.SetMaxBots(cap);
+            bc.ZonesLeaveController?.SetMaxBots(cap);
         }
     }
 }

@@ -61,6 +61,7 @@ public class GravityLoader(
             BossProgress = Gravity.Spawn.BossProgress.Load(Path.Combine(paths.ConfigDir, "boss-progress.json")),
             Verbose = DiagLog.Verbose(m => logger.Info(m)),
             CurrentBase = id => locations.GetLocation(id)?.Base,
+            GameBotCap = (int)globals.Configuration.MaxBotsAliveOnMap,
             BtrTable = templates.LocationServices?.BtrServerSettings?.ServerMapBTRSettings,
             CloneBase = id => locations.GetLocation(id)?.Base is { } b ? cloner.Clone(b) : null,
             MaxBotCap = botConfig.MaxBotCap,

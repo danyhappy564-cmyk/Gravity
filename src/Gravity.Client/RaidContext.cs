@@ -181,6 +181,7 @@ namespace Gravity.Client
 
         private HashSet<string>? _factionRoles;
         private readonly Dictionary<EFT.WildSpawnType, string> _kindCache = new Dictionary<EFT.WildSpawnType, string>();
+        private readonly Dictionary<EFT.WildSpawnType, bool> _roleExcluded = new Dictionary<EFT.WildSpawnType, bool>();
 
         /// <summary>상한 표 종류(CapKinds: pmc·scav·boss·special·faction·event·other). 팩션 모드 역할은 이름이나 번호로 맞춘다.</summary>
         internal string KindOf(EFT.WildSpawnType role)
@@ -195,6 +196,11 @@ namespace Gravity.Client
         /// <summary>맵 상한에서 뺄 봇 역할인지. 상한 표(1.0)가 있으면 "따로 셈" 종류, 옛 서버면 CapExclude(관리 중이고 상한을 같이 쓰지 않는 팩션, 0.4).</summary>
         internal bool IsCapExcluded(EFT.WildSpawnType role)
         {
+            if (S.Caps?.Roles is { Count: > 0 })
+            {
+                if (!_roleExcluded.TryGetValue(role, out var ex)) _roleExcluded[role] = ex = CapKinds.ExcludedRole(S.Caps, role.ToString(), KindOf(role));
+                return ex;
+            }
             if (S.Caps != null) return CapKinds.Excluded(S.Caps, KindOf(role));
             var l = S.CapExclude;
             if (l == null || l.Count == 0) return false;
@@ -504,12 +510,18 @@ namespace Gravity.Client
             }
         }
 
+        /// <summary>2.0.0 Gravity가 관리하지 않지만 서버가 맵 동시 상한만 정한 레이드(좀비판)의 상한. 0 = 게임 값.</summary>
+        internal static int CapOnly { get; private set; }
+        internal static bool CapOnlyApplied;
+
         /// <summary>레이드를 만들 때 서버 설정 받기를 시작한다(기다리지 않음).</summary>
         internal static void BeginFetch(string mapId)
         {
             lock (Gate)
             {
                 _current = null;
+                CapOnly = 0;
+                CapOnlyApplied = false;
                 _pendingMap = mapId ?? "";
                 _pendingStart = Time.time; // 게임 스레드에서 부른다. Time.time은 다른 스레드에서 못 읽는다.
                 _pending = ClientLink.FetchRaidAsync(_pendingMap);
@@ -533,7 +545,8 @@ namespace Gravity.Client
                 }
                 if (!s.Managed)
                 {
-                    Log.Info($"{_pendingMap} 서버가 관리하지 않는 레이드: 바닐라로 진행");
+                    CapOnly = Math.Max(0, s.Cap);
+                    Log.Info($"{_pendingMap} 서버가 관리하지 않는 레이드: 바닐라로 진행" + (CapOnly > 0 ? $"(맵 동시 상한만 {CapOnly})" : ""));
                     return true;
                 }
                 // 현재 서버가 이 판 관리를 허용했으므로, 옛 메뉴 Hello의 QB 잠금도 갱신한다.
@@ -574,6 +587,7 @@ namespace Gravity.Client
                 TryResolve();
                 c = _current;
                 _current = null;
+                CapOnly = 0;
                 _pending = null;
             }
             if (c == null) return;

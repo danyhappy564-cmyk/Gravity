@@ -84,6 +84,8 @@ public static class ZombieMapGate
         if (EventGroups.Apply(loc, EventGroups.PmcZombie, "PMC 좀비", "PMC zombies", rows.PmcZombie, map, rnd, raidSec) is { } pz) notes.Add(pz);
         if (EventGroups.Apply(loc, EventGroups.Pmc, "PMC", "PMCs", rows.Pmc, map, rnd, raidSec) is { } pm) notes.Add(pm);
         EventRaid.RetimeAll(loc, "infectedTagilla", ev.ZTagT, map, new Random(seed ^ 0x2A61), raidSec);
+        if (EventGroups.SetCap(loc, b => string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase), ev.ZTagT.Cap) > 0)
+            notes.Add(ev.ZTagT.Cap == EventCaps.Ignore ? L.T("좀비 타길라 상한 무시", "zombie Tagilla ignores cap") : L.T("좀비 타길라 상한 지킴", "zombie Tagilla respects cap"));
         if (ev.ZTagilla != "default")
         {
             var chance = ev.ZTagilla == "off" ? 0 : ev.ZTagillaChance;

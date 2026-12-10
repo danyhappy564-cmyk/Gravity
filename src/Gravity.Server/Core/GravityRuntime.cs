@@ -48,7 +48,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     }
 
     public ClientRaidSettings ClientRaidFor(string mapId) =>
-        LastClientSettings.TryGetValue((mapId ?? "").ToLowerInvariant(), out var s) && s.Managed ? s : ClientSettingsBuilder.Unmanaged(mapId ?? "");
+        LastClientSettings.TryGetValue((mapId ?? "").ToLowerInvariant(), out var s) && (s.Managed || s.Cap > 0) ? s : ClientSettingsBuilder.Unmanaged(mapId ?? "");
 
     public void OnReport(RaidReport r)
     {
@@ -104,6 +104,8 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
 
     /// <summary>지금 맵 표에 걸린 Base(MapVariants가 판마다 바꿔 끼움, kb 1.28). 시험에서는 null.</summary>
     public Func<string, LocationBase?>? CurrentBase { get; set; }
+    /// <summary>2.0.0(#167) 게임이 쓰는 맵 동시 봇 상한(globals MaxBotsAliveOnMap). 좀비판 화면에 보여 준다.</summary>
+    public int GameBotCap { get; set; }
     /// <summary>1.1.0(#67) SPT BTR 맵 표(templates.locationServices.BTRServerSettings.ServerMapBTRSettings).</summary>
     public Dictionary<string, SPTarkov.Server.Core.Models.Eft.Common.Tables.ServerMapBtrsettings>? BtrTable { get; set; }
 
@@ -295,6 +297,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             {
                 // 랩 (연구소)에 Gravity를 쓰지 않으면 게임 블랙아웃판 그대로 두고 블랙 디비전·웨지 값만.
                 var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, (int)Math.Round(loc.EscapeTimeLimit * 60), seed ?? Random.Shared.Next(1, int.MaxValue));
+                Gravity.Events.EventCaps.Apply(loc, Gravity.Events.EventCaps.ForRaid(cfg, true));
                 // 2.0.0 스커지(Gravity 설정·랩 (연구소) 켬): 블랙아웃판에도 원래 구역으로
                 if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, seed ?? Random.Shared.Next(1, int.MaxValue),
                         (int)Math.Round(loc.EscapeTimeLimit * 60), []) is { } scNote) note += " / " + scNote;
@@ -307,6 +310,12 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             {
                 var note = Gravity.Events.ZombieMapGate.ApplyRaid(loc, cfg.Events, seed ?? Random.Shared.Next(1, int.MaxValue), (int)Math.Round(loc.EscapeTimeLimit * 60),
                     id == Gravity.Events.ZombieMapGate.FactoryEvent ? "factory4_day" : "laboratory");
+                var zcap = id == Gravity.Events.ZombieMapGate.FactoryEvent ? cfg.Events.ZFactoryCap : cfg.Events.ZLabCap;
+                if (zcap > 0)
+                {
+                    if (hasClient) LastClientSettings[id] = ClientSettingsBuilder.Unmanaged(id, zcap);
+                    note += hasClient ? L.T($" / 맵 동시 상한 {zcap}", $" / map bot cap {zcap}") : L.T(" / 맵 동시 상한은 게임 값(클라 플러그인 없음)", " / game bot cap (no client plugin)");
+                }
                 info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
                 Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
                 return false;
@@ -323,12 +332,15 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var s = seed ?? Random.Shared.Next(1, int.MaxValue);
             var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true);
             var darkNote = darkBots != null ? AddBlackoutBots(loc, darkBots, cfg, raidSec - simStart, s) : null;
+            // 2.0.0(#167) 이벤트 봇마다 정한 상한 방식(상한 표보다 나중에)
+            var roleCaps = Gravity.Events.EventCaps.ForRaid(cfg, darkBots != null);
+            Gravity.Events.EventCaps.Apply(loc, roleCaps);
             if (Detect.Ruaf) Gravity.Factions.RuafLink.ApplyRadius(cfg.Ruaf is { Managed: true } ru ? ru.CheckpointRadius : 0);
             // 1.1.0(#67) BTR: 레이드 시작 응답이 이 표를 그대로 싣는다(삼림·스트리트·등대).
             Gravity.Spawn.BtrControl.Apply(BtrTable, cfg.Btr);
             var plan = b.Plan;
             LastOtherPmc = b.OtherPmc;
-            if (hasClient) LastClientSettings[key] = ClientSettingsBuilder.Build(cfg, info, plan, true, Detect.Ruaf, Detect.BlackDiv, Orbit, Detect.Untar);
+            if (hasClient) LastClientSettings[key] = ClientSettingsBuilder.Build(cfg, info, plan, true, Detect.Ruaf, Detect.BlackDiv, Orbit, Detect.Untar, roleCaps);
             var summary = plan.Summary + (darkNote != null ? " / " + darkNote : "") + (variant ? L.T(" / 변형 맵", " / map variant") : "") + (b.PmcWhy != null ? L.T($" / PMC 항목 안 넣음({b.PmcWhy})", $" / no PMC entries ({b.PmcWhy})") : "") + b.ScavNote
                 + (b.OtherPmc > 0 ? L.T($" / 다른 모드 PMC 항목 {b.OtherPmc}개 유지", $" / kept {b.OtherPmc} other-mod PMC entries") : "")
                 + (b.FacNote != null ? " / " + b.FacNote : "") + (b.EvNote != null ? " / " + b.EvNote : "") + (gearNote != null ? " / " + gearNote : "");

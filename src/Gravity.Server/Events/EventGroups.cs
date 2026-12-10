@@ -9,7 +9,13 @@ namespace Gravity.Events;
 /// Groups 전체 무리 수, Start 판 시작에 나오는 무리 수, Chance 무리마다 나올 확률(%), Min~Max 한 무리 인원(우두머리 포함),
 /// Time 도중 무리의 시각 창·비중·구역(To 0 = 판 길이를 고르게 나눔).
 /// </summary>
-public sealed record EventGroupRow(string Mode, int Groups, int Start, double Chance, int Min, int Max, EventBotTime Time);
+public sealed record EventGroupRow(string Mode, int Groups, int Start, double Chance, int Min, int Max, EventBotTime Time)
+{
+    /// <summary>Mode=set일 때 나오는 방식: waves(무리 수만큼)·infinite(Every초마다 판 끝까지, 자리가 나는 대로)·start(판 시작 무리만).</summary>
+    public string Style { get; init; } = "waves";
+    /// <summary>무한 보충 간격(초).</summary>
+    public double Every { get; init; } = 60;
+}
 
 /// <summary>좀비판 한 맵의 세 줄. 처음 값은 게임 좀비판 항목(확률 0 제외)을 센 것.</summary>
 public sealed record ZombieMapRows(EventGroupRow Zombie, EventGroupRow PmcZombie, EventGroupRow Pmc)
@@ -32,18 +38,23 @@ public static class EventGroups
     /// <returns>로그 조각. 게임 값이면 null.</returns>
     public static string? Apply(LocationBase loc, string[] roles, string ko, string en, EventGroupRow row, string mapId, Random rnd, double raidSec)
     {
-        if (row.Mode == "default") return null;
-        var list = loc.BossLocationSpawn ??= [];
         bool Mine(BossLocationSpawn e) => e.BossName is { } n && roles.Contains(n, StringComparer.OrdinalIgnoreCase);
+        var cap = row.Time.Cap;
+        var capNote = cap == EventCaps.Ignore ? L.T("·상한 무시", ", ignores cap") : cap == EventCaps.Respect ? L.T("·상한 지킴", ", respects cap") : "";
+        if (row.Mode == "default") return SetCap(loc, Mine, cap) > 0 ? L.T($"{ko} 게임 값{capNote}", $"{en} game values{capNote}") : null;
+        var list = loc.BossLocationSpawn ??= [];
         // 게임에는 확률 0인 빈 항목이 섞여 있다 — 본보기로 쓰지 않는다.
         var orig = list.Where(e => Mine(e) && (e.BossChance ?? 0) > 0).ToList();
         if (orig.Count == 0) orig = list.Where(Mine).ToList();
-        var groups = row.Mode == "off" ? 0 : Math.Clamp(row.Groups, 0, 30);
+        var endless = row.Style == "infinite";
+        var midAt = endless && row.Mode != "off" ? EndlessTimes(row, raidSec, loc.EscapeTimeLimitPVE ?? 0) : null;
+        var groups = row.Mode == "off" ? 0 : row.Style == "start" ? Math.Clamp(row.Start, 0, 30)
+            : midAt != null ? Math.Clamp(row.Start, 0, 30) + midAt.Length : Math.Clamp(row.Groups, 0, 30);
         if (orig.Count == 0) return L.T($"{ko} 항목 없음", $"no {en} entry");
         list.RemoveAll(Mine);
         if (groups == 0) return L.T($"{ko} 끔", $"{en} off");
 
-        var start = Math.Clamp(row.Start, 0, groups);
+        var start = Math.Clamp(row.Start, 0, midAt != null ? groups - midAt.Length : groups);
         var mid = groups - start;
         var min = Math.Clamp(row.Min, 1, 10);
         var max = Math.Clamp(Math.Max(row.Max, min), 1, 10);
@@ -61,16 +72,49 @@ public static class EventGroups
             var k = first ? i : i - start;
             var t = first ? atStart[k % atStart.Count] : later[k % later.Count];
             var time = first ? -1
+                : midAt != null ? midAt[k]
                 : row.Time.To > 0 ? RaidSpawnApplier.CurveTime(row.Time.From, row.Time.To, row.Time.Curve ?? [1, 1, 1], rnd, raidSec)
                 : Math.Round(raidSec * (k + 1) / (mid + 1));
             if (!first) times.Add(time);
             list.Add(t with
             {
                 BossChance = Math.Clamp(row.Chance, 0, 100), BossEscortAmount = escorts, Time = time, SptId = "gravity",
-                IgnoreMaxBots = first && t.IgnoreMaxBots == true, BossZone = pick != null ? pick[i % pick.Length] : t.BossZone
+                // 무한 보충의 도중 무리는 늘 상한을 지킨다(무시하면 끝없이 쌓인다)
+                IgnoreMaxBots = endless && !first ? false : cap == EventCaps.Ignore || (cap != EventCaps.Respect && first && t.IgnoreMaxBots == true),
+                BossZone = pick != null ? pick[i % pick.Length] : t.BossZone
             });
         }
+        if (endless)
+            return L.T($"{ko} 무한 보충(시작 {start}무리, {row.Every:0}초마다 {midAt!.Length}번) {row.Chance:0}% {min}~{max}명{capNote}",
+                $"{en} endless ({start} groups at start, every {row.Every:0}s x{midAt!.Length}) {row.Chance:0}% x{min}-{max}{capNote}");
         var at = times.Count == 0 ? "" : L.T($"(도중 {string.Join("·", times.Order().Select(x => x.ToString("0")))}초)", $" (later at {string.Join(", ", times.Order().Select(x => x.ToString("0")))}s)");
-        return L.T($"{ko} {groups}무리(시작 {start}){at} {row.Chance:0}% {min}~{max}명", $"{en} {groups} groups ({start} at start){at} {row.Chance:0}% x{min}-{max}");
+        return L.T($"{ko} {groups}무리(시작 {start}){at} {row.Chance:0}% {min}~{max}명{capNote}", $"{en} {groups} groups ({start} at start){at} {row.Chance:0}% x{min}-{max}{capNote}");
+    }
+
+    private const int MaxEndless = 60;
+
+    /// <summary>무한 보충 시각(초). 시각 창이 있으면 그 안, 끝이 0이면 판 끝까지(PvE 판 길이가 더 길면 그쪽). 상한이 차 있으면 게임 대기열이 자리를 기다린다.</summary>
+    internal static double[] EndlessTimes(EventGroupRow row, double raidSec, double pveMin)
+    {
+        var every = Math.Clamp(row.Every, 30, 600);
+        var end = row.Time.To > 0 ? Math.Min(row.Time.To * 60, Math.Max(raidSec, pveMin * 60)) : Math.Max(raidSec, pveMin * 60);
+        var t = row.Time.From > 0 ? row.Time.From * 60 : every;
+        var r = new List<double>();
+        for (; t < end && r.Count < MaxEndless; t += every) r.Add(Math.Round(t));
+        return [.. r];
+    }
+
+    /// <summary>고른 항목의 상한 무시 표시를 맞춘다. table이면 손대지 않는다. 해당 항목 수(table이면 0).</summary>
+    internal static int SetCap(LocationBase loc, Func<BossLocationSpawn, bool> mine, string cap)
+    {
+        if (cap is not (EventCaps.Ignore or EventCaps.Respect) || loc.BossLocationSpawn == null) return 0;
+        var n = 0;
+        loc.BossLocationSpawn = loc.BossLocationSpawn.Select(e =>
+        {
+            if (!mine(e)) return e;
+            n++;
+            return e with { IgnoreMaxBots = cap == EventCaps.Ignore };
+        }).ToList();
+        return n;
     }
 }
