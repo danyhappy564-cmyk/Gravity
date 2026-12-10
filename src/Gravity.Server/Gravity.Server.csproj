@@ -15,11 +15,11 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="SPTushonka.Common" Version="5.0.0-pre.202612031808" ExcludeAssets="runtime" />
-    <PackageReference Include="SPTushonka.DI" Version="5.0.0-pre.202612031808" ExcludeAssets="runtime" />
-    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0-pre.202612031808" ExcludeAssets="runtime" />
-    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0-pre.202612031808" ExcludeAssets="runtime" />
-    <PackageReference Include="SPTushonka.Server.Web" Version="5.0.0-pre.202612031808" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Common" Version="5.0.0-pre.202612092008" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0-pre.202612092008" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0-pre.202612092008" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0-pre.202612092008" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Server.Web" Version="5.0.0-pre.202612092008" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>
