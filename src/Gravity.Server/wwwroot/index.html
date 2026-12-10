@@ -861,6 +861,7 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .ntab thead th{font-size:13px;font-weight:600;color:#c3cfdf;padding:11px 10px;text-align:center}
 .ntab td{padding:10px;font-size:14px;border-top:1px solid var(--line-2)}
 .ntab tbody tr:first-child td{border-top:0}
+.ntab td .cl-src{display:block;font-size:12px;margin-top:2px}
 .ntab th+th,.ntab td+td{border-left:1px solid var(--line-2)}
 .ntab td:first-child,.ntab th:first-child{text-align:center;min-width:150px}
 .ntab .mapname b{font-size:15px}
@@ -2090,7 +2091,7 @@ function popSpecs(kind,arg,m){if(kind==='evbot')return evPopSpecs(arg,m);const c
   if(kind==='wave'){return {title:tr(T('웨이브','Waves')),rows:[[T('웨이브 간격','Wave interval'),...F('interval').slice(0,1),c.interval,1,20,0.5,UI.min_,F('interval')[1]],[T('웨이브당 최소 인원','Min per wave'),F('waveMin')[0],c.waveMin,0,10,1,UI.ppl,F('waveMin')[1]],[T('웨이브당 최대 인원','Max per wave'),F('waveMax')[0],c.waveMax,1,12,1,UI.ppl,F('waveMax')[1]]]};}
   if(kind==='start'){if(c.startMode==='count'){const [a,oa]=F('startPmcMin'),[b,ob]=F('startPmcMax');return {title:tr(T('시작 PMC','Starting PMCs')),rows:[[T('시작 PMC 최소 인원','Starting PMCs · min'),a,c.startPmcMin,0,40,1,UI.ppl,oa],[T('시작 PMC 최대 인원','Starting PMCs · max'),b,c.startPmcMax,0,40,1,UI.ppl,ob]]};}
     const [p,o]=F('startPmcPct');return {title:tr(T('시작 PMC','Starting PMCs')),rows:[[T('시작 때 나오는 PMC 비율','Starting PMC share'),p,c.startPmcPct,0,100,1,UI.pct,o]]};}
-  if(kind==='inf')return {title:tr(T('무한 보충','Endless refill')),rows:[[T('보충 간격','Refill interval'),`maps.${mid}.inf.delay`,c.inf.delay,10,300,5,UI.sec,''],[T('한 번에 채우는 수','Batch size'),`maps.${mid}.inf.batch`,c.inf.batch,1,6,1,UI.ppl,'']]};
+  if(kind==='inf')return {title:tr(T('무한 보충','Endless refill')),rows:[[T('빈자리 채우는 간격','Refill delay'),`maps.${mid}.inf.delay`,c.inf.delay,10,300,5,UI.sec,''],[T('한 번에 채우는 최대 인원','Max per refill'),`maps.${mid}.inf.batch`,c.inf.batch,1,6,1,UI.ppl,'']]};
   if(kind==='scav')return {title:tr(T('스캐브','Scavs')),rows:[...(c.scav.startMode==='count'?[[T('시작 스캐브 최소 인원','Starting scavs · min'),F('scav.startMin')[0],c.scav.startMin,0,40,1,UI.ppl,F('scav.startMin')[1]],[T('시작 스캐브 최대 인원','Starting scavs · max'),F('scav.startMax')[0],c.scav.startMax,0,40,1,UI.ppl,F('scav.startMax')[1]]]:[[T('시작 스캐브 비율','Starting scav share'),F('scav.startPct')[0],c.scav.startPct,0,100,1,UI.pct,F('scav.startPct')[1]]]),[T('스캐브 시작 지연','Scav start delay'),F('scav.delay')[0],c.scav.delay,0,60,1,UI.min_,F('scav.delay')[1]],[T('보충 확인 간격','Refill check interval'),F('scav.refill')[0],c.scav.refill,30,600,10,UI.sec,F('scav.refill')[1]],[T('남은 레이드가 이 비율 이하면 스캐브 중단','Stop scavs below this % left'),F('hardStop.scavPct')[0],c.hardStop.scavPct,0,60,1,UI.pct,F('hardStop.scavPct')[1]],[T('동시에 살아 있는 스캐브 최대 (몇 마리까지)','Most scavs alive at once'),F('scav.softCap')[0],c.scav.softCap,0,60,1,UI.ppl,F('scav.softCap')[1]],[T('플레이어 한 명당 스캐브 최대','Scavs per player'),F('scav.perPlayer')[0],c.scav.perPlayer,0,100,1,UI.ppl,F('scav.perPlayer')[1]],[T('대기 봇이 이 수를 넘으면 보충 대기','Wait if more bots than this are pending'),F('scav.pending')[0],c.scav.pending,0,20,1,UI.ppl,F('scav.pending')[1]]],note:fmt(tr(T('예상 스캐브: {n}명 (레이드 전체). 맵 동시 봇 상한도 같이 지킵니다.','Expected scavs: {n} for the raid. The map bot cap still applies.')),{n:(()=>{try{const e=estimate(m);return e?e.smin+'–'+e.smax:'?';}catch(_){return '?';}})()})};
   if(kind==='boss'){const b=BOSSES.find(x=>x.id===arg),bb=state.bosses[arg],common=state.bossCommon.on&&arg!=='zryachiy';const own=bb.mapChance&&typeof bb.mapChance[mid]==='number';return {title:tr(b.name),note:common&&!own?tr(T('지금은 "보스 공통 확률"이 켜져 있어 확률을 바꾸면 모든 보스에 적용됩니다.','Shared boss chance is on — the chance applies to every boss.')):own?tr(T('이 맵에 따로 정한 확률입니다. 보스 기본·공통 확률보다 우선합니다. 비우려면 보스 페이지의 맵별 확률 칸을 지웁니다.','This map has its own chance, which overrides the boss default/shared chance. Clear it in the per-map box on the Bosses page.')):'',rows:[(bb.mapChance&&typeof bb.mapChance[mid]==='number'?[T('이 맵 확률','Chance on this map'),`bosses.${arg}.mapChance.${mid}`,bb.mapChance[mid],0,100,1,UI.pct,'']:[common?T('보스 공통 확률','Shared boss chance'):T('나올 확률','Spawn chance'),common?'bossCommon.chance':`bosses.${arg}.chance`,bossChance(b),0,100,1,UI.pct,'']),[T('나오는 시각 (처음)','Spawn time (from)'),`bosses.${arg}.tFrom`,bb.tFrom,0,raid,1,UI.min_,''],[T('나오는 시각 (끝)','Spawn time (to)'),`bosses.${arg}.tTo`,bb.tTo,0,raid,1,UI.min_,'']]};}
   if(kind==='spec'){const def=SPECIALS.find(x=>x[0]===arg),ex=SPEC_EXTRA.includes(arg),sp=state.specials[arg],P0='specials.'+arg+'.',mn=mname(mid);
@@ -2788,7 +2789,6 @@ const spawnCommon={desc:T('모든 맵에 적용되는 기본 흐름입니다.','
     +slider(s+'protect.radius',T('금지 반경','No-spawn radius'),'',{min:5,max:1000,step:5,unit:UI.m,dis:!c.protect.on})
     +slider(s+'pmcDist',MAPF.pmcDist,T('공통 값이 없으면 작은 맵 40m·랩 (연구소) 80m·나머지 120m입니다.','Without an explicit shared value: small maps 40m, Lab 80m, others 120m.'),{min:5,max:1000,step:5,unit:UI.m})
     +slider(s+'scavDist',MAPF.scavDist,T('공통 값이 없으면 작은 맵 30m·나머지 80m입니다.','Without an explicit shared value: small maps 30m, others 80m.'),{min:5,max:1000,step:5,unit:UI.m})
-    +slider(s+'spacing.player',T('플레이어와 최소 거리 (평소)','Min distance from player'),'',{min:5,max:1000,step:5,unit:UI.m})
     +slider(s+'spacing.bots',T('다른 봇과 최소 거리','Min distance from other bots'),'',{min:5,max:1000,step:5,unit:UI.m});
   const hotspot=choice(s+'placement',T('스폰 위치 방식','Spawn placement'),'',[['vanilla','◎',T('바닐라 지점','Vanilla points'),T('게임 기본 지점','Game default points')],['hotspot','✸',T('핫스팟 위주','Hotspots'),T('구역 비중을 따릅니다.','Uses zone weights.')],['mixed','◐',T('섞기','Mixed'),T('비율로 섞습니다.','Blends both.')]])
     +slider(s+'hotspotShare',T('핫스팟 비중','Hotspot share'),'',{dis:c.placement!=='mixed'})
@@ -2936,7 +2936,7 @@ const spawnMap={desc:T('맵마다 웨이브/무한 보충, 레이드 시간, 스
       ['infinite','∞',T('무한 보충','Endless refill'),T('동시 상한까지 계속 채웁니다. 죽으면 곧 다시 나옵니다.','Keeps filling up to the cap.')],
       ['start','▶',T('시작 스폰만','Start spawns only'),T('레이드 시작 때만 넣고 이후 보충 없음.','Spawns once at raid start, no refills.')]])
      +(inf?slider(pre+'inf.delay',T('빈자리 채우는 간격','Refill delay'),T('봇이 죽거나 탈출해 자리가 나면 이 시간 뒤 채웁니다.','Refill this long after a slot frees.'),{min:10,max:300,step:5,unit:UI.sec})
-        +slider(pre+'inf.batch',T('한 번에 최대','Max per refill'),'',{min:1,max:6,unit:UI.ppl})
+        +slider(pre+'inf.batch',T('한 번에 채우는 최대 인원','Max per refill'),'',{min:1,max:6,unit:UI.ppl})
         +slider(pre+'inf.jitter',T('보충 시각 흔들기','Refill jitter'),T('빈자리 채우는 시각도 흩뿌려 한꺼번에 몰리지 않게.','Scatter refills so they never clump.'))
         +slider(pre+'inf.pmcShare',T('보충 중 PMC 비율','PMC share of refills'),T('나머지는 스캐브.','Rest are scavs.')):'')
      +(o.style==='start'?notice(T('시작 PMC 비율이 60% 미만이면 60%로 올려 계산합니다. 스캐브 방식은 따로 정합니다.','Starting PMC share is raised to at least 60%. Scav style is set independently.'),'flat'):'')
@@ -3452,7 +3452,9 @@ P.items={desc:T('모드로 추가된 무기·장비를 봇이 얼마나 쓸지 �
 
 P.client={desc:T('게임(클라이언트)이 레이드 시작 때 서버에서 받아 가는 값입니다. 게임 안 F12 메뉴는 없습니다.','Values the game fetches at raid start. No in-game F12 menu.'),render(){
   const c=state.client;
-  const rows=MAPS.map(m=>{const p='maps.'+m.id+'.',au=!!state.maps[m.id].capAuto;return `<tr><td class="mapname"><b>${tr(m.name)}</b><small>${m.id}</small></td><td>${au?`<input type="number" value="${autoCapOf(m)}" disabled title="${esc(tr(T('스폰 화면에서 이 맵 "상한 자동 맞춤"이 켜져 있어 저장할 때 자동 값으로 정해집니다. 직접 정하려면 스폰 → 이 맵 → 상한 자동 맞춤을 끄세요.','"Auto-fit the bot cap" is on for this map, so the value is set automatically on save. Turn it off in Spawns → this map to set it yourself.')))}"> <small class="muted">${tr(T('자동','auto'))}</small>`:num(p+'cap',1,60)}</td><td>${num(p+'pmcDist',0,300)}</td><td>${num(p+'scavDist',0,300)}</td></tr>`;}).join('');
+  const rows=MAPS.map(m=>{const o=state.maps[m.id],dist=cardOn(m.id,'dist'),src=x=>`<small class="muted cl-src">${tr(x)}</small>`,own=T('이 맵만 따로','this map'),all=T('공통','shared'),base=T('맵 기본값','map default');
+    const ds=k=>!dist?get('spawn.'+k)===undefined?base:all:own;
+    return `<tr><td class="mapname"><b>${tr(m.name)}</b><small>${m.id}</small></td><td><b>${capOf(m.id)}</b>${src(o.capAuto?T('자동','auto'):o.capOn?own:state.spawn.botCap>0?all:base)}</td>${['pmcDist','scavDist'].map(k=>`<td><b>${fieldValue(m.id,'spawn.'+k)}</b>${src(ds(k))}</td>`).join('')}<td><button class="mini-btn" data-nav="spawn/${m.id}">${tr(T('스폰에서 바꾸기','Change in Spawns'))}</button></td></tr>`;}).join('');
   return `<div class="stack">${notice(T('레이드 시작 때 게임이 이 값을 받아 갑니다. 레이드 중에 바꾸면 다음 레이드부터 적용됩니다.','Read at raid start; mid-raid changes apply next raid.'))}
   <div class="grid g2">
   ${card(T('성능','Performance'),choice('client.perf',T('성능 모드','Performance mode'),T('고르면 아래 "봇 미리 만들어 두기"·"프레임당 봇 생성 상한"을 그 모드 값으로 맞춥니다.\n· 품질 12/3\n· 균형 6/1\n· 가볍게 3/1','Sets the two sliders below:\n· Quality 12/3\n· Balanced 6/1\n· Light 3/1'),[['quality','◆',T('품질','Quality'),T('봇을 넉넉히 미리 만듭니다.','Prepares bots generously.')],['balanced','◈',T('균형','Balanced'),T('대부분 PC에 권장.','Recommended.')],['light','◇',T('가볍게','Light'),T('스폰을 나눠 끊김을 줄입니다.','Spreads spawns.')]])
@@ -3462,7 +3464,7 @@ P.client={desc:T('게임(클라이언트)이 레이드 시작 때 서버에서 �
   ${card(T('Gravity가 하지 않는 일','What Gravity never does'),`<p class="muted small">${tr(T('ORBIT이 맡는 기능이라 Gravity에는 없습니다. 함께 쓰면 충돌합니다.','These belong to ORBIT and are not in Gravity.'))}</p>`
     +[T('멀리 있는 봇 재우기 (AI 리미터)','Sleeping far bots (AI limiter)'),T('보이지 않는 봇 컬링','Culling unseen bots'),T('멀리 있는 봇 지우고 다시 뽑기','Despawning far bots'),T('봇 이동·목표 정하기','Bot movement and objectives')].map(x=>`<div class="lock"><b>${tr(x)}</b>${pill('ORBIT · SAIN')}</div>`).join('')
     +`<div class="lock">✓ <b>${tr(T('지원하지 않는 맵(쇄빙선·터미널 등)에서는 손 떼기','Hands off unsupported maps'))}</b>${pill(u('on'),'good')}</div>`,{icon:'⊘'})}</div>
-  ${card(T('맵별 상한 · 거리','Per-map cap · distance'),`<div class="tw"><table class="ntab"><thead><tr><th>${tr(T('맵','Map'))}</th><th>${tr(T('동시 봇 상한','Max alive'))}</th><th>${tr(T('PMC 최소 거리 (m)','PMC min distance (m)'))}</th><th>${tr(T('스캐브 최소 거리 (m)','Scav min distance (m)'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`,{desc:T('보스·호위 포함. 넘으면 다음 스폰은 자리가 날 때까지 기다립니다.','Includes bosses. Spawns wait for free slots.')})}
+  ${card(T('맵별 상한 · 거리','Per-map cap · distance'),`<div class="tw"><table class="ntab"><thead><tr><th>${tr(T('맵','Map'))}</th><th>${tr(T('동시 봇 상한','Max alive'))}</th><th>${tr(T('PMC 최소 거리 (m)','PMC min distance (m)'))}</th><th>${tr(T('스캐브 최소 거리 (m)','Scav min distance (m)'))}</th><th>${tr(T('바꾸기','Change'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`,{desc:T('지금 설정으로 게임이 받는 값입니다(보기 전용). 바꾸기는 스폰 화면 한 곳에서 합니다: 공통 값은 "모든 맵(공통)", 맵마다 다른 값은 그 맵.','What the game receives with the current settings (view only). Change them in Spawns: shared values under "All maps", per-map values under that map.')})}
   </div>`;}};
 
 const renderItems=P.items.render;P.items.render=function(){return renderItems()+card(T('아이템 티어 직접 지정','Manual item tiers'),`<p class="muted small">${tr(T('무기·방어구·탄약의 티어 지정은 "아이템 티어" 메뉴로 옮겼습니다. 자동 티어가 왜 그 값인지도 거기서 볼 수 있습니다.','Item tiers moved to the "Item tiers" page, which also explains each automatic tier.'))}</p><button class="btn pri" data-nav="itemtiers" style="margin-top:10px">▦ ${tr(T('아이템 티어 열기','Open item tiers'))} →</button>`,{icon:'▦'});};
@@ -4840,7 +4842,7 @@ document.addEventListener('click',e=>{
   if(d.quick){const [qid,ql]=d.quick.split('|');if(quickApply(qid,+ql)){updateSavebar();rerender();}return;}
   if(d.jump){jumpTo(d.jump);return;}
   if(d.subtab){selectPage(page,d.subtab);tFull=false;closePop();render();window.scrollTo(0,0);return;}
-  if(d.nav){selectPage(d.nav);tFull=false;closePop();$('#drawer').classList.remove('open');render();window.scrollTo(0,0);return;}
+  if(d.nav){selectPage(...d.nav.split("/"));tFull=false;closePop();$('#drawer').classList.remove('open');render();window.scrollTo(0,0);return;}
   if(d.mode){mode=d.mode;rerender();return;}
   if(d.lang){setLang(String(d.lang));return;}
   if(d.map){mapSel=d.map;spawnTab=mapSel;batch=batch.filter(x=>x!==mapSel);rerender();return;}
