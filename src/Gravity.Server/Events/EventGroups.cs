@@ -24,15 +24,41 @@ public sealed record ZombieMapRows(EventGroupRow Zombie, EventGroupRow PmcZombie
         new("default", groups, start, chance, min, max, new EventBotTime { From = from, To = to });
 
     /// <summary>좀비 공장(factory_event): 일반 좀비 9(시작 2)·PMC 좀비 8(시작 1)·PMC 4(50%).</summary>
-    public static readonly ZombieMapRows Factory = new(R(9, 2, 100, 4, 6, 2, 14), R(8, 1, 100, 4, 6, 4, 14), R(4, 4, 50, 1, 4, 0, 0));
+    public static readonly ZombieMapRows Factory = new(R(9, 2, 100, 6, 7, 2, 14), R(8, 1, 100, 6, 6, 4, 14), R(4, 4, 50, 1, 4, 0, 0));
     /// <summary>좀비 랩(laboratory_event): 일반 좀비 10(시작 2)·PMC 좀비 13(시작 2)·PMC 5(50%).</summary>
-    public static readonly ZombieMapRows Lab = new(R(10, 2, 100, 4, 6, 2, 19), R(13, 2, 100, 4, 6, 4, 20), R(5, 5, 50, 1, 4, 0, 0));
+    public static readonly ZombieMapRows Lab = new(R(10, 2, 100, 6, 6, 2, 19), R(13, 2, 100, 6, 6, 4, 20), R(5, 5, 50, 1, 4, 0, 0));
 }
 
 /// <summary>이벤트 맵 복제본에서 한 종류의 무리를 설정대로 다시 만든다.</summary>
 public static class EventGroups
 {
     public static readonly string[] Zombie = ["infectedAssault"], PmcZombie = ["infectedPmc"], Pmc = ["pmcBEAR", "pmcUSEC"];
+
+    /// <summary>그 줄에 속하는 봇 종류. 게임 무리에는 두 좀비가 서로 섞여 있다(Supports) — 민간인·연구원 좀비는 일반 좀비 쪽.</summary>
+    public static bool Own(string[] roles, string type) =>
+        roles.Contains(type, StringComparer.OrdinalIgnoreCase)
+        || (ReferenceEquals(roles, Zombie) && (type.Equals("infectedCivil", StringComparison.OrdinalIgnoreCase) || type.Equals("infectedLaborant", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>끈 줄의 봇이 다른 줄 무리에 딸려 나오지 않게 뺀다.</summary>
+    public static void StripOff(LocationBase loc, string[] roles)
+    {
+        if (loc.BossLocationSpawn != null) loc.BossLocationSpawn = loc.BossLocationSpawn.Select(e => Escorts.Strip(e, t => Own(roles, t))).ToList();
+    }
+
+    /// <summary>맵 동시 상한보다 큰 무리는 자리가 영영 안 나므로(게임은 무리 전체 자리를 요구) 상한에 맞춰 줄인다. 상한 무시 무리는 그대로.</summary>
+    public static int FitCap(LocationBase loc, int cap)
+    {
+        if (cap <= 0 || loc.BossLocationSpawn == null) return 0;
+        var n = 0;
+        loc.BossLocationSpawn = loc.BossLocationSpawn.Select(e =>
+        {
+            var (min, max) = Escorts.Size(e);
+            if (e.IgnoreMaxBots == true || max <= cap) return e;
+            n++;
+            return Escorts.Has(e) ? Escorts.Resize(e, cap - 1) : e with { BossEscortAmount = RaidSpawnApplier.Range(Math.Min(min, cap) - 1, cap - 1) };
+        }).ToList();
+        return n;
+    }
 
     /// <param name="mapId">구역을 저장한 원래 맵 id(factory4_day·laboratory).</param>
     /// <returns>로그 조각. 게임 값이면 null.</returns>
@@ -76,9 +102,11 @@ public static class EventGroups
                 : row.Time.To > 0 ? RaidSpawnApplier.CurveTime(row.Time.From, row.Time.To, row.Time.Curve ?? [1, 1, 1], rnd, raidSec)
                 : Math.Round(raidSec * (k + 1) / (mid + 1));
             if (!first) times.Add(time);
-            list.Add(t with
+            // 좀비 무리는 딸린 봇 목록이 인원을 정한다(Escorts) → 정한 인원만큼, 이 줄의 봇만 남긴다.
+            var g = Escorts.Has(t) ? Escorts.Resize(t, rnd.Next(min, max + 1) - 1, type => Own(roles, type)) : t with { BossEscortAmount = escorts };
+            list.Add(g with
             {
-                BossChance = Math.Clamp(row.Chance, 0, 100), BossEscortAmount = escorts, Time = time, SptId = "gravity",
+                BossChance = Math.Clamp(row.Chance, 0, 100), Time = time, SptId = "gravity",
                 // 무한 보충의 도중 무리는 늘 상한을 지킨다(무시하면 끝없이 쌓인다)
                 IgnoreMaxBots = endless && !first ? false : cap == EventCaps.Ignore || (cap != EventCaps.Respect && first && t.IgnoreMaxBots == true),
                 BossZone = pick != null ? pick[i % pick.Length] : t.BossZone

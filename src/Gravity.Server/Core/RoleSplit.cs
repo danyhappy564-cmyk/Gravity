@@ -12,6 +12,20 @@ public static class RoleSplit
     public static readonly string[] Goons = ["boss_knight", "boss_bigpipe", "boss_birdeye"];
     public static readonly string[] Cults = ["cult_priest", "cult_warrior", "cult_predvestnik", "cult_prizrak", "cult_oni"];
 
+    /// <summary>
+    /// 2.0.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다(Escorts). 이제 닿으므로, 고친 적 없는 옛 처음 값은
+    /// 지금까지 실제로 나오던 게임 인원으로 바꿔 둔다(0~0 = 게임 값). 사용자가 바꾼 숫자는 그대로. 웹 migrateEscorts와 같은 규칙.
+    /// </summary>
+    private static readonly (string Id, int Min, int Max, int NewMin, int NewMax)[] OldEscorts =
+        [("glukhar", 4, 6, 6, 6), ("kaban", 3, 4, 6, 6), ("kollontay", 2, 2, 0, 0), ("goons", 2, 2, 0, 0)];
+    private static void BossEscorts(JsonObject s)
+    {
+        static double Num(JsonNode? n) => n is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number ? v.GetValue<double>() : double.NaN;
+        if (Num(s["settingsVer"]) >= 200 || s["bosses"] is not JsonObject bosses) return;
+        foreach (var (id, min, max, nMin, nMax) in OldEscorts)
+            if (bosses[id] is JsonObject b && Num(b["escMin"]) == min && Num(b["escMax"]) == max) { b["escMin"] = (double)nMin; b["escMax"] = (double)nMax; }
+    }
+
     public static JsonNode? Migrate(JsonNode? state)
     {
         if (state is not JsonObject src) return state;
@@ -21,6 +35,7 @@ public static class RoleSplit
             if (s["roles"] is not JsonObject roles || roles[from] is not JsonNode old) return;
             foreach (var id in to) if (roles[id] == null) roles[id] = old.DeepClone();
         }
+        BossEscorts(s);
         CopyRole("boss_goons", Goons);
         CopyRole("cultist", Cults);
 

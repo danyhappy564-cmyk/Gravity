@@ -85,11 +85,11 @@ public static class EventBotsMeta
     {
         var list = (map.BossLocationSpawn ?? []).Where(e => e.BossName is { } n && roles.Contains(n, StringComparer.OrdinalIgnoreCase) && (e.BossChance ?? 0) > 0).ToList();
         if (list.Count == 0) return null;
-        var sizes = list.SelectMany(e => Split(e.BossEscortAmount)).Select(x => int.TryParse(x, out var n) ? n + 1 : 1).DefaultIfEmpty(1).ToList();
+        var sizes = list.Select(Gravity.Spawn.Escorts.Size).ToList();
         return new Bot(id, "zombiemap", list[0].BossName!, list[0].BossChance ?? 0, list[0].Time ?? -1, list.SelectMany(e => Split(e.BossZone)).Distinct().ToArray(),
             list.Count, list.Count(e => (e.Time ?? -1) < 0), false)
         {
-            Times = list.Select(e => e.Time ?? -1).Order().ToArray(), Min = sizes.Min(), Max = sizes.Max()
+            Times = list.Select(e => e.Time ?? -1).Order().ToArray(), Min = sizes.Min(x => x.Min), Max = sizes.Max(x => x.Max)
         };
     }
 

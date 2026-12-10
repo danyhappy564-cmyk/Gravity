@@ -83,6 +83,8 @@ public static class ZombieMapGate
         if (EventGroups.Apply(loc, EventGroups.Zombie, "일반 좀비", "zombies", rows.Zombie, map, rnd, raidSec) is { } z) notes.Add(z);
         if (EventGroups.Apply(loc, EventGroups.PmcZombie, "PMC 좀비", "PMC zombies", rows.PmcZombie, map, rnd, raidSec) is { } pz) notes.Add(pz);
         if (EventGroups.Apply(loc, EventGroups.Pmc, "PMC", "PMCs", rows.Pmc, map, rnd, raidSec) is { } pm) notes.Add(pm);
+        if (rows.Zombie.Mode == "off") EventGroups.StripOff(loc, EventGroups.Zombie);
+        if (rows.PmcZombie.Mode == "off") EventGroups.StripOff(loc, EventGroups.PmcZombie);
         EventRaid.RetimeAll(loc, "infectedTagilla", ev.ZTagT, map, new Random(seed ^ 0x2A61), raidSec);
         if (EventGroups.SetCap(loc, b => string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase), ev.ZTagT.Cap) > 0)
             notes.Add(ev.ZTagT.Cap == EventCaps.Ignore ? L.T("좀비 타길라 상한 무시", "zombie Tagilla ignores cap") : L.T("좀비 타길라 상한 지킴", "zombie Tagilla respects cap"));
@@ -94,6 +96,8 @@ public static class ZombieMapGate
                 if (string.Equals(b.BossName, "infectedTagilla", StringComparison.OrdinalIgnoreCase)) { b.BossChance = chance; n++; }
             if (n > 0) notes.Add(L.T($"좀비 타길라 {chance:0}%", $"zombie Tagilla {chance:0}%"));
         }
+        var cap = string.Equals(map, Lab, StringComparison.OrdinalIgnoreCase) ? ev.ZLabCap : ev.ZFactoryCap;
+        if (EventGroups.FitCap(loc, cap) is > 0 and var cut) notes.Add(L.T($"상한 {cap}명보다 큰 무리 {cut}개 줄임", $"{cut} groups trimmed to fit the cap of {cap}"));
         return notes.Count == 0 ? L.T("좀비판(게임 기본 봇)", "infected map (game bots)") : L.T("좀비판: ", "infected map: ") + string.Join(" / ", notes);
     }
 }

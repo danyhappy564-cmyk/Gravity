@@ -513,6 +513,7 @@ namespace Gravity.Client
         /// <summary>2.0.0 Gravity가 관리하지 않지만 서버가 맵 동시 상한만 정한 레이드(좀비판)의 상한. 0 = 게임 값.</summary>
         internal static int CapOnly { get; private set; }
         internal static bool CapOnlyApplied;
+        internal static readonly CapOnlyHold CapOnlyHeld = new CapOnlyHold(Cast.Same);
 
         /// <summary>레이드를 만들 때 서버 설정 받기를 시작한다(기다리지 않음).</summary>
         internal static void BeginFetch(string mapId)
@@ -522,6 +523,7 @@ namespace Gravity.Client
                 _current = null;
                 CapOnly = 0;
                 CapOnlyApplied = false;
+                CapOnlyHeld.Reset();
                 _pendingMap = mapId ?? "";
                 _pendingStart = Time.time; // 게임 스레드에서 부른다. Time.time은 다른 스레드에서 못 읽는다.
                 _pending = ClientLink.FetchRaidAsync(_pendingMap);
@@ -567,6 +569,7 @@ namespace Gravity.Client
                     _pending = null;
                     Log.Warn($"{_pendingMap} 레이드 시작까지 서버 설정이 오지 않음: 이 레이드는 바닐라로 진행");
                 }
+                CapOnlyHeld.Started(Time.time);
                 if (_current != null)
                 {
                     _current.StartTime = Time.time;
