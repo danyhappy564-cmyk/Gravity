@@ -10,6 +10,9 @@ public static class GearItemsBuilder
 {
     private const string WeaponBase = "5422acb9af1c889c16000029";
     private const string ThermalBase = "5d21f59b6dbe99052b54ef83"; // 열화상 고글(T-7)
+    // 2.0.0(외부 제보: 해독된 플래시 드라이브·백신·일기를 든 봇): 퀘스트 분류(QuestItem·Completable 노드) 아래에는
+    // QuestItem 표시가 꺼진 아이템이 있다(QuestItem 노드 19개, 쪽지·테이프 대부분). 표시와 분류 둘 다 퀘스트로 본다.
+    private static readonly string[] QuestBases = ["6a96adbd3d3dd4f0d102a724", "664b81bfa322b5b99a037a03"];
     private const string SpecialScope = "55818aeb4bdc2ddc698b456a"; // 열화상·야간 조준경(야간 조준경·야투경은 열화상 아님)
     // 특수 조준경 바로 아래 중 열화상(SPT 데이터에 열화상 표시 칸이 없어 이름으로 가름, 판정 48).
     private static readonly System.Text.RegularExpressions.Regex ThermalName = new("reap|flir|thermal|t12|zeus|ultima|shakhin|torrey", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -274,7 +277,7 @@ public static class GearItemsBuilder
                 cls = cls with { Slot = hk };
             double price = prices.TryGetValue(mid, out var p) ? p : hb.GetValueOrDefault(id);
             if (assembled.TryGetValue(id, out var full) && full > price) price = full;
-            info[id] = new ItemInfo(price, pr?.ArmorClass ?? 0, pr?.PenetrationPower ?? 0, pr?.QuestItem ?? false,
+            info[id] = new ItemInfo(price, pr?.ArmorClass ?? 0, pr?.PenetrationPower ?? 0, (pr?.QuestItem ?? false) || QuestBases.Any(b => IsA(id, b)),
                 vanilla != null && !vanilla.Contains(id),
                 Thermal: IsA(id, ThermalBase) || (parent.GetValueOrDefault(id) == SpecialScope && ThermalName.IsMatch(t.Name ?? "")), LongScope: LongScopeBases.Any(b => IsA(id, b)), Weapon: IsA(id, WeaponBase),
                 Plate: PlateBases.Any(b => IsA(id, b)),
