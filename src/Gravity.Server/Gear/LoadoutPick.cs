@@ -13,7 +13,7 @@ public interface ILoadoutLookup
     string? CaliberOf(string tpl);
     bool IsMed(string tpl);
     bool IsGrenade(string tpl);
-    /// <summary>부모 아이템의 이 칸 필터가 자식을 받는지(cartridges·patron_in_weapon 포함).</summary>
+    /// <summary>부모 아이템의 이 칸 필터가 자식을 받는지(cartridges·patron_in_weapon*·camora_* 포함, 약실 여러 개 총은 patron_in_weapon_000…).</summary>
     bool Allowed(string parentTpl, string slotId, string childTpl);
     /// <summary>장비 칸(Headwear 등)에 이 아이템이 들어가는지.</summary>
     bool FitsSlot(string equipmentSlot, string tpl);
@@ -22,7 +22,7 @@ public interface ILoadoutLookup
 public static class LoadoutPick
 {
     internal static readonly HashSet<string> WeaponSlots = new(StringComparer.Ordinal) { "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster" };
-    internal static bool IsAmmoSlot(string? slotId) => slotId is "cartridges" or "patron_in_weapon" || (slotId?.StartsWith("camora_", StringComparison.Ordinal) ?? false);
+    internal static bool IsAmmoSlot(string? slotId) => slotId is "cartridges" || (slotId?.StartsWith("patron_in_weapon", StringComparison.Ordinal) ?? false) || (slotId?.StartsWith("camora_", StringComparison.Ordinal) ?? false);
 
     /// <summary>세트를 못 쓰게 만드는 문제(칸 뿌리가 없음·막힘·칸에 안 맞음). 부속 문제는 Clean이 빼므로 여기 없음.</summary>
     public static IReadOnlyList<string> Problems(LoadoutSet set, string roleId, int tier, ILoadoutLookup lk)
@@ -194,7 +194,7 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
     {
         var p = T(parentTpl)?.Properties;
         if (p == null) return false;
-        IEnumerable<Slot>? group = slotId == "cartridges" ? p.Cartridges : slotId == "patron_in_weapon" ? p.Chambers : p.Slots;
+        IEnumerable<Slot>? group = slotId == "cartridges" ? p.Cartridges : slotId.StartsWith("patron_in_weapon", StringComparison.Ordinal) ? p.Chambers : p.Slots;
         var slot = group?.FirstOrDefault(s => s.Name == slotId) ?? (slotId.StartsWith("camora_", StringComparison.Ordinal) ? p.Slots?.FirstOrDefault(s => s.Name == slotId) : null);
         if (slot?.Properties?.Filters == null) return false;
         foreach (var f in slot.Properties.Filters)
@@ -237,7 +237,7 @@ public static class LoadoutAuto
             {
                 if (s.Items.FirstOrDefault(i => i.ParentId == root.Id && i.SlotId == "mod_magazine") is { } mag) mags[slot] = mag.Tpl;
                 // 약실 탄 → 탄창 탄 순서로 첫 탄
-                var round = s.Items.FirstOrDefault(i => i.SlotId == "patron_in_weapon") ?? s.Items.FirstOrDefault(i => LoadoutPick.IsAmmoSlot(i.SlotId));
+                var round = s.Items.FirstOrDefault(i => i.SlotId?.StartsWith("patron_in_weapon", StringComparison.Ordinal) == true) ?? s.Items.FirstOrDefault(i => LoadoutPick.IsAmmoSlot(i.SlotId));
                 if (round != null) ammo[slot] = round.Tpl;
             }
             foreach (var it in s.Items)
