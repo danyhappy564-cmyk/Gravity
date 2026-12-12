@@ -46,6 +46,7 @@ public static class LoadoutPick
     /// </summary>
     public static (LoadoutSet Set, List<string> Notes) Clean(LoadoutSet set, string roleId, int tier, ILoadoutLookup lk)
     {
+        if (set.Contents.Auto) set = set with { Contents = LoadoutAuto.Detect(set, lk) };
         var notes = new List<string>();
         var slots = new Dictionary<string, LoadoutSlot>(StringComparer.Ordinal);
         foreach (var (k, s) in set.Slots)
@@ -211,4 +212,39 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
 
     public bool FitsSlot(string equipmentSlot, string tpl) =>
         items.Info.TryGetValue(tpl, out var info) ? info.EquipmentSlots.Length == 0 || info.EquipmentSlots.Contains(equipmentSlot) : Exists(tpl);
+}
+
+/// <summary>contents 칸이 없는 세트(게임에서 저장한 장비 그대로)의 탄·탄창·약·수류탄을 장비 트리에서 읽는다.</summary>
+public static class LoadoutAuto
+{
+    public static LoadoutContents Detect(LoadoutSet set, ILoadoutLookup lk)
+    {
+        var ammo = new Dictionary<string, string>(StringComparer.Ordinal);
+        var mags = new Dictionary<string, string>(StringComparer.Ordinal);
+        var meds = new List<(string Tpl, double W)>();
+        var nades = new List<(string Tpl, double W)>();
+        void Count(List<(string Tpl, double W)> l, string tpl)
+        {
+            int i = l.FindIndex(x => x.Tpl == tpl);
+            if (i < 0) l.Add((tpl, 1)); else l[i] = (tpl, l[i].W + 1);
+        }
+        foreach (var (slot, s) in set.Slots)
+        {
+            if (s.Root is not { } root) continue;
+            if (LoadoutPick.WeaponSlots.Contains(slot))
+            {
+                if (s.Items.FirstOrDefault(i => i.ParentId == root.Id && i.SlotId == "mod_magazine") is { } mag) mags[slot] = mag.Tpl;
+                // 약실 탄 → 탄창 탄 순서로 첫 탄
+                var round = s.Items.FirstOrDefault(i => i.SlotId == "patron_in_weapon") ?? s.Items.FirstOrDefault(i => LoadoutPick.IsAmmoSlot(i.SlotId));
+                if (round != null) ammo[slot] = round.Tpl;
+            }
+            foreach (var it in s.Items)
+            {
+                if (!it.InGrid) continue;
+                if (lk.IsMed(it.Tpl)) Count(meds, it.Tpl);
+                else if (lk.IsGrenade(it.Tpl)) Count(nades, it.Tpl);
+            }
+        }
+        return new LoadoutContents(ammo, mags, meds, nades);
+    }
 }

@@ -418,6 +418,8 @@ public class GearLootPatch : AbstractPatch
     [PatchPostfix]
     public static void Postfix(string lootType, BotType botJsonTemplate, ref Dictionary<MongoId, double> __result)
     {
+        // AppleTree 세트가 약·수류탄을 골랐으면 그것만(장비 적용이 꺼진 역할도 — Current가 없어도 세트는 있을 수 있음).
+        if (__result != null && LoadoutApply.LootFor(GearRuntime.CurrentSet, lootType) is { } picked) { __result = picked; return; }
         var c = GearRuntime.Current;
         if (c == null || __result == null || lootType == "SecuredContainer") return;
         try
