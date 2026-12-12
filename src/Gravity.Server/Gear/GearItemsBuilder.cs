@@ -289,6 +289,7 @@ public static class GearItemsBuilder
                 PlatePositions = positions.TryGetValue(id,out var pos) ? pos.Order(StringComparer.Ordinal).ToArray() : [],
                 Source = GearItemSource.Resolve(id,vanilla,sources), Name = t.Name,
                 Caliber = pr?.Caliber ?? pr?.AmmoCaliber ?? "",
+                Twin = TwinKey(pr, cls.Slots, tpls),
                 TraderLevel = traderLevels?.GetValueOrDefault(id) ?? 0,
                 // 1.1.5(1차 하네스): 수류탄·지뢰 파편 템플릿(shrapnel_F1 등)은 구경이 9x18PM인 '탄'이라 저티어 9x18 탄으로 뽑혔다. 실제 탄이 아니므로 뺀다.
                 // KS-23 Shrapnel-10/25(patron_23x75_shrapnel_*)는 진짜 탄이라 이름이 shrapnel로 '시작'하는 것만 뺀다.
@@ -374,6 +375,23 @@ public static class GearItemsBuilder
                 }
             }
         return d;
+    }
+
+    private static readonly string[] TwinSlots = ["Headwear", "ArmorVest", "TacticalVest", "FaceCover"];
+
+    /// <summary>
+    /// 2.0.0 #176 방호 지문: 장비 칸·방호 등급·최대 내구도·재질·무게·칸 크기. 무늬만 다른 모드 방어구(예: 쿠튀리에 LShZ EMR 여름)가 바닐라와 같은 값이 된다.
+    /// 5.0 방탄복은 자체 등급이 0이고 판에 등급이 있어 기본 판 중 가장 높은 등급을 쓴다. 방호 칸이 아니거나 등급이 없으면 빈 값.
+    /// </summary>
+    public static string TwinKey(TemplateItemProperties? pr, string[] slots, IReadOnlyDictionary<MongoId, TemplateItem> tpls)
+    {
+        if (pr == null || !slots.Any(TwinSlots.Contains)) return "";
+        int ac = pr.ArmorClass ?? 0;
+        if (ac <= 0 && pr.Slots != null)
+            foreach (var f in pr.Slots.SelectMany(sl => sl.Properties?.Filters ?? []))
+                if (f.Plate is { } plate && tpls.TryGetValue(plate, out var pt)) ac = Math.Max(ac, pt.Properties?.ArmorClass ?? 0);
+        if (ac <= 0) return "";
+        return FormattableString.Invariant($"{string.Join(",", slots.Order(StringComparer.Ordinal))}|{ac}|{pr.MaxDurability ?? 0:0.##}|{pr.ArmorMaterial}|{pr.Weight:0.00}|{pr.Width}x{pr.Height}");
     }
 
     /// <summary>필수 부품 칸 이름(소문자). 없으면 null(대부분 아이템).</summary>

@@ -199,7 +199,15 @@ public class GearFilterPatch : AbstractPatch
             if (id == null) return;
             var role = g.RoleFor(id);
             // 1.0.5: 장비 스위치가 꺼진 봇(기본 스캐브)도 의상 탭 설정은 따른다.
-            if (!role.On) { GearClothing.Apply(baseBotNode, g, id, GearRuntime.Items, GearRuntime.Raid); return; }
+            if (!role.On)
+            {
+                GearClothing.Apply(baseBotNode, g, id, GearRuntime.Items, GearRuntime.Raid);
+                // 2.0.0 #177: 장비 적용이 꺼진 봇도 '탄약만 최고 관통'은 따른다(장비는 SPT·원작 모드 그대로).
+                if (role.BestAmmo)
+                    GearApply.BestAmmo(baseBotNode, GearApply.Context(g, new GearPick(id, GearDefaults.GroupOf(id), 6, botGenerationDetails.IsPmc),
+                        GearRuntime.Items, GearRuntime.Raid, false, Random.Shared, botGenerationDetails.Location));
+                return;
+            }
             var group = GearDefaults.GroupOf(id);
             var rnd = Random.Shared;
             int? lvl = botGenerationDetails.IsPmc ? GearRuntime.PmcLevel ?? botGenerationDetails.BotLevel : null;

@@ -15,6 +15,8 @@ public sealed record ItemInfo(double Price, int ArmorClass, double Pen, bool Que
     public string Caliber { get; init; } = "";
     /// <summary>1.1.9: 이 아이템을 파는 상인의 가장 낮은 충성도 레벨(1~4). 0 = 상인이 안 판다(모드 상인 포함, Fence 제외).</summary>
     public int TraderLevel { get; init; }
+    /// <summary>2.0.0 #176: 방어구 방호 지문(장비 칸·등급·최대 내구도·재질·무게·칸 크기). 방호가 없는 아이템은 빈 값.</summary>
+    public string Twin { get; init; } = "";
 }
 
 /// <summary>
@@ -67,6 +69,7 @@ public sealed class GearItems
             tiers[slot] = d; ranks[slot] = r;
         }
         SlotTier = tiers; SlotRank = ranks;
+        TwinOf = Twins(info);
         List<string> Mods(Func<string, bool> slotPick) => bySlot.Where(kv => slotPick(kv.Key)).SelectMany(kv => kv.Value)
             .Where(id => info[id].Mod).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToList();
         ModWeapons = Mods(s => WeaponSlots.Contains(s)).Concat(info.Where(kv=>kv.Value.Available&&kv.Value.Mod&&kv.Value.Section=="weapons").Select(kv=>kv.Key)).Distinct().Order(StringComparer.Ordinal).ToArray();
@@ -144,6 +147,38 @@ public sealed class GearItems
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _modFor = new();
     /// <summary>1.1.6 #106: 이 장비 칸에 들어가는 쓸 수 있는 모드 아이템(모드 자동 끼우기 후보).</summary>
     public string[] ModFor(string slot) => _modFor.GetOrAdd(slot, s => Info.Where(kv => kv.Value.Mod && kv.Value.Available && kv.Value.Section != "ammo" && kv.Value.EquipmentSlots.Contains(s)).Select(kv => kv.Key).Order(StringComparer.Ordinal).ToArray());
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _ammoByPen = new();
+    /// <summary>2.0.0 #177: 이 구경의 쓸 수 있는 탄(관통 높은 순, 같으면 비싼 순, 그다음 id).</summary>
+    public string[] AmmoByPen(string caliber) => _ammoByPen.GetOrAdd(caliber, k => Info.Where(kv => kv.Value is { Section: "ammo", Available: true } && kv.Value.Slot == k)
+        .OrderByDescending(kv => kv.Value.Pen).ThenByDescending(kv => PriceKnown(kv.Value.Price) ? kv.Value.Price : 0).ThenBy(kv => kv.Key, StringComparer.Ordinal)
+        .Select(kv => kv.Key).ToArray());
+
+    /// <summary>2.0.0 #176: 모드 방어구 id → 방호 지문이 같은 바닐라 아이템 id. 직접 티어가 없을 때 gear.inheritTier가 켜져 있으면 이 짝의 자동 티어를 쓴다.</summary>
+    public IReadOnlyDictionary<string, string> TwinOf { get; }
+
+    /// <summary>짝 고르기: 지문이 같은 바닐라 후보 중 이름 낱말이 가장 많이 겹치는 것 → 자동 티어가 낮은 것 → id 순.
+    /// 12-12 가능성 시험(바닐라 방어구 하나 빼고 맞히기): 이름만 비교하면 82% 등급 일치, 지문이 같은 짝은 100%.</summary>
+    private Dictionary<string, string> Twins(IReadOnlyDictionary<string, ItemInfo> info)
+    {
+        var res = new Dictionary<string, string>(StringComparer.Ordinal);
+        var vanilla = info.Where(kv => !kv.Value.Mod && kv.Value.Available && kv.Value.Twin != "")
+            .GroupBy(kv => kv.Value.Twin).ToDictionary(g => g.Key, g => g.Select(kv => kv.Key).ToArray());
+        foreach (var (id, i) in info)
+        {
+            if (!i.Mod || i.Twin == "" || !vanilla.TryGetValue(i.Twin, out var cands)) continue;
+            var mine = Words(i.Name);
+            res[id] = cands.OrderByDescending(v => Overlap(mine, Words(info[v].Name)))
+                .ThenBy(v => TierOf(info[v].EquipmentSlots.FirstOrDefault() ?? "", v)).ThenBy(v => v, StringComparer.Ordinal).First();
+        }
+        return res;
+    }
+    private static HashSet<string> Words(string? name) =>
+        System.Text.RegularExpressions.Regex.Matches((name ?? "").ToLowerInvariant(), "[a-z0-9]+").Select(m => m.Value).Where(w => w.Length > 1).ToHashSet();
+    private static double Overlap(HashSet<string> a, HashSet<string> b) => a.Count + b.Count == 0 ? 0 : (double)a.Intersect(b).Count() / a.Union(b).Count();
+
+    /// <summary>2.0.0 #176: inherit이면 바닐라 짝이 있는 모드 아이템은 짝의 자동 티어.</summary>
+    public int TierOf(string slot, string id, bool inherit) => inherit && TwinOf.TryGetValue(id, out var v) ? TierOf(slot, v) : TierOf(slot, id);
 
     public int TierOf(string slot, string id)
     {

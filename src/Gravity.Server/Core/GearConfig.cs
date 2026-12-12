@@ -50,6 +50,8 @@ public sealed record RoleGear(bool On, string Mode, int Tier, int Offset, double
     /// <summary>1.1.9 무기 최대 내구도(검사 창의 빨간 값) 범위: 아이템 원래 최대치의 %. 100–100 = 예전처럼 깎지 않음(수리로 새것처럼). 무기 내구도(WDur)는 이 최대 기준 비율.</summary>
     public double WMaxMin { get; init; } = 100;
     public double WMaxMax { get; init; } = 100;
+    /// <summary>2.0.0 #177 탄약만 최고 관통: 장비 적용과 상관없이(꺼져 있어도) 구경마다 가장 관통이 센 탄 하나만 쓴다. 장비·무기는 건드리지 않는다.</summary>
+    public bool BestAmmo { get; init; }
 }
 // 1.0.6 Spread = 티어 분포(mode "spread"): T1~T7 비중 7칸. 합이 0이면 null(고정 티어로).
 
@@ -140,6 +142,8 @@ public sealed record GearSettings(
     public string TierRange { get; init; } = "near";
     /// <summary>1.1.9 부착물 티어 보정(−3~+3, 기본 0): 직접 티어를 안 정한 부착물의 자동 티어를 이만큼 옮긴다. 음수면 낮은 티어 봇도 좋은 부착물.</summary>
     public int PartsShift { get; init; }
+    /// <summary>2.0.0 #176 모드 아이템 등급 물려받기(웹 gear.inheritTier, 기본 끔): 직접 티어가 없는 모드 방어구가 방호 수치(등급·내구도·재질·무게·칸)가 같은 바닐라 아이템의 자동 티어를 쓴다.</summary>
+    public bool InheritTier { get; init; }
     /// <summary>1.1.0 무기 화면의 낱개 탄약·대용량 탄창·부품 개수·밤 손전등·맵별 무기 성향.</summary>
     public Gravity.Gear.WeaponExtras Weapons { get; init; } = new();
     public RoleGear RoleFor(string id) => Roles.TryGetValue(id, out var r) ? r : GearDefaults.Role(id);
@@ -324,7 +328,7 @@ public static partial class ConfigModel
             {
                 SkipBack = v110 ? r.Bool(p + "skipBack", true) : d.On, LimitClass = v110 ? r.Bool(p + "limitClass", true) : d.On,
                 Keys = !v110 || r.Bool(p + "keys", id == "scav"), Quest = !v110 || r.Bool(p + "quest", d.On),
-                Meds = r.Bool(p + "meds", true), Reroll = v110 ? r.Num(p + "reroll", d.On ? 20 : 0, 0, 100) : 0,
+                Meds = r.Bool(p + "meds", true), BestAmmo = r.Bool(p + "bestAmmo", false), Reroll = v110 ? r.Num(p + "reroll", d.On ? 20 : 0, 0, 100) : 0,
                 TopOn = v110 && r.Bool(p + "topload.on", d.On || id.StartsWith("boss_") || id.StartsWith("f_")),
                 WMaxMin = r.Num(p + "wMaxMin", 100, 1, 100),
                 WMaxMax = Math.Max(r.Num(p + "wMaxMin", 100, 1, 100), r.Num(p + "wMaxMax", 100, 1, 100)),
@@ -407,6 +411,6 @@ public static partial class ConfigModel
             ClothingOn = r.Node("mods.clothingOn") is System.Text.Json.Nodes.JsonArray ? r.StringList("mods.clothingOn").ToHashSet(StringComparer.Ordinal) : null, PartTiers = r.Bool("weapons.partTiers", true),
             Belts = new BeltSettings(r.Bool(g + "pns.on", true), r.Bool(g + "pns.pmcOnly", true), r.Bool(g + "pns.unlootable", true)),
             Weapons = Gravity.Gear.WeaponExtras.Read(r), SplitAmmo = v110 && r.Bool(g + "splitAmmo", true), Seasonal = r.Bool(g + "seasonal", true), ClothingLevel = r.Bool(g + "clothingLevel", true), ClothingRange = r.Str(g + "clothingRange", "near", "exact", "near", "all"), ModClothUnlockTier = (int)r.Num(g + "modClothUnlockTier", 4, 1, 7), ModClothCheap = r.Bool(g + "modClothCheap", false),
-            TierRange = r.Str(g + "tierRange", "near", "exact", "near", "all"), PartsShift = (int)Math.Round(r.Num(g + "partsShift", 0, -3, 3)) };
+            TierRange = r.Str(g + "tierRange", "near", "exact", "near", "all"), PartsShift = (int)Math.Round(r.Num(g + "partsShift", 0, -3, 3)), InheritTier = r.Bool(g + "inheritTier", false) };
     }
 }
