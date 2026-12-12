@@ -39,8 +39,12 @@ public class GravityWeb : IHttpListener
     private static readonly Dictionary<string, string> Types = new(StringComparer.OrdinalIgnoreCase)
     {
         [".html"] = "text/html; charset=utf-8", [".js"] = "text/javascript; charset=utf-8", [".css"] = "text/css; charset=utf-8",
-        [".json"] = "application/json; charset=utf-8", [".svg"] = "image/svg+xml", [".png"] = "image/png", [".ico"] = "image/x-icon"
+        [".json"] = "application/json; charset=utf-8", [".svg"] = "image/svg+xml", [".png"] = "image/png", [".ico"] = "image/x-icon",
+        // 애드온 스크립트: SPT는 서버 모드 폴더에 .js·.ts가 있으면 옛 JS 모드로 보고 불러오지 않는다(ModValidator)
+        [".gjs"] = "text/javascript; charset=utf-8"
     };
+
+    internal static string ContentTypeFor(string file) => Types.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream");
 
     public bool CanHandle(HttpContext context)
     {
@@ -267,7 +271,7 @@ public class GravityWeb : IHttpListener
             var root = GravityWebPaths.Paths?.WwwRoot;
             var file = root is null ? null : ResolveStatic(root, api);
             if (file is null || !File.Exists(file)) { res.StatusCode = 404; return; }
-            res.ContentType = Types.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream");
+            res.ContentType = ContentTypeFor(file);
             await res.SendFileAsync(file, cancellationToken);
         }
         catch (Exception ex) when (!res.HasStarted)
@@ -391,7 +395,7 @@ public class GravityWeb : IHttpListener
         {
             var file = ResolveStatic(addon.WwwRoot, rest);
             if (file is null || !File.Exists(file)) { res.StatusCode = 404; return; }
-            res.ContentType = Types.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream");
+            res.ContentType = ContentTypeFor(file);
             await res.SendFileAsync(file, ct);
             return;
         }
