@@ -19,6 +19,8 @@ public sealed record SampleBot(int Level, string? Weapon, string? Scope, string?
     public string? Backpack { get; init; }
     /// <summary>2.0.0 #178: 헬멧에 달린 야투경(열화상 포함) 장치. 봇별 표의 야간 투시경 목록 확인용.</summary>
     public string? Nvg { get; init; }
+    /// <summary>AppleTree 세트를 입었으면 그 세트 이름.</summary>
+    public string? Set { get; init; }
 }
 
 /// <summary>
@@ -31,6 +33,15 @@ public static class GearSample
     /// <summary>미리보기 생성 중이면 고정할 티어(0~6). 비동기 호출 사슬을 따라간다.</summary>
     public static readonly AsyncLocal<int?> PreviewTier = new();
     public static IServiceProvider? Services { get; set; }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> SetNames = new();
+
+    /// <summary>봇 생성 뒤처리(GearBotPatch)가 부른다: 미리보기 봇이면 입은 세트 이름을 적어 두고 Summarize가 꺼내 간다(레이드 봇은 적지 않음).</summary>
+    public static void RememberSet(string botId, string setName, bool preview)
+    {
+        if (!preview) return;
+        if (SetNames.Count > 64) SetNames.Clear();   // 꺼내지 않은 것이 쌓이지 않게
+        SetNames[botId] = setName;
+    }
 
     /// <summary>예시 봇 레벨: 그 티어의 레벨 구간(장비 티어 › 레벨 · 상한)에서 고른다. 티어만 고정하고 레벨을 따로 뽑으면 "레벨 21인 T5 봇"처럼 실제 레이드와 다른 예시가 나온다.</summary>
     public static int LevelFor(Gravity.Core.GearSettings g, int tier0, Random rnd)
@@ -85,7 +96,8 @@ public static class GearSample
             Ammo = ammo?.Template.ToString(), Parts = under.Count(i => Info(i) is { Section: "parts" }),
             PartIds = under.Where(i => Info(i) is { Section: "parts" }).Select(i => i.Template.ToString()).Distinct().ToList(),
             Pistol = Slot("Holster")?.Template.ToString(), Headset = (Slot("Earpiece") ?? helmEar)?.Template.ToString(), Backpack = Slot("Backpack")?.Template.ToString(),
-            Nvg = helmet == null ? null : Below(helmet).FirstOrDefault(i => Info(i) is { Section: "parts", Slot: "nvg" })?.Template.ToString()
+            Nvg = helmet == null ? null : Below(helmet).FirstOrDefault(i => Info(i) is { Section: "parts", Slot: "nvg" })?.Template.ToString(),
+            Set = bot.Id?.ToString() is { } bid && SetNames.TryRemove(bid, out var sn) ? sn : null
         };
     }
 
