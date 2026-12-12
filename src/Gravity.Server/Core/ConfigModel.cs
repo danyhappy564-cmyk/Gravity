@@ -785,6 +785,8 @@ public static partial class ConfigModel
         };
 
         public JsonNode? Node(string path) => RawNode(MapPath(path));
+        /// <summary>범위 밖이라 고친 값 기록(AppleTree 세트 읽기 등 다른 파서가 같은 목록에 보탬).</summary>
+        public List<string> Clamped => clamped;
 
         /// <summary>시험용: 읽은 설정 경로를 모은다(웹 칸 ↔ 서버 읽기 전수 점검). 평소에는 null.</summary>
         internal static System.Collections.Concurrent.ConcurrentBag<string>? Trace;
