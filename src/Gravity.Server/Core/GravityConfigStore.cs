@@ -17,6 +17,8 @@ public sealed class GravityConfigStore(string configFile, string backupDir)
     public JsonNode? RawState { get; private set; }
     public GravityConfig Current { get; private set; } = ConfigModel.Default();
     public string? LoadWarning { get; private set; }
+    /// <summary>저장 판 번호: 서버가 켜질 때 1, 저장에 성공할 때마다 +1. 웹이 다른 창의 저장을 덮어쓰지 않게 비교한다(StateRev).</summary>
+    public long Rev { get; private set; } = 1;
 
     public LoadResult Load()
     {
@@ -71,7 +73,14 @@ public sealed class GravityConfigStore(string configFile, string backupDir)
             RawState = state.DeepClone();
             Current = cfg;
             LoadWarning = null;
+            Rev++;
         }
         return new SaveResult(true, null, clamped);
     }
+}
+
+/// <summary>저장 판 번호 비교(설계 6.2-6). 웹이 보낸 판이 없으면(옛 화면·스크립트) 그대로 저장한다.</summary>
+public static class StateRev
+{
+    public static bool Conflict(long? client, long server, bool force) => !force && client is { } c && c != server;
 }

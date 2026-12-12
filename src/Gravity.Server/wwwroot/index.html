@@ -1450,7 +1450,7 @@ const PRESETS=[
   patch:Object.fromEntries(MAPS.flatMap(m=>[['maps.'+m.id+'.style','start'],['maps.'+m.id+'.scavStyle','start']]))}
 ];
 let customPresets=[];
-let state=clone(DEFAULTS),saved=clone(state);
+let state=clone(DEFAULTS),saved=clone(state),stateRev=null;/* stateRev = 서버 저장 판 번호(api/state rev) */
 const snapOf=p=>{const s=clone(DEFAULTS);Object.entries(p.patch).forEach(([k,v])=>setIn(s,k,v));return s;};
 function applyPreset(id){
   const cp=customPresets.find(p=>p.id===id),src=cp?cp.snap:snapOf(PRESETS.find(x=>x.id===id));
@@ -5443,7 +5443,7 @@ async function boot(){
     const meta=await mr.json(),st=await sr.json();
     applyMeta(meta);DEFAULTS=makeDefaults();
     normalizeState(st.state);
-    saved=clone(state);serverWarn=st.loadWarning||'';libSaved=JSON.stringify(libObj());
+    saved=clone(state);serverWarn=st.loadWarning||'';stateRev=st.rev??null;libSaved=JSON.stringify(libObj());
   }catch(e){serverErr=String(e.message||e);}
   render();
   if(introBox)ip.then(maybeTour);else maybeTour();
@@ -5465,9 +5465,15 @@ async function saveToServer(){
   state.orbit.refillAfterExtract=state.orbit.extractRefillMode!=='off'&&state.orbit.extractRefillCap>0;
   syncAutoCaps();
   try{
-    const r=await fetch('api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state})});
-    const j=await r.json();
+    // 저장 판 번호(AppleTree 계획 2): 이 화면을 연 뒤 다른 창(또는 AppleTree 이름표 가져오기)이 먼저 저장했으면 서버가 409로 알린다 → 덮을지 묻는다.
+    const post=force=>fetch('api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(stateRev==null?{state}:force?{state,rev:stateRev,force:true}:{state,rev:stateRev})});
+    let r=await post(false),j=await r.json();
+    if(r.status===409&&j&&j.conflict){
+      if(!confirm(tr(T('다른 창(또는 게임에서 가져온 AppleTree 세트)이 이 화면을 연 뒤 먼저 저장했습니다.\n\n확인: 지금 화면 값으로 덮어 저장\n취소: 저장하지 않음(새로고침하면 서버 값을 불러옵니다)','Another window (or an AppleTree set imported from the game) saved after this page was opened.\n\nOK: overwrite with this page\nCancel: do not save (reload to get the server values)')))){toast(tr(T('저장하지 않았습니다 — 다른 창에서 먼저 저장했습니다. 새로고침(F5)하면 서버 값을 불러옵니다.','Not saved: another window saved first. Reload (F5) to get the server values.')));return;}
+      r=await post(true);j=await r.json();
+    }
     if(!r.ok||!j.ok){if(j.login)needLogin(j.login);toast(tr(T('저장 실패: ','Save failed: '))+(j.error||r.status));return;}
+    if(j.rev!=null)stateRev=j.rev;
     saved=clone(state);
     if(needsStale&&canAskNeeds())runNeedsCheck();
     toast(j.clamped&&j.clamped.length?fmt(tr(T('저장했습니다. 범위를 넘은 값 {n}개는 서버가 고쳐 씁니다.','Saved. {n} out-of-range values were clamped.')),{n:j.clamped.length}):u('savedT'));

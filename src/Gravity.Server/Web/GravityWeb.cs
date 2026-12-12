@@ -70,7 +70,7 @@ public class GravityWeb : IHttpListener
                 switch (api[4..].ToLowerInvariant(), req.Method)
                 {
                     case ("state", "GET"):
-                        await Send(res, 200, new { state = rt.Store.RawState, loadWarning = rt.Store.LoadWarning });
+                        await Send(res, 200, new { state = rt.Store.RawState, loadWarning = rt.Store.LoadWarning, rev = rt.Store.Rev });
                         return;
                     case ("state", "POST"):
                         if (!await WriteAccess.CheckAsync(context)) { await Send(res, 403, Denied); return; }
@@ -81,9 +81,14 @@ public class GravityWeb : IHttpListener
                         catch (JsonException ex) { await Send(res, 400, new { ok = false, error = "JSON 형식 오류: " + ex.Message }); return; }
                         var state = node?["state"] ?? node;
                         if (state is not JsonObject) { await Send(res, 400, new { ok = false, error = "state 객체가 필요합니다" }); return; }
+                        // 저장 판 번호(설계 6.2-6): 화면을 연 뒤 다른 창·AppleTree 이름표 가져오기가 먼저 저장했으면 덮어쓰지 않고 묻게 한다.
+                        long? clientRev = node?["state"] != null && node["rev"] is JsonValue rv && rv.TryGetValue<long>(out var rl) ? rl : null;
+                        bool force = node?["state"] != null && node["force"] is JsonValue fv && fv.TryGetValue<bool>(out var fb) && fb;
+                        if (StateRev.Conflict(clientRev, rt.Store.Rev, force))
+                        { await Send(res, 409, new { ok = false, conflict = true, rev = rt.Store.Rev, error = "다른 창에서 먼저 저장했습니다 / Saved from another window first" }); return; }
                         var saved = rt.Store.Save(state);
                         if (saved.Ok) rt.ApplyWeeklyFlag();
-                        await Send(res, saved.Ok ? 200 : 400, new { ok = saved.Ok, error = saved.Error, clamped = saved.Clamped });
+                        await Send(res, saved.Ok ? 200 : 400, new { ok = saved.Ok, error = saved.Error, clamped = saved.Clamped, rev = rt.Store.Rev });
                         return;
                     case ("meta", "GET"):
                         await Send(res, 200, new
