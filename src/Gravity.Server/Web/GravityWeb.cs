@@ -59,6 +59,11 @@ public class GravityWeb : IHttpListener
             if (path.Equals(Prefix, StringComparison.OrdinalIgnoreCase)) { res.Redirect(Prefix + "/"); return; }
             var rt = GravityRuntime.Instance;
             var api = path[(Prefix.Length + 1)..];
+            if (GravityAddons.Route(api) is { } ar)
+            {
+                await HandleAddon(sessionId, context, ar.Id, ar.IsApi, ar.Tail, cancellationToken);
+                return;
+            }
             if (api.StartsWith("api/", StringComparison.OrdinalIgnoreCase))
             {
                 if (rt is null) { await Send(res, 503, new { error = "Gravity가 아직 준비되지 않았습니다" }); return; }
@@ -87,6 +92,7 @@ public class GravityWeb : IHttpListener
                             write = new { ok = await WriteAccess.CheckAsync(context), login = WriteAccess.LoginUrl },
                             locked = new { spawn = rt.Detect.SpawnLocked, gear = rt.Detect.GearLocked },
                             maps = rt.Catalog.All,
+                            addons = GravityAddons.Meta(),
                             automaticVariants = rt.Catalog.AutomaticVariants.OrderBy(id => id).ToArray(),
                             activeVariants = rt.ActiveVariants?.OrderBy(id => id).ToArray(),
                             client = ClientBody(rt),
@@ -371,6 +377,38 @@ public class GravityWeb : IHttpListener
             };
         }
         return new { at = l?.At, summary = l?.Summary, skipped = l?.Skipped, plan = l?.Plan, report };
+    }
+
+    /// <summary>/gravity/addon/&lt;id&gt;/… — 애드온 웹 파일, 또는 api/… 를 애드온 처리기로(쓰기 방식은 Gravity와 같은 쓰기 권한 검사).</summary>
+    private static async Task HandleAddon(MongoId sessionId, HttpContext context, string id, bool isApi, string rest, CancellationToken ct)
+    {
+        var req = context.Request;
+        var res = context.Response;
+        var addon = GravityAddons.Get(id);
+        if (addon is null) { await Send(res, 404, new { error = "없는 애드온 / Unknown add-on" }); return; }
+        if (!isApi)
+        {
+            var file = ResolveStatic(addon.WwwRoot, rest);
+            if (file is null || !File.Exists(file)) { res.StatusCode = 404; return; }
+            res.ContentType = Types.GetValueOrDefault(Path.GetExtension(file), "application/octet-stream");
+            await res.SendFileAsync(file, ct);
+            return;
+        }
+        if (addon.Api is null) { await Send(res, 404, new { error = "없는 API" }); return; }
+        if (GravityAddons.NeedsWrite(req.Method) && !await WriteAccess.CheckAsync(context)) { await Send(res, 403, Denied); return; }
+        JsonNode? body = null;
+        if (GravityAddons.NeedsWrite(req.Method))
+        {
+            if (req.ContentLength > MaxBody) { await Send(res, 413, new { ok = false, error = "너무 큽니다" }); return; }
+            try { body = await ReadJson(req, MaxBody, ct); }
+            catch (InvalidDataException) { await Send(res, 413, new { ok = false, error = "너무 큽니다" }); return; }
+            catch (JsonException ex) { await Send(res, 400, new { ok = false, error = "JSON 형식 오류: " + ex.Message }); return; }
+        }
+        var query = req.Query.ToDictionary(kv => kv.Key, kv => kv.Value.ToString(), StringComparer.Ordinal);
+        AddonReply reply;
+        try { reply = await addon.Api(new AddonRequest(req.Method.ToUpperInvariant(), rest, body, query, sessionId)); }
+        catch (Exception ex) { DiagLog.Remember("WARN", $"{GravityInfo.Tag} 애드온 {id} API 오류 {rest}: {ex.Message}"); reply = new AddonReply(500, new { ok = false, error = ex.Message }); }
+        await Send(res, reply.Status, reply.Body);
     }
 
     /// <summary>wwwroot 안 파일 경로. 빈 경로는 index.html, 밖으로 나가는 경로는 null.</summary>
