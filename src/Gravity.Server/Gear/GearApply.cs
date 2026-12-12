@@ -48,7 +48,7 @@ public sealed class GearContext
         parentId != null && Items.Info.TryGetValue(parentId, out var p) && p.RequiredSlots?.Contains(slotName.ToLowerInvariant()) == true;
 
     public int TierOf(string slot, string id) => Settings.ItemTier.TryGetValue(id, out var tier) && tier is >= 1 and <= 7
-        ? tier - 1 : GearItems.Shifted(Items.TierOf(slot, id), Items.Info.GetValueOrDefault(id), Settings.PartsShift);
+        ? tier - 1 : GearItems.Shifted(Items.TierOf(slot, id, Settings.InheritTier), Items.Info.GetValueOrDefault(id), Settings.PartsShift);
 
     /// <summary>1.1.0 전리품 목록용: 막힌 것 + 열쇠 넣기를 끈 봇의 열쇠·키카드.</summary>
     public bool LootBlocked(string id) => Blocked(id) || (!Role.Keys && Items.Info.TryGetValue(id, out var x) && x.Cat == "key");
@@ -80,6 +80,28 @@ public static class GearApply
 
     /// <summary>티어 거리 d(봇 티어 − 아이템 티어, 0 이상)의 무게 배율. 웹 기본 표 max(2, 30 − 6d)와 같은 모양.</summary>
     public static double Factor(int d) => Math.Max(2, 30 - 6 * d) / 30.0;
+
+    /// <summary>
+    /// 2.0.0 #177(외부 제보 12-12) 탄약만 최고 관통: 봇의 구경마다 그 구경에서 가장 관통이 센 탄 하나만 남긴다.
+    /// 장비 적용이 꺼진 봇(보스 기본값)도 쓸 수 있게 장비·무기 목록은 건드리지 않는다. 막힌 탄(블랙리스트·꺼진 모드·퀘스트)은 건너뛴다.
+    /// 관통이 같으면 비싼 탄. 쓸 탄이 없는 구경은 그대로 둔다. 바꾼 구경 수를 돌려준다.
+    /// </summary>
+    public static int BestAmmo(BotType bot, GearContext c)
+    {
+        var ammo = bot.BotInventory?.Ammo;
+        if (ammo == null) return 0;
+        int n = 0;
+        foreach (var (caliber, pool) in ammo)
+        {
+            if (pool == null) continue;
+            var best = c.Items.AmmoByPen(caliber).FirstOrDefault(id => !c.Blocked(id));
+            if (best == null) continue;
+            pool.Clear();
+            pool[new MongoId(best)] = 1;
+            n++;
+        }
+        return n;
+    }
 
     /// <summary>관통력 → 탄약 티어: 관통 상한이 그 값 이상인 첫 티어.</summary>
     public static int AmmoTier(IReadOnlyList<TierCaps> tiers, double pen)
@@ -277,6 +299,9 @@ public static class GearApply
                     }
             }
         }
+
+        // 2-1) 2.0.0 #177 탄약만 최고 관통: 위에서 고른 탄 대신 구경마다 가장 관통이 센 탄 하나(장비·무기는 그대로).
+        if (c.Role.BestAmmo) BestAmmo(bot, c);
 
         // 3) 부품 목록
         // 원래 목록에 있던 장비도 부품 표가 통째로 없으면 채운다. SPT 원본의 일반 스캐브 TT 플레이트 캐리어처럼

@@ -6,7 +6,7 @@ namespace Gravity.Gear;
 public sealed record GearCatalogEntry(string Id, string Ko, string En, string Cat, string Section, string Slot,
     string GunKind, string[] EquipmentSlots, string Source, bool Mod, int AutoTier, int? ManualTier,
     int ArmorClass, string[] PlateSlots, double Pen, bool Thermal, double Price,
-    string TierGroup = "", int TierRank = 0, int TierSize = 0, int TraderLevel = 0, string TierWhy = "");
+    string TierGroup = "", int TierRank = 0, int TierSize = 0, int TraderLevel = 0, string TierWhy = "", string TwinId = "", int TwinTier = 0);
 
 public static class GearCatalog
 {
@@ -82,6 +82,8 @@ public static class GearCatalog
                 items.TierOf(slotKey, id) + 1,
                 null, i.ArmorClass, i.PlatePositions, i.Pen, i.Thermal, i.Price,
                 basis?.Group ?? "", (basis?.Rank ?? 0) + 1, basis?.Size ?? 0, i.TraderLevel,
-                basis is { } bs ? GearItems.WhyOf(bs.Group, i) : "");
+                basis is { } bs ? GearItems.WhyOf(bs.Group, i) : "",
+                // 2.0.0 #176: 바닐라 짝(웹은 gear.inheritTier가 켜졌을 때 이 티어와 이름을 보여 줌)
+                items.TwinOf.GetValueOrDefault(id) ?? "", items.TwinOf.TryGetValue(id, out var tw) ? items.TierOf(slotKey, tw) + 1 : 0);
         }).ToArray();
 }
