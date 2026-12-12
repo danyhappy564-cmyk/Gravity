@@ -29,7 +29,7 @@ public static class GearExtras
     /// <summary>예비 탄: 지금 탄이 예비 탄 상한 이하면 그대로, 넘으면 상한 안에서 관통이 가장 높은 탄(없으면 null = 그대로).</summary>
     public static string? SpareAmmo(GearContext c, string current)
     {
-        if (!c.Settings.SplitAmmo || c.Info(current) is not { Section: "ammo" } info) return null;
+        if (!c.Settings.SplitAmmo || LoadoutApply.AmmoPinned(GearRuntime.CurrentSet, current) || c.Info(current) is not { Section: "ammo" } info) return null;
         double cap = c.Caps.Spare;
         if (info.Pen <= cap) return null;
         var opts = AmmoOptions(c, info.Slot, cap);
@@ -39,7 +39,7 @@ public static class GearExtras
     /// <summary>상탄: 지금 탄보다 관통이 높은 같은 구경 탄 중 가장 좋은 것(장전 탄 상한 안). 없으면 null.</summary>
     public static string? TopAmmo(GearContext c, string current)
     {
-        if (c.Info(current) is not { Section: "ammo" } info) return null;
+        if (LoadoutApply.AmmoPinned(GearRuntime.CurrentSet, current) || c.Info(current) is not { Section: "ammo" } info) return null;
         var opts = AmmoOptions(c, info.Slot, c.Caps.Pen);
         return opts.Count > 0 && opts[^1].Pen > info.Pen ? opts[^1].Id : null;
     }

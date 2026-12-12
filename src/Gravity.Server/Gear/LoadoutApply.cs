@@ -1,0 +1,81 @@
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
+
+namespace Gravity.Gear;
+
+/// <summary>
+/// 고른 세트를 봇 템플릿 복제본에 입힌다(봇마다 FilterBotEquipment 후처리). 칸 목록·확률은 복제본 것이라 그 자리에서 고치고,
+/// 빌드·외형·탄 사전은 DB 원본을 가리킬 수 있어 새 사전으로 바꿔 끼운다(GearFilterPatch.DropRecordedBuilds 주석).
+/// </summary>
+public static class LoadoutApply
+{
+    public static void ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk)
+    {
+        var inv = bot.BotInventory;
+        if (inv == null) return;
+        var chances = bot.BotChances?.EquipmentChances;
+        Dictionary<MongoId, List<BotItemBuild>>? wb = null, eb = null;
+        foreach (var (slot, s) in set.Slots)
+        {
+            if (s.Mode == "gravity") continue;
+            if (s.Mode == "empty") { if (chances != null) chances[slot] = 0; continue; }
+            if (s.Root is not { } root || !Enum.TryParse<EquipmentSlots>(slot, out var es)) continue;
+            inv.Equipment ??= new();
+            if (inv.Equipment.TryGetValue(es, out var pool) && pool != null) pool.Clear(); else inv.Equipment[es] = pool = new();
+            pool[new MongoId(root.Tpl)] = 1;
+            if (chances != null) chances[slot] = 100;
+            bool weapon = LoadoutPick.WeaponSlots.Contains(slot);
+            var build = Build(s.Items, weapon ? set.Contents.Mags.GetValueOrDefault(slot) : null);
+            // 부품 없는 빌드는 넣지 않는다(빌드가 있으면 SPT가 부품 고르기를 건너뛰어 맨몸 총·헬멧이 된다). 총은 탄창이 있어야 빌드로 쓴다.
+            if (build.Count < 2 || (weapon && !build.Any(i => i.SlotId == "mod_magazine"))) continue;
+            var dict = weapon ? (wb ??= new Dictionary<MongoId, List<BotItemBuild>>(inv.WeaponBuilds ?? [])) : (eb ??= new Dictionary<MongoId, List<BotItemBuild>>(inv.EquipmentBuilds ?? []));
+            dict[new MongoId(root.Tpl)] = [new BotItemBuild { Weight = 1, Items = build }];
+        }
+        if (wb != null) inv.WeaponBuilds = wb;
+        if (eb != null) inv.EquipmentBuilds = eb;
+
+        if (bot.BotAppearance is { } app && (set.Side == "any" || string.Equals(set.Side, botSide, StringComparison.OrdinalIgnoreCase)))
+        {
+            if (set.Body != null) app.Body = new() { [new MongoId(set.Body)] = 1 };
+            if (set.Feet != null) app.Feet = new() { [new MongoId(set.Feet)] = 1 };
+        }
+
+        if (set.Contents.Ammo.Count > 0)
+        {
+            var ammo = new Dictionary<string, Dictionary<MongoId, double>>(inv.Ammo ?? []);
+            foreach (var (_, tpl) in set.Contents.Ammo)
+                if (lk.CaliberOf(tpl) is { } cal) ammo[cal] = new() { [new MongoId(tpl)] = 1 };
+            inv.Ammo = ammo;
+        }
+    }
+
+    /// <summary>세트가 이 탄을 골랐는지(그러면 Gravity 예비 탄·상탄 바꾸기가 손대지 않는다).</summary>
+    public static bool AmmoPinned(LoadoutSet? set, string ammoTpl) => set != null && set.Contents.Ammo.Values.Contains(ammoTpl);
+
+    /// <summary>칸 트리 → SPT 빌드 항목(새 id). 격자 안 물건·탄은 뺀다(탄은 봇 탄 목록으로). magTpl이 있으면 무기 탄창 부품을 그것으로.</summary>
+    internal static List<Item> Build(IReadOnlyList<LoadoutItem> items, string? magTpl)
+    {
+        var res = new List<Item>();
+        if (items.Count == 0) return res;
+        var ids = new Dictionary<string, MongoId>(StringComparer.Ordinal);
+        var skip = new HashSet<string>(StringComparer.Ordinal);
+        var root = items[0];
+        string? magId = null;
+        foreach (var it in items)
+        {
+            bool isRoot = ReferenceEquals(it, root);
+            if (!isRoot && (it.ParentId == null || skip.Contains(it.ParentId) || !ids.ContainsKey(it.ParentId) || it.InGrid || LoadoutPick.IsAmmoSlot(it.SlotId)))
+            { skip.Add(it.Id); continue; }
+            var tpl = it.Tpl;
+            if (magTpl != null && it.ParentId == root.Id && it.SlotId == "mod_magazine") { tpl = magTpl; magId = it.Id; }
+            else if (magId != null && it.ParentId == magId) { skip.Add(it.Id); continue; } // 바꾼 탄창의 아래(탄창 부품)는 버림
+            var id = new MongoId();
+            ids[it.Id] = id;
+            res.Add(new Item { Id = id, Template = new MongoId(tpl), ParentId = isRoot ? null : ids[it.ParentId!].ToString(), SlotId = isRoot ? null : it.SlotId });
+        }
+        if (magTpl != null && magId == null)
+            res.Add(new Item { Id = new MongoId(), Template = new MongoId(magTpl), ParentId = res[0].Id.ToString(), SlotId = "mod_magazine" });
+        return res;
+    }
+}
