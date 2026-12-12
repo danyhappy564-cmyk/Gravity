@@ -212,6 +212,11 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
         return false;
     }
 
+    /// <summary>DB의 실제 아이템 id 전부(분류 Node 제외) — 애드온의 고르기 목록용.</summary>
+    public IEnumerable<string> ItemIds() => tpls.Values.Where(t => t.Type != "Node").Select(t => t.Id.ToString());
+    private const string AmmoParent = "5485a8684bdc2da71d8b4567";
+    public bool IsAmmo(string tpl) => IsA(tpl, AmmoParent);
+
     public bool FitsSlot(string equipmentSlot, string tpl) =>
         items.Info.TryGetValue(tpl, out var info) ? info.EquipmentSlots.Length == 0 || info.EquipmentSlots.Contains(equipmentSlot) : Exists(tpl);
 }

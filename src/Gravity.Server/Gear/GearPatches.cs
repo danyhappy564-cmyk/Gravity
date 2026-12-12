@@ -86,7 +86,7 @@ public static class GearRuntime
     [ThreadStatic] internal static LoadoutSet? CurrentSet;
     private static (Gravity.Core.GearSettings? G, GearItems? I, GearLoadoutLookup? L) _lk;
     /// <summary>세트 조회(설정·아이템 표가 같으면 다시 씀 — 블랙리스트 캐시 유지).</summary>
-    internal static GearLoadoutLookup? LoadoutLookup(Gravity.Core.GearSettings g)
+    public static GearLoadoutLookup? LoadoutLookup(Gravity.Core.GearSettings g)
     {
         var c = _lk;
         if (ReferenceEquals(c.G, g) && ReferenceEquals(c.I, Items) && c.L != null) return c.L;

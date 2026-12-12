@@ -86,6 +86,9 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
         return new LoadoutConfig(on, sets, place);
     }
 
+    /// <summary>세트 하나 해석(애드온 검사용). 형식이 틀리면 null.</summary>
+    public static LoadoutSet? ParseOne(JsonNode? n) => ParseSet(n, []);
+
     private static LoadoutSet? ParseSet(JsonNode? n, List<string> clamped)
     {
         if (n is not JsonObject o || Str(o["id"]) is not { Length: > 0 } id) return null;
