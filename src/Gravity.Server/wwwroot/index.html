@@ -1395,7 +1395,7 @@ function makeDefaults(){
   const tiers=[[1,10,20,15,2,3,2,60,85,2,20,1,1,5,0],[11,20,28,22,3,3,2,65,90,3,30,2,1,8,1],[21,30,35,28,3,4,3,70,95,3,40,2,2,12,2],[31,40,42,35,4,5,3,75,100,4,50,3,2,16,4],[41,50,50,42,4,5,4,80,100,4,60,3,3,20,6],[51,65,58,50,5,6,4,85,100,5,70,4,3,25,8],[66,100,65,58,5,6,5,90,100,5,80,4,4,30,12]]
     .map(([min,max,pen,spare,fMin,fMax,side,dMin,dMax,mags,longScope,meds,nades,valuables,keycard])=>({min,max,pen,spare,fMin,fMax,sMin:Math.max(1,side-2),side,aMin:dMin,aMax:dMax,wMin:dMin-5,wMax:dMax,mags,longScope,helmetAcc:Math.min(90,longScope+10),meds,nades,valuables,keycard}));
   return {preset:'default',modules:{spawn:true,gear:true},
-    spawn:{botCap:0,capAutoExtra:0,capAutoFloor:false,totalCap:0,placement:'mixed',wavePoints:'pmc',hotspotShare:60,hotspotBoost:false,startPmcPct:35,startMode:'pct',startPmcMin:8,startPmcMax:12,startPlayerOnly:false,startGroup:{chance:60,maxSize:4,maxCount:4},firstDelay:120,interval:6,randomPct:30,minGap:60,dist:{wave:0,bots:0,smooth:true},waveMin:2,waveMax:4,
+    spawn:{botCap:0,capAutoExtra:0,capAutoFloor:false,totalCap:0,placement:'mixed',wavePoints:'pmc',hotspotShare:60,hotspotBoost:false,startPmcPct:35,startMode:'pct',startPmcMin:8,startPmcMax:12,startPlayerOnly:false,startGroup:{maxSize:4,maxCount:4},startSquad:{own:true,s1:64,s2:18,s3:12,s4:6,s5:0},firstDelay:120,interval:6,randomPct:30,minGap:60,dist:{wave:0,bots:0,smooth:true},waveMin:2,waveMax:4,
       stopBeforeEnd:10,hardStop:{mode:'percent',pmcPct:15,scavPct:5},maxRespawn:{pmc:0,scav:0},ignoreCap:{start:false,waves:false},allowPmcLabyrinth:false,allowScavLab:false,
       raid:{mode:'detect'},intensity:{early:1.2,mid:1,late:.6},protect:{on:true,sec:90,radius:120},spacing:{player:80,bots:25},
       usecPct:50,squad:{s1:40,s2:30,s3:20,s4:10,s5:0},caps:{pmcReserve:0,pmcGroups:0,boss:{mode:'separate',max:0},special:{mode:'separate',max:0},faction:{mode:'separate',max:0},event:{mode:'separate',max:0}},groupCap:{on:false,scope:'raid',over:'split',rules:[{size:5,cmp:'eq',count:1},{size:3,cmp:'eq',count:1}]},diff:{easy:10,normal:50,hard:30,imp:10},diffPerMember:false,levelMode:'relative',lvRelMin:-10,lvRelMax:15,lvFixMin:15,lvFixMax:45,
@@ -1678,7 +1678,7 @@ function raidGroupCap(c){const g=c.groupCap||{},rules=g.on&&g.scope==='raid'?(g.
     Object.keys(used).forEach(k=>delete used[k]);Object.assign(used,save);return res;};
   return{can,use,split};}
 /** 시작 PMC 분대를 레이드 전체 그룹 장부에 먼저 넣는다(서버 시작 계획과 같은 규칙: 막히면 split은 나눈 조각을, drop은 버림. 5차 검토 9번). */
-function startLedger(c,start,gc,sd){let left=start;for(const k of squadList(c,400,sd)){if(left<=0)break;const w=Math.min(k,left);if(gc.can(w))gc.use(w);else gc.split(w).forEach(q=>gc.use(q));left-=w;}}
+function startLedger(c,start,gc,sd){let left=start;const sq=c.startSquad&&c.startSquad.own?{squad:c.startSquad}:c;for(const k of squadList(sq,400,sd)){if(left<=0)break;const w=Math.min(k,left);if(gc.can(w))gc.use(w);else gc.split(w).forEach(q=>gc.use(q));left-=w;}}
 function estimate(m){
   if(!spawnOn())return null;const c=cfgFor(m),p=plan(m,c),raid=p.raid,cap=capOf(m.id);
   let pmin=p.start+p.waves.reduce((a,w)=>a+w.min,0),pmax=p.start+p.waves.reduce((a,w)=>a+w.max,0);
@@ -2572,7 +2572,8 @@ const spawnCommon={desc:T('모든 맵에 적용되는 기본 흐름입니다.','
       +ratio(s+'squad',[['s1',T('솔로','Solo'),SQCOL[0]],['s2',T('2인','Duo'),SQCOL[1]],['s3',T('3인','Trio'),SQCOL[2]],['s4',T('4인','Squad 4'),SQCOL[3]],['s5',T('5인','Squad 5'),SQCOL[4]]],T('분대 크기','Squad size'),'')
       +ratio(s+'diff',[['easy',T('쉬움','Easy'),DCOL[0]],['normal',T('보통','Normal'),DCOL[1]],['hard',T('어려움','Hard'),DCOL[2]],['imp',T('불가능','Impossible'),DCOL[3]]],T('난이도','Difficulty'),'')
       +sw(s+'diffPerMember',T('대원마다 난이도 따로 굴리기','Roll difficulty per member'),T('켜면 분대장만이 아니라 대원마다 난이도 비율에서 따로 뽑습니다. 끄면 분대 전체가 같은 난이도입니다(기본).','On = each squad member rolls its own difficulty from the difficulty mix. Off = the whole squad shares one difficulty (default).'))
-      +slider(s+'startGroup.chance',T('시작 분대 확률','Starting squad chance'),T('시작 PMC가 분대 크기 비율대로 분대(2명 이상)로 나올 확률입니다. 걸리지 않으면 솔로로 나옵니다. 100% = 분대 크기 비율 그대로.','Chance a starting PMC comes as a squad (2+) per the squad-size mix; otherwise solo. 100% = squad mix as is.'))
+      +sw(s+'startSquad.own',T('시작 PMC 분대 크기 따로 정하기','Separate squad sizes for starting PMCs'),T('켜면 레이드 시작에 나오는 PMC만 아래 비율로 분대 크기를 정합니다(한 번만 뽑음). 끄면 시작 PMC도 위 분대 크기 비율을 그대로 씁니다. 레이드 중에 오는 웨이브 분대는 늘 위 비율입니다.','On = PMCs at raid start pick their squad size from the mix below (one roll). Off = starting PMCs use the squad size mix above. Wave squads during the raid always use the mix above.'))
+      +(c.startSquad&&c.startSquad.own?ratio(s+'startSquad',[['s1',T('솔로','Solo'),SQCOL[0]],['s2',T('2인','Duo'),SQCOL[1]],['s3',T('3인','Trio'),SQCOL[2]],['s4',T('4인','Squad 4'),SQCOL[3]],['s5',T('5인','Squad 5'),SQCOL[4]]],T('시작 PMC 분대 크기','Starting PMC squad size'),T('레이드 시작 PMC만 이 비율로 분대 크기를 뽑습니다. 아래 시작 분대 최대 인원·최대 개수는 뽑은 뒤에 적용됩니다.','Only PMCs at raid start use this mix. Starting squad max size and max count below apply after the pick.')):'')
       +slider(s+'startGroup.maxSize',T('시작 분대 최대 인원','Starting squad max size'),T('시작 분대만 이 인원까지로 자릅니다. 웨이브 분대는 분대 크기 비율 그대로입니다.','Caps starting squads only; wave squads keep the squad-size mix.'),{min:2,max:5,unit:UI.ppl,adv:true})
       +slider(s+'startGroup.maxCount',T('시작 분대 최대 개수','Starting squad max count'),T('이 수를 넘는 시작 분대는 솔로로 나옵니다. 0 = 제한 없음.','Starting squads beyond this count come solo. 0 = no limit.'),{min:0,max:10,unit:'',adv:true})
       +slider(s+'maxRespawn.pmc',T('레이드 중 다시 넣는 PMC 최대 인원','Max PMCs added during the raid'),T('시작 PMC 뒤 웨이브·무한 보충·탈출 보충·근처 보충으로 넣는 PMC를 합쳐 이 인원까지만 넣습니다. 0 = 제한 없음.','Waves, infinite refill, extract refill and near-player refill combined stop at this many PMCs after the starting ones. 0 = no limit.'),{max:200,step:5,unit:UI.ppl,adv:true})
@@ -3787,10 +3788,14 @@ function lvSummary(){const v=state.gear.lv;return v.pick==='fixed'?`Lv ${v.fixMi
 function lvPreview(){const my=lvPrev,mt=tierOfLv(my),g=state.gear;
   const row=who=>{const [lo,hi]=lvRange(my,who);return `<div style="margin-top:10px"><div class="ctl-h"><span><b>${tr(who==='pmc'?T('PMC','PMCs'):T('스캐브','Scavs'))}</b></span><span class="val">${tr(T('봇 레벨','bot level'))} ${lo}–${hi} · ${tr(g.tierMode==='fixed'?T('티어: 고정','tier: fixed'):g.tierMode==='mixed'?T('티어: 섞기 표 반영','tier: mix table'):T('티어: 레벨 그대로','tier: by level'))}</span></div>${distBar(tierDist(my,who))}</div>`;};
   return `<div class="chips"><b class="mono">Lv ${my}</b>${pill(fmt(tr(T('내 레벨은 T{t} 구간','I am in the T{t} band')),{t:mt+1}),'blue')}</div>${row('pmc')}${row('scav')}<div class="tlegend" style="margin-top:8px">${TCOL.map((c,i)=>`<span><i style="background:${c}"></i>T${i+1} Lv ${g.tiers[i].min}–${g.tiers[i].max}</span>`).join('')}</div>`;}
+/** 2.0.0(#184 질문): 섞기 표 읽는 예 — 지금 표에서 두 칸 이상 섞이는 첫 줄을 퍼센트로 풀어 쓴다(숫자가 비율이라는 것을 보여 줌). */
+function mixExample(W){const i=(W||[]).findIndex(r=>(r||[]).filter(x=>+x>0).length>1);if(i<0)return '';const r=W[i].map(x=>Math.max(0,+x||0)),tot=r.reduce((a,b)=>a+b,0)||1;
+  const parts=r.map((x,j)=>[j,x]).filter(([,x])=>x>0).map(([j,x])=>'T'+(j+1)+' '+Math.round(x/tot*100)+'%').join(' · ');
+  return `<p class="small" style="margin:4px 0 0">${fmt(tr(T('예: T{t} 줄 {raw} → 레벨이 T{t}인 봇은 {pct}','e.g. row T{t} {raw} → a bot whose level is T{t} wears {pct}')),{t:i+1,raw:r.filter(x=>x>0).join(':'),pct:parts})}</p>`;}
 /** 1.1.5: 섞기 표 — ① '레벨 + 섞기 표'일 때만 ① 바로 아래에(전엔 '봇 레벨 기준' 카드 안이라 헷갈렸음). */
-function mixTable(){const g=state.gear,v=g.lv,p='gear.lv.';return g.tierMode!=='mixed'?'':`<div class="sub" style="margin-top:12px">${tr(T('섞기 표','Mix table'))}</div><p class="muted small">${tr(T('줄 = 봇 레벨의 티어, 칸 = 실제로 쓰는 티어입니다. 숫자는 서로의 비율이고 0이면 그 티어는 나오지 않습니다. 대각선(같은 티어)만 남기면 ‘레벨 따라가기’와 같습니다.','Row = the level’s tier, column = tier actually used. Numbers are relative weights; 0 = never. Only the diagonal = same as ‘Follow level’.'))}</p>
+function mixTable(){const g=state.gear,v=g.lv,p='gear.lv.';return g.tierMode!=='mixed'?'':`<div class="sub" style="margin-top:12px">${tr(T('섞기 표','Mix table'))}</div><p class="muted small">${tr(T('세로줄(↓) = 봇의 레벨이 속한 티어입니다. 플레이어 티어가 아니라, 아래 ‘봇 레벨 기준’이 내 레벨 근처로 정한 봇 레벨의 티어입니다(레벨 폭이 좁으면 내 티어와 거의 같습니다). 가로칸(→) = 그 봇이 실제로 입는 장비 티어입니다. 숫자는 퍼센트가 아니라 한 줄 안의 비율이고, 0이면 그 티어는 나오지 않습니다. 대각선(같은 티어)만 남기면 ‘레벨 따라가기’와 같습니다.','Rows (↓) = the tier of the bot’s level. Not your tier: it is the tier of the bot level that ‘Bot level rules’ below picks around your level (close to your tier with a tight spread). Columns (→) = the gear tier the bot actually wears. Numbers are weights within each row, not percentages; 0 = never. Only the diagonal = same as ‘Follow level’.'))}</p>${mixExample(v.weights)}
     <div class="chips" style="margin:8px 0">${[['0,0',T('섞지 않음','No mixing')],['25,0',T('좁게 (한 단계)','Narrow (±1)')],['35,10',T('보통 (두 단계)','Normal (±2)')],['60,25',T('넓게','Wide')]].map(([k,l])=>`<button class="mini-btn" data-wpreset="${k}">${tr(l)}</button>`).join('')}</div>
-    <div class="tw"><table class="lvtbl wmx"><thead><tr><th></th>${TCOL.map((c,j)=>`<th class="num">${tLab(j,'→ ')}</th>`).join('')}</tr></thead><tbody>${v.weights.map((r,i)=>`<tr><th>${tLab(i)}</th>${r.map((x,j)=>`<td class="num${i===j?' diag':''}">${num(p+'weights.'+i+'.'+j,0,100)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+    <div class="tw"><table class="lvtbl wmx"><thead><tr><th class="small muted" style="white-space:nowrap">${tr(T('봇 레벨 ↓ · 장비 →','Bot level ↓ · gear →'))}</th>${TCOL.map((c,j)=>`<th class="num">${tLab(j,'→ ')}</th>`).join('')}</tr></thead><tbody>${v.weights.map((r,i)=>`<tr><th>${tLab(i)}</th>${r.map((x,j)=>`<td class="num${i===j?' diag':''}">${num(p+'weights.'+i+'.'+j,0,100)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
 function lvCard(){const g=state.gear,v=g.lv,p='gear.lv.';
   const pickSeg=seg(p+'pick',T('봇 레벨 폭 정하는 법','How the bot level spread is set'),T('내 레벨이 n일 때 봇 레벨을 어디서 어디까지 고를지 정합니다. 여기 숫자는 봇 레벨의 폭이고, 티어를 섞는 표는 위 ‘봇 티어’ 카드의 섞기 표입니다.','Where bot levels are picked when you are level n. These numbers are the bot level spread; tier mixing is the mix table under ‘Bot tier’ above.'),[['tier',T('내 티어마다 따로','Per my tier')],['flat',T('모든 레벨 같은 폭','Same everywhere')],['fixed',T('고정 레벨 범위','Fixed range')]]);
   let body='';
@@ -4907,7 +4912,14 @@ function migratePmcChance(tierData,roles){const pmc=tierData&&tierData.pmc,nw=ti
 function legacy110(s){Object.entries(s.roles||{}).forEach(([id,r])=>{const pmc=id==='usec'||id==='bear';r.skipBack=pmc;r.limitClass=pmc;r.keys=true;r.quest=true;r.reroll=0;r.topload={...(r.topload||{}),on:false};});
   (s.gear.tiers||[]).forEach(t=>{t.valuables=0;t.keycard=0;});s.gear.splitAmmo=false;if(s.bossProg)s.bossProg.on=false;if(s.factions?.ruaf?.checkpoint)s.factions.ruaf.checkpoint.radius=0;
   if(s.spawn){s.spawn.hotspotBoost=false;s.spawn.startGroup={chance:100,maxSize:5,maxCount:0};}Object.values(s.maps||{}).forEach(m=>{if(m&&m.hotspotBoost!==undefined)m.hotspotBoost=false;});if(s.near)s.near.botDelay=0;}
-/** 1.3.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다. 고친 적 없는 옛 처음 값만 실제 나오던 인원으로(0~0 = 게임 값). 서버 RoleSplit.BossEscorts와 같은 규칙. */
+/** 2.0.0(#184): 옛 '시작 분대 확률'(spawn.startGroup.chance, 분대 크기를 뽑은 뒤 분대 여부를 한 번 더 굴림) → 시작 PMC 분대 비율(spawn.startSquad).
+ *  서버 ConfigModel.StartFromChance와 같은 식이라 결과가 같다: 솔로 = s1 + (100 − 확률)% × (s2~s5), k명 = 확률% × sk.
+ *  확률 100(또는 칸 없음)이면 따로 정하기 꺼짐(분대 크기 비율 그대로). 새로 저장된 비율이 있으면 손대지 않는다. */
+function migrateStartSquad(s,raw){const g=s.spawn;if(!g)return;const sg=g.startGroup||(g.startGroup={});
+  if(raw&&!(raw.spawn&&raw.spawn.startSquad)){const ch=Math.max(0,Math.min(100,sg.chance==null?100:+sg.chance)),c=ch/100,q=g.squad||{},w=[1,2,3,4,5].map(k=>+(q['s'+k]||0)),rest=w[1]+w[2]+w[3]+w[4],r1=x=>Math.round(x*10)/10;
+    g.startSquad=ch>=100?{own:false,s1:w[0],s2:w[1],s3:w[2],s4:w[3],s5:w[4]}:{own:true,s1:r1(w[0]+(1-c)*rest),s2:r1(w[1]*c),s3:r1(w[2]*c),s4:r1(w[3]*c),s5:r1(w[4]*c)};}
+  delete sg.chance;}
+/** 2.0.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다. 고친 적 없는 옛 처음 값만 실제 나오던 인원으로(0~0 = 게임 값). 서버 RoleSplit.BossEscorts와 같은 규칙. */
 const OLD_ESC={glukhar:[4,6,6,6],kaban:[3,4,6,6],kollontay:[2,2,0,0],goons:[2,2,0,0]};
 function migrateEscorts(o){if(o&&o.bosses&&!(o.settingsVer>=200))Object.entries(OLD_ESC).forEach(([id,[a,b,c,d]])=>{const x=o.bosses[id];if(x&&x.escMin===a&&x.escMax===b){x.escMin=c;x.escMax=d;}});return o;}
 function normalizeState(raw){if(raw){if(Array.isArray(raw.tierOwn))raw.tierOwn={};/* 예전 판이 목록으로 저장한 값: 서버는 전용 표 꺼짐으로 읽어 왔다 → 결과 그대로, 프리셋을 다시 적용하면 켜진다 */migrateSplit116(raw);migrateEscorts(raw);}state=mergeInto(clone(DEFAULTS),raw||{});{const c=state.specials&&state.specials.cultists;if(c&&!(raw&&raw.specials&&raw.specials.cultists&&raw.specials.cultists.warMin!=null)){c.warMin=Math.max(0,(c.min||1)-1);c.warMax=Math.max(c.warMin,(c.max||1)-1);}}normalizeMaps(raw?.maps);
@@ -4915,6 +4927,7 @@ function normalizeState(raw){if(raw){if(Array.isArray(raw.tierOwn))raw.tierOwn={
   if(raw&&(!raw.mods||raw.mods.on===undefined))state.mods.on=true;
   // 1.1.0: 이 판 전 저장본의 '새로 구현한 칸'은 서버가 안 읽던 화면 기본값이다. 서버(settingsVer 110 전)와 같은 '지금 결과' 값으로 바꿔 보여 준다.
   if(raw&&!(raw.settingsVer>=110))legacy110(state);
+  migrateStartSquad(state,raw);
   // 1.1.0(#73): 레이드마다 일부만 — 옛 저장본에 없던 개수는 서버가 읽던 값(무기 30·부착물 150·장구류 30, 기타 0, 의상 전부)으로.
   if(raw&&!(raw.settingsVer>=110)){const rm=raw.mods||{};[['weapons',30],['attachments',150],['equipment',30]].forEach(([k,v])=>{if(rm[k]===undefined)state.mods[k]=v;});if(rm.other===undefined)state.mods.other=0;if(rm.clothingCount===undefined)state.mods.clothingCount=300;}
   // 1.1.3: 이 판 전 저장본 — 점증은 한 번 끔(기본 켜짐인 줄 모르고 쓰던 사람이 대부분), UNTAR는 그 전엔 웹 값이 적용되지 않았으므로
