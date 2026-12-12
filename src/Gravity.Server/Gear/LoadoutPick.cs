@@ -1,0 +1,214 @@
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+
+namespace Gravity.Gear;
+
+/// <summary>세트 고르기·검사에 쓰는 아이템 조회(실제 = GearLoadoutLookup, 시험 = 가짜).</summary>
+public interface ILoadoutLookup
+{
+    bool Exists(string tpl);
+    /// <summary>블랙리스트·꺼진 모드 아이템.</summary>
+    bool Blocked(string tpl, string roleId, int tier);
+    /// <summary>무기면 쓰는 탄 구경, 탄이면 그 탄 구경(없으면 null).</summary>
+    string? CaliberOf(string tpl);
+    bool IsMed(string tpl);
+    bool IsGrenade(string tpl);
+    /// <summary>부모 아이템의 이 칸 필터가 자식을 받는지(cartridges·patron_in_weapon 포함).</summary>
+    bool Allowed(string parentTpl, string slotId, string childTpl);
+    /// <summary>장비 칸(Headwear 등)에 이 아이템이 들어가는지.</summary>
+    bool FitsSlot(string equipmentSlot, string tpl);
+}
+
+public static class LoadoutPick
+{
+    internal static readonly HashSet<string> WeaponSlots = new(StringComparer.Ordinal) { "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster" };
+    internal static bool IsAmmoSlot(string? slotId) => slotId is "cartridges" or "patron_in_weapon" || (slotId?.StartsWith("camora_", StringComparison.Ordinal) ?? false);
+
+    /// <summary>세트를 못 쓰게 만드는 문제(칸 뿌리가 없음·막힘·칸에 안 맞음). 부속 문제는 Clean이 빼므로 여기 없음.</summary>
+    public static IReadOnlyList<string> Problems(LoadoutSet set, string roleId, int tier, ILoadoutLookup lk)
+    {
+        var p = new List<string>();
+        foreach (var (slot, s) in set.Slots)
+        {
+            if (s.Root is not { } root) continue;
+            if (!lk.Exists(root.Tpl)) p.Add("missing:" + root.Tpl);
+            else if (lk.Blocked(root.Tpl, roleId, tier)) p.Add("blocked:" + root.Tpl);
+            else if (!lk.FitsSlot(slot, root.Tpl)) p.Add("slot:" + root.Tpl);
+        }
+        foreach (var t in new[] { set.Body, set.Feet })
+            if (t != null && !lk.Exists(t)) p.Add("missing:" + t);
+        return p;
+    }
+
+    /// <summary>
+    /// 호환 안 되는 것을 뺀 세트: 부속(야투경·마운트 포함)은 부모 칸 필터에 안 맞거나 없거나 막히면 그 부속과 아래를 뺀다.
+    /// 탄은 그 무기 구경, 탄창은 그 무기 mod_magazine 칸, 약·수류탄은 종류가 맞는 것만 남긴다. notes = "dropped:&lt;tpl&gt;".
+    /// </summary>
+    public static (LoadoutSet Set, List<string> Notes) Clean(LoadoutSet set, string roleId, int tier, ILoadoutLookup lk)
+    {
+        var notes = new List<string>();
+        var slots = new Dictionary<string, LoadoutSlot>(StringComparer.Ordinal);
+        foreach (var (k, s) in set.Slots)
+        {
+            if (s.Root is not { } root) { slots[k] = s; continue; }
+            var tplOf = new Dictionary<string, string>(StringComparer.Ordinal) { [root.Id] = root.Tpl };
+            var kept = new List<LoadoutItem> { root };
+            // 항목이 부모보다 앞에 올 수도 있어 바뀌지 않을 때까지 되풀이(최대 항목 수만큼)
+            var rest = s.Items.Skip(1).ToList();
+            var dropped = new HashSet<string>(StringComparer.Ordinal);
+            for (int pass = 0; pass < s.Items.Count && rest.Count > 0; pass++)
+            {
+                var next = new List<LoadoutItem>();
+                foreach (var it in rest)
+                {
+                    if (it.ParentId == null || dropped.Contains(it.ParentId)) { dropped.Add(it.Id); continue; }
+                    if (!tplOf.TryGetValue(it.ParentId, out var parentTpl)) { next.Add(it); continue; }
+                    bool ok = lk.Exists(it.Tpl) && !lk.Blocked(it.Tpl, roleId, tier)
+                        && (it.InGrid || it.SlotId == null || lk.Allowed(parentTpl, it.SlotId, it.Tpl));
+                    if (!ok) { dropped.Add(it.Id); if (!IsAmmoSlot(it.SlotId)) notes.Add("dropped:" + it.Tpl); continue; }
+                    tplOf[it.Id] = it.Tpl;
+                    kept.Add(it);
+                }
+                if (next.Count == rest.Count) { foreach (var it in next) dropped.Add(it.Id); break; }
+                rest = next;
+            }
+            slots[k] = kept.Count == s.Items.Count ? s : new LoadoutSlot("fixed", kept);
+        }
+        var c = set.Contents;
+        var ammo = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (slot, tpl) in c.Ammo)
+            if (WeaponTpl(slots, slot) is { } w && lk.Exists(tpl) && !lk.Blocked(tpl, roleId, tier) && lk.CaliberOf(w) is { } cal && cal == lk.CaliberOf(tpl)) ammo[slot] = tpl;
+            else notes.Add("dropped:" + tpl);
+        var mags = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (slot, tpl) in c.Mags)
+            if (WeaponTpl(slots, slot) is { } w && lk.Exists(tpl) && !lk.Blocked(tpl, roleId, tier) && lk.Allowed(w, "mod_magazine", tpl)) mags[slot] = tpl;
+            else notes.Add("dropped:" + tpl);
+        List<(string, double)> Keep(IReadOnlyList<(string Tpl, double W)> l, Func<string, bool> kind)
+        {
+            var o = new List<(string, double)>();
+            foreach (var (t, w) in l)
+                if (lk.Exists(t) && kind(t) && !lk.Blocked(t, roleId, tier)) o.Add((t, w)); else notes.Add("dropped:" + t);
+            return o;
+        }
+        var contents = new LoadoutContents(ammo, mags, Keep(c.Meds, lk.IsMed), Keep(c.Grenades, lk.IsGrenade));
+        return (set with { Slots = slots, Contents = contents }, notes);
+    }
+
+    private static string? WeaponTpl(IReadOnlyDictionary<string, LoadoutSlot> slots, string slot) =>
+        WeaponSlots.Contains(slot) && slots.TryGetValue(slot, out var s) ? s.Root?.Tpl : null;
+
+    /// <summary>
+    /// 이 봇에 입힐 세트(없으면 null = Gravity 조립). tier null = 장비 적용이 꺼진 역할 → place["any"]만 본다.
+    /// 순서: 배치 찾기 → 세트 비율 굴리기 → 진영·문제 없는 세트만 → 가중치 뽑기 → 호환 안 되는 부분 뺀 세트.
+    /// </summary>
+    public static LoadoutSet? Decide(LoadoutConfig cfg, string roleId, int? tier, string side, ILoadoutLookup lk, Random rnd)
+    {
+        if (!cfg.Active || !cfg.Place.TryGetValue(roleId, out var byTier)) return null;
+        LoadoutPlace? place = null;
+        if (tier is { } t && byTier.TryGetValue(t.ToString(), out var pt)) place = pt;
+        else if (byTier.TryGetValue("any", out var pa)) place = pa;
+        if (place == null || place.Share <= 0 || place.Sets.Count == 0) return null;
+        if (rnd.NextDouble() * 100 >= place.Share) return null;
+        int tierForChecks = tier ?? 6;
+        var cands = new List<(LoadoutSet Set, double W)>();
+        foreach (var (id, w) in place.Sets)
+        {
+            if (w <= 0 || cfg.Find(id) is not { } s) continue;
+            if (s.Side != "any" && !string.Equals(s.Side, side, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Problems(s, roleId, tierForChecks, lk).Count > 0) continue;
+            cands.Add((s, w));
+        }
+        if (cands.Count == 0) return null;
+        double sum = cands.Sum(c => c.W), roll = rnd.NextDouble() * sum;
+        var chosen = cands[^1].Set;
+        foreach (var (s, w) in cands) { if (roll < w) { chosen = s; break; } roll -= w; }
+        return Clean(chosen, roleId, tierForChecks, lk).Set;
+    }
+}
+
+/// <summary>호환 찾기(계획 2의 고르기 창도 씀).</summary>
+public static class LoadoutCompat
+{
+    public sealed record NvgChain(string Nvg, IReadOnlyList<string> Mounts);
+
+    /// <summary>이 헬멧(또는 얼굴 장비)에 맞는 야투경과 필요한 마운트 사슬(마운트는 최대 2단). 헬멧 mod_nvg → 야투경 바로, 또는 마운트(→ 마운트) → 야투경.</summary>
+    public static IReadOnlyList<NvgChain> NvgChains(string helmetTpl, IReadOnlyCollection<string> nvgs, IReadOnlyCollection<string> mounts, ILoadoutLookup lk)
+    {
+        var res = new List<NvgChain>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void Walk(string parent, List<string> path, int depth)
+        {
+            foreach (var n in nvgs)
+                if (lk.Allowed(parent, "mod_nvg", n) && seen.Add(n)) res.Add(new NvgChain(n, path.ToList()));
+            if (depth >= 2) return;
+            foreach (var m in mounts)
+                if (!path.Contains(m) && lk.Allowed(parent, "mod_nvg", m)) { path.Add(m); Walk(m, path, depth + 1); path.RemoveAt(path.Count - 1); }
+        }
+        Walk(helmetTpl, [], 0);
+        return res;
+    }
+}
+
+/// <summary>실제 조회: 게임 템플릿·Gravity 아이템 표·블랙리스트·꺼진 모드.</summary>
+public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems items, IReadOnlyDictionary<MongoId, TemplateItem> tpls) : ILoadoutLookup
+{
+    private const string MedsParent = "543be5664bdc2dd4348b4569", GrenadeParent = "543be6564bdc2df4348b4568";
+    private readonly Dictionary<string, HashSet<string>> _black = new(StringComparer.Ordinal);
+
+    private TemplateItem? T(string tpl) => MongoId.IsValidMongoId(tpl) && tpls.TryGetValue(new MongoId(tpl), out var t) ? t : null;
+    public bool Exists(string tpl) => T(tpl) != null;
+
+    public bool Blocked(string tpl, string roleId, int tier)
+    {
+        var key = roleId + "|" + tier;
+        if (!_black.TryGetValue(key, out var set))
+            _black[key] = set = GearApply.BlackFor(g, new GearPick(roleId, Gravity.Core.GearDefaults.GroupOf(roleId), Math.Clamp(tier, 0, 6), roleId is "usec" or "bear"));
+        if (set.Contains(tpl)) return true;
+        return items.Info.TryGetValue(tpl, out var info) && info.Mod && (!g.ModsOn || g.ModDisabled(info));
+    }
+
+    public string? CaliberOf(string tpl)
+    {
+        var p = T(tpl)?.Properties;
+        var c = p?.AmmoCaliber ?? p?.Caliber;
+        return string.IsNullOrEmpty(c) ? null : c;
+    }
+
+    private bool IsA(string tpl, string parent)
+    {
+        var t = T(tpl);
+        for (int i = 0; t != null && i < 16; i++)
+        {
+            if (t.Parent.ToString() == parent) return true;
+            t = T(t.Parent.ToString());
+        }
+        return false;
+    }
+    public bool IsMed(string tpl) => IsA(tpl, MedsParent);
+    public bool IsGrenade(string tpl) => IsA(tpl, GrenadeParent);
+
+    public bool Allowed(string parentTpl, string slotId, string childTpl)
+    {
+        var p = T(parentTpl)?.Properties;
+        if (p == null) return false;
+        IEnumerable<Slot>? group = slotId == "cartridges" ? p.Cartridges : slotId == "patron_in_weapon" ? p.Chambers : p.Slots;
+        var slot = group?.FirstOrDefault(s => s.Name == slotId) ?? (slotId.StartsWith("camora_", StringComparison.Ordinal) ? p.Slots?.FirstOrDefault(s => s.Name == slotId) : null);
+        if (slot?.Properties?.Filters == null) return false;
+        foreach (var f in slot.Properties.Filters)
+        {
+            if (f.Filter == null) continue;
+            bool inc = false;
+            var t = T(childTpl);
+            for (int i = 0; t != null && i < 16 && !inc; i++)
+            {
+                if (f.Filter.Contains(t.Id)) inc = true;
+                else t = T(t.Parent.ToString());
+            }
+            if (inc) return true; // 5.0 SlotFilter에는 ExcludedFilter가 없다
+        }
+        return false;
+    }
+
+    public bool FitsSlot(string equipmentSlot, string tpl) =>
+        items.Info.TryGetValue(tpl, out var info) ? info.EquipmentSlots.Length == 0 || info.EquipmentSlots.Contains(equipmentSlot) : Exists(tpl);
+}
