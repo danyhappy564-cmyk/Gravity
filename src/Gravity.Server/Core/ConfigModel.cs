@@ -41,6 +41,9 @@ public sealed record SpawnSettings(
     public double StartGroupChance { get; init; } = 100;
     public int StartGroupMaxSize { get; init; } = 5;
     public int StartGroupMaxCount { get; init; }
+    // 2.0.0(#184) 시작 PMC 분대 비율(spawn.startSquad.s1~s5, own이 켜졌을 때): 시작 PMC는 분대 크기를 이 비율로 한 번만 굴린다.
+    // own이 꺼져 있으면 옛 '시작 분대 확률'을 결과가 같은 비율로 바꿔 쓰고(StartFromChance), 확률 100이면 null = 분대 크기 비율 그대로.
+    public double[]? StartSquad { get; init; }
     // 1.1.0 보충 상한(spawn.maxRespawn.*): 시작 봇 뒤 Gravity가 레이드 중 다시 넣는 PMC·스캐브 최대 인원(0 = 제한 없음).
     public int MaxRespawnPmc { get; init; }
     public int MaxRespawnScav { get; init; }
@@ -771,7 +774,19 @@ public static partial class ConfigModel
             MaxRespawnScav = (int)r.Num(sp + "maxRespawn.scav", 0, 0, 500),
             DiffPerMember = r.Bool(sp + "diffPerMember", false)
         };
+        var startSquad = Squad(r, sp + "startSquad.", 5);
+        spawn = spawn with { StartSquad = r.Bool(sp + "startSquad.own", false) && startSquad != null ? startSquad : StartFromChance(spawn.Squad, spawn.StartGroupChance) };
         return spawn;
+    }
+
+    /// <summary>2.0.0(#184): 옛 '시작 분대 확률'(분대 크기를 뽑은 뒤 2명 이상이면 한 번 더 굴려 실패하면 솔로)을 결과가 같은 비율 한 벌로.
+    /// 솔로 = s1 + (100 − 확률)% × (s2~s5), k명 = 확률% × sk. 확률 100 이상이면 null(분대 크기 비율 그대로).</summary>
+    internal static double[]? StartFromChance(double[] squad, double chance)
+    {
+        if (chance >= 100) return null;
+        var c = Math.Clamp(chance, 0, 100) / 100;
+        var rest = squad.Skip(1).Sum();
+        return [squad[0] + (1 - c) * rest, .. squad.Skip(1).Select(x => x * c)];
     }
 
     private static Gravity.Spawn.DarkLabSettings ReadDarkLab(Reader r)
@@ -882,7 +897,7 @@ public static partial class ConfigModel
             var p when p.StartsWith("spawn.protect.", StringComparison.Ordinal) || p.StartsWith("spawn.spacing.", StringComparison.Ordinal) || p is "spawn.pmcDist" or "spawn.scavDist" => "dist",
             "spawn.placement" or "spawn.hotspotShare" or "spawn.hotspotBoost" or "spawn.wavePoints" => "hotspot",
             var p when p.StartsWith("spawn.groupCap.", StringComparison.Ordinal) || p.StartsWith("spawn.caps.", StringComparison.Ordinal) || p == "spawn.totalCap" => "limits",
-            var p when p.StartsWith("spawn.squad.", StringComparison.Ordinal) || p.StartsWith("spawn.diff.", StringComparison.Ordinal) || p is "spawn.usecPct" or "spawn.diffPerMember" or "spawn.allowPmcLabyrinth" or "spawn.allowScavLab" => "common",
+            var p when p.StartsWith("spawn.squad.", StringComparison.Ordinal) || p.StartsWith("spawn.startSquad.", StringComparison.Ordinal) || p.StartsWith("spawn.diff.", StringComparison.Ordinal) || p is "spawn.usecPct" or "spawn.diffPerMember" or "spawn.allowPmcLabyrinth" or "spawn.allowScavLab" => "common",
             _ => "flow"
         };
 
