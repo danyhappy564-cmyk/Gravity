@@ -62,9 +62,11 @@ public static class GearCatalog
     ];
     private static readonly (string Base, string Slot)[] Parts =
     [
+        // 2.0.0 #178: 야투경(NightVision)·열화상(ThermalVision)은 게임 계보에서 특수 조준경(SpecialScope 55818aeb…)의 자식이다.
+        // 조준경보다 먼저 봐야 한다 — 뒤에 두었더니 전부 'scope'로 분류돼 야간 투시경 칸이 한 번도 쓰이지 않았다.
+        ("5d21f59b6dbe99052b54ef83","nvg"),("5a2c3a9486f774688b05e574","nvg"),
         ("55818add4bdc2d5b648b456f","scope"),("55818ae44bdc2dde698b456c","scope"),("55818aeb4bdc2ddc698b456a","scope"),
         ("55818ad54bdc2ddc698b4569","scope"),("55818acf4bdc2dde698b456b","scope"),("55818ac54bdc2d5b648b456e","scope"),
-        ("5d21f59b6dbe99052b54ef83","nvg"),("5a2c3a9486f774688b05e574","nvg"),
         ("5448fe394bdc2d0d028b456c","muzzle"),("55818af64bdc2d5b648b4570","foregrip"),
         ("55818a594bdc2db9688b456a","stock"),("5448bc234bdc2d3c308b4569","magazine"),
         ("55818b164bdc2ddc698b456c","tactical"),("55818b0e4bdc2dde698b456e","tactical"),("55818b084bdc2d5b648b4571","tactical"),

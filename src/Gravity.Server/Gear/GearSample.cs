@@ -17,6 +17,8 @@ public sealed record SampleBot(int Level, string? Weapon, string? Scope, string?
     public string? Pistol { get; init; }
     public string? Headset { get; init; }
     public string? Backpack { get; init; }
+    /// <summary>2.0.0 #178: 헬멧에 달린 야투경(열화상 포함) 장치. 봇별 표의 야간 투시경 목록 확인용.</summary>
+    public string? Nvg { get; init; }
 }
 
 /// <summary>
@@ -82,7 +84,8 @@ public static class GearSample
         {
             Ammo = ammo?.Template.ToString(), Parts = under.Count(i => Info(i) is { Section: "parts" }),
             PartIds = under.Where(i => Info(i) is { Section: "parts" }).Select(i => i.Template.ToString()).Distinct().ToList(),
-            Pistol = Slot("Holster")?.Template.ToString(), Headset = (Slot("Earpiece") ?? helmEar)?.Template.ToString(), Backpack = Slot("Backpack")?.Template.ToString()
+            Pistol = Slot("Holster")?.Template.ToString(), Headset = (Slot("Earpiece") ?? helmEar)?.Template.ToString(), Backpack = Slot("Backpack")?.Template.ToString(),
+            Nvg = helmet == null ? null : Below(helmet).FirstOrDefault(i => Info(i) is { Section: "parts", Slot: "nvg" })?.Template.ToString()
         };
     }
 
