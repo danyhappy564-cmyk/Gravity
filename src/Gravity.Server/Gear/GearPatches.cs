@@ -89,6 +89,28 @@ public static class GearRuntime
 
     [ThreadStatic] internal static GearContext? Current;
     [ThreadStatic] internal static int? PmcLevel;
+    /// <summary>AppleTree 세트: 이번 봇에 입힌 세트(필터 후처리에서 넣고 봇 생성이 끝나면 비움). 전리품(약·수류탄) 고르기와 예시 봇 표시가 씀.</summary>
+    [ThreadStatic] internal static LoadoutSet? CurrentSet;
+    private static (Gravity.Core.GearSettings? G, GearItems? I, GearLoadoutLookup? L) _lk;
+    /// <summary>세트 조회(설정·아이템 표가 같으면 다시 씀 — 블랙리스트 캐시 유지).</summary>
+    internal static GearLoadoutLookup? LoadoutLookup(Gravity.Core.GearSettings g)
+    {
+        var c = _lk;
+        if (ReferenceEquals(c.G, g) && ReferenceEquals(c.I, Items) && c.L != null) return c.L;
+        if (Templates is not { } t) return null;
+        var l = new GearLoadoutLookup(g, Items, t);
+        _lk = (g, Items, l);
+        return l;
+    }
+    /// <summary>세트를 골라 템플릿에 입힌다(설정이 꺼져 있으면 아무것도 안 함). tier null = 장비 적용이 꺼진 역할.</summary>
+    internal static void DressLoadout(BotType bot, Gravity.Core.GearSettings g, string roleId, int? tier, string? side, Random rnd)
+    {
+        if (!g.Loadouts.Active || LoadoutLookup(g) is not { } lk) return;
+        var sd = (side ?? "").ToLowerInvariant();
+        if (LoadoutPick.Decide(g.Loadouts, roleId, tier, sd, lk, rnd) is not { } set) return;
+        LoadoutApply.ToTemplate(bot, set, sd, lk);
+        CurrentSet = set;
+    }
 
     /// <summary>지금 장비 모듈을 쓸 수 있으면 설정, 아니면 null(꺼짐·APBS 잠금·서버 준비 전).</summary>
     public static GearSettings? Active()
@@ -191,6 +213,7 @@ public class GearFilterPatch : AbstractPatch
     public static void Postfix(MongoId sessionId, BotType baseBotNode, BotGenerationDetails botGenerationDetails)
     {
         GearRuntime.Current = null;
+        GearRuntime.CurrentSet = null;
         try
         {
             var g = GearRuntime.Active();
@@ -206,6 +229,8 @@ public class GearFilterPatch : AbstractPatch
                 if (role.BestAmmo)
                     GearApply.BestAmmo(baseBotNode, GearApply.Context(g, new GearPick(id, GearDefaults.GroupOf(id), 6, botGenerationDetails.IsPmc),
                         GearRuntime.Items, GearRuntime.Raid, false, Random.Shared, botGenerationDetails.Location));
+                // AppleTree 세트: 장비 적용이 꺼진 역할도 배치("any")에 넣었으면 세트를 입는다.
+                GearRuntime.DressLoadout(baseBotNode, g, id, null, botGenerationDetails.Side, Random.Shared);
                 return;
             }
             var group = GearDefaults.GroupOf(id);
@@ -221,6 +246,7 @@ public class GearFilterPatch : AbstractPatch
             var ctx = GearApply.Context(g, pick, GearRuntime.Items, GearRuntime.Raid, night, rnd, botGenerationDetails.Location);
             GearApply.Apply(baseBotNode, ctx, night, rnd);
             DropRecordedBuilds(baseBotNode);
+            GearRuntime.DressLoadout(baseBotNode, g, id, pick.Tier, botGenerationDetails.Side, rnd);
             GearRuntime.Current = ctx;
             if (preview != null) return; // 미리보기 봇은 이번 판 통계에 넣지 않는다
             GearRuntime.Stats.AddOrUpdate(group, _ => { var a = new int[7]; a[pick.Tier] = 1; return a; }, (_, a) => { Interlocked.Increment(ref a[pick.Tier]); return a; });
@@ -437,6 +463,7 @@ public class GearBotPatch : AbstractPatch
     public static void Prefix()
     {
         GearRuntime.Current = null;
+        GearRuntime.CurrentSet = null;
         GearRuntime.PmcLevel = null;
     }
 

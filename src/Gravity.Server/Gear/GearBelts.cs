@@ -114,6 +114,8 @@ public class GearBeltEquipPatch : AbstractPatch
     {
         var c = GearRuntime.Current;
         if (c == null || !c.BeltManaged || settings == null || settings.RootEquipmentSlot != EquipmentSlots.ArmBand) return;
+        // AppleTree 세트가 완장 칸을 정했으면(고정·비움) 벨트로 바꾸지 않는다.
+        if (GearRuntime.CurrentSet is { } set && set.Slots.TryGetValue("ArmBand", out var sl) && sl.Mode != "gravity") return;
         try
         {
             if (c.Belts is { Count: > 0 } belts)
