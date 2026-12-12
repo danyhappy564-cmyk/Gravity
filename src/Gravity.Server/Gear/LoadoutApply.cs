@@ -50,6 +50,20 @@ public static class LoadoutApply
         }
     }
 
+    /// <summary>
+    /// 전리품 고르기(GetLootFromCache) 결과를 세트가 고른 약·수류탄으로 바꾼다. 고른 게 없거나 다른 종류면 null(= Gravity 규칙).
+    /// 개수는 바꾸지 않는다 — 몇 개 넣을지는 봇 생성 표(Healing·Grenades 가중치)를 따른다.
+    /// </summary>
+    public static Dictionary<MongoId, double>? LootFor(LoadoutSet? set, string lootType)
+    {
+        var list = lootType switch { "HealingItems" => set?.Contents.Meds, "GrenadeItems" => set?.Contents.Grenades, _ => null };
+        if (list is not { Count: > 0 }) return null;
+        var d = new Dictionary<MongoId, double>();
+        foreach (var (tpl, w) in list)
+            if (w > 0 && MongoId.IsValidMongoId(tpl)) d[new MongoId(tpl)] = d.GetValueOrDefault(new MongoId(tpl)) + w;
+        return d.Count > 0 ? d : null;
+    }
+
     /// <summary>세트가 이 탄을 골랐는지(그러면 Gravity 예비 탄·상탄 바꾸기가 손대지 않는다).</summary>
     public static bool AmmoPinned(LoadoutSet? set, string ammoTpl) => set != null && set.Contents.Ammo.Values.Contains(ammoTpl);
 

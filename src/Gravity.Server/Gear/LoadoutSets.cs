@@ -13,11 +13,15 @@ public sealed record LoadoutSlot(string Mode, IReadOnlyList<LoadoutItem> Items)
     public LoadoutItem? Root => Mode == "fixed" && Items.Count > 0 ? Items[0] : null;
 }
 
-/// <summary>고른 내용물: 무기 칸마다 탄·탄창, 약·수류탄 목록(가중치). 비어 있으면 Gravity 규칙.</summary>
+/// <summary>
+/// 고른 내용물: 무기 칸마다 탄·탄창, 약·수류탄 목록(가중치). 비어 있으면 Gravity 규칙.
+/// Auto = 세트에 contents 칸이 없음 → 세트를 고를 때 가져온 장비 트리에서 자동 인식(LoadoutAuto.Detect).
+/// </summary>
 public sealed record LoadoutContents(IReadOnlyDictionary<string, string> Ammo, IReadOnlyDictionary<string, string> Mags,
-    IReadOnlyList<(string Tpl, double W)> Meds, IReadOnlyList<(string Tpl, double W)> Grenades)
+    IReadOnlyList<(string Tpl, double W)> Meds, IReadOnlyList<(string Tpl, double W)> Grenades, bool Auto = false)
 {
     public static readonly LoadoutContents Empty = new(new Dictionary<string, string>(), new Dictionary<string, string>(), [], []);
+    public static readonly LoadoutContents AutoDetect = Empty with { Auto = true };
 }
 
 public sealed record LoadoutSet(string Id, string Name, string Side, IReadOnlyDictionary<string, LoadoutSlot> Slots,
@@ -108,7 +112,7 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
             }
         string? body = null, feet = null;
         if (o["clothes"] is JsonObject co) { body = Str(co["body"]); feet = Str(co["feet"]); }
-        var contents = o["contents"] is JsonObject cn ? ParseContents(cn) : LoadoutContents.Empty;
+        var contents = o["contents"] is JsonObject cn ? ParseContents(cn) : LoadoutContents.AutoDetect;
         return new LoadoutSet(id, name, side, slots, body, feet, contents);
     }
 
