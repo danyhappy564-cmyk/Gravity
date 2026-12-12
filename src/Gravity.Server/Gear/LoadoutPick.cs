@@ -185,7 +185,9 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
         }
         return false;
     }
-    public bool IsMed(string tpl) => IsA(tpl, MedsParent);
+    /// <summary>SPT 회복약 목록(HealingItems)과 같은 기준: 약 계열이되 자극제·진통제는 뺀다(BotLootCacheService).</summary>
+    public bool IsMed(string tpl) => IsA(tpl, MedsParent) && T(tpl) is { } t
+        && t.Parent != SPTarkov.Server.Core.Models.Enums.BaseClasses.STIMULATOR && t.Parent != SPTarkov.Server.Core.Models.Enums.BaseClasses.DRUGS;
     public bool IsGrenade(string tpl) => IsA(tpl, GrenadeParent);
 
     public bool Allowed(string parentTpl, string slotId, string childTpl)
