@@ -475,6 +475,9 @@ public class GearBotPatch : AbstractPatch
         var ctx = GearRuntime.Current;
         GearRuntime.Current = null;
         GearRuntime.PmcLevel = null;
+        var worn = GearRuntime.CurrentSet;
+        GearRuntime.CurrentSet = null;
+        if (worn != null && __result?.Id?.ToString() is { Length: > 0 } wornId) GearSample.RememberSet(wornId, worn.Name, GearSample.PreviewTier.Value != null);
         var pick = ctx?.Pick;
         ApplyStats(botGenerationDetails, __result, pick?.Tier);
         // 1.1.7 #108: 큰 쪽 확률로 만든 봇이면 야투경 유지 표시(클라가 나오는 순간 지금 시각에 맞게 뺌).
