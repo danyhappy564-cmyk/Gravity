@@ -2114,7 +2114,10 @@ function restoreNavigation(){
   const savedTab=readLocal('gravity.spawnTab','all');
   if(mapById(savedTab))mapSel=savedTab;
   selectPage(id,tab??(id==='spawn'?savedTab:undefined));
+  // 애드온 화면(#appletree 등)은 스크립트가 늦게 붙어 지금은 메뉴에 없다 → 기억해 두었다가 addTab 때 그 화면으로(사용자가 그사이 옮기지 않았을 때만)
+  addonWait=page!==id&&/^[a-z0-9-]{1,32}$/.test(id||'')?[id,tab,page]:null;
 }
+let addonWait=null;
 function persistNavigation(){
   writeLocal('gravity.page',page);writeLocal('gravity.spawnTab',spawnTab);writeLocal('gravity.subTab',JSON.stringify(subMem));
   const hash='#'+page+(page==='spawn'?'/'+spawnTab:SUBS[page]?'/'+subTab:'');
@@ -3275,7 +3278,7 @@ function loadAddons(list){if(DEMO)return;addonScripts(list).forEach(src=>{try{if
 const GravityHost={
   /** 애드온 화면 달기: 장비 묶음 끝에 메뉴, P[id]. 같은 id면 바꿈. render는 HTML 문자열, after(main)는 붙인 뒤(처리기 달기). */
   addTab(t){if(!t||!/^[a-z0-9-]{1,32}$/.test(t.id||'')||typeof t.render!=='function')return false;const grp=NAV[2][1],i=grp.findIndex(x=>x[0]===t.id),item=[t.id,t.icon||'◆',t.title||T(t.id,t.id)];if(i>=0)grp[i]=item;else grp.push(item);
-    P[t.id]={desc:t.desc||T('',''),render:()=>t.render(),after:t.after};try{if(typeof page!=='undefined'&&page===t.id)rerender();else renderShell();}catch(_){}return true;},
+    P[t.id]={desc:t.desc||T('',''),render:()=>t.render(),after:t.after};try{if(addonWait&&addonWait[0]===t.id&&page===addonWait[2]){const w=addonWait;addonWait=null;selectPage(w[0],w[1]);persistNavigation();rerender();}else if(typeof page!=='undefined'&&page===t.id)rerender();else renderShell();}catch(_){}return true;},
   state:()=>state,saved:()=>saved,T,tr:o=>tr(o),esc:s=>esc(s),fmt:(s,o)=>fmt(s,o),toast:m=>toast(m),
   touch:()=>{presetTouched('appletree');updateSavebar();},rerender:()=>rerender(),lang:()=>lang,roles:ROLES,roleGroups:ROLE_GROUPS.map(([n,l])=>({name:n,ids:l.map(x=>x[0])})),
   catalog:()=>GEAR_CATALOG,clothing:()=>GEAR_CLOTHING,itemName:id=>itemName(id),
