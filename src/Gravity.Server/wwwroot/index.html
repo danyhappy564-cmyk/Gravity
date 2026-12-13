@@ -3565,6 +3565,8 @@ const GravityHost={
   state:()=>state,saved:()=>saved,T,tr:o=>tr(o),esc:s=>esc(s),fmt:(s,o)=>fmt(s,o),toast:m=>toast(m),
   touch:()=>{presetTouched('appletree');updateSavebar();},rerender:()=>rerender(),lang:()=>lang,roles:ROLES,
   catalog:()=>GEAR_CATALOG,clothing:()=>GEAR_CLOTHING,itemName:id=>itemName(id),
+  /** 같은 값 두 화면: 봇이 쓰는 개수·확률 표 키(전용 표가 켜졌으면 그 봇, 아니면 묶음)와 이름, Gravity 슬라이더 그대로(data-p로 페이지가 저장·표시). */
+  tableKey:r=>state.tierOwn&&state.tierOwn[r]?r:grpOf(r),tableName:k=>tableName(k),slider:(p,label,t,o)=>slider(p,label,t||'',o||{}),
   /** 애드온 API: GravityHost.api('appletree','profiles') / api('appletree','check',{set}) → JSON(실패면 {error}). */
   async api(id,path,body){try{const r=await fetch(`addon/${id}/api/${path}`,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok&&!j.error)j.error='HTTP '+r.status;if(j&&j.login)needLogin(j.login);return j;}catch(e){return {error:String(e.message||e)};}}
 };
