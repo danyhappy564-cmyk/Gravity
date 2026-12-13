@@ -17,6 +17,8 @@ public interface ILoadoutLookup
     bool Allowed(string parentTpl, string slotId, string childTpl);
     /// <summary>장비 칸(Headwear 등)에 이 아이템이 들어가는지.</summary>
     bool FitsSlot(string equipmentSlot, string tpl);
+    /// <summary>세트 옷(상의·하의) id가 게임 의상 표(Customization)에 있는지 — 아이템 표가 아니다.</summary>
+    bool ClothingExists(string id) => Exists(id);
 }
 
 public static class LoadoutPick
@@ -36,7 +38,7 @@ public static class LoadoutPick
             else if (!lk.FitsSlot(slot, root.Tpl)) p.Add("slot:" + root.Tpl);
         }
         foreach (var t in new[] { set.Body, set.Feet })
-            if (t != null && !lk.Exists(t)) p.Add("missing:" + t);
+            if (t != null && !lk.ClothingExists(t)) p.Add("missing:" + t);
         return p;
     }
 
@@ -151,8 +153,10 @@ public static class LoadoutCompat
 }
 
 /// <summary>실제 조회: 게임 템플릿·Gravity 아이템 표·블랙리스트·꺼진 모드.</summary>
-public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems items, IReadOnlyDictionary<MongoId, TemplateItem> tpls) : ILoadoutLookup
+public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems items, IReadOnlyDictionary<MongoId, TemplateItem> tpls, Func<string, bool>? clothing = null) : ILoadoutLookup
 {
+    /// <summary>옷은 의상 표에서(12-13 전수조사: 아이템 표에서 찾아 옷 든 세트가 늘 건너뛰어지던 것). 의상 표를 못 받았으면 막지 않는다.</summary>
+    public bool ClothingExists(string id) => MongoId.IsValidMongoId(id) && (clothing?.Invoke(id) ?? true);
     private const string MedsParent = "543be5664bdc2dd4348b4569", GrenadeParent = "543be6564bdc2df4348b4568";
     private readonly Dictionary<string, HashSet<string>> _black = new(StringComparer.Ordinal);
 
