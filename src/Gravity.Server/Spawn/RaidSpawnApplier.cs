@@ -309,8 +309,8 @@ public static class RaidSpawnApplier
             if (string.Equals(e.BossName, "bossKnight", StringComparison.OrdinalIgnoreCase) && n.Supports is { } sup && sup.Any() && (!b.BigPipe || !b.BirdEye))
                 n = n with { Supports = sup.Select(s => (s.BossEscortType ?? "").ToLowerInvariant() switch
                 {
-                    "followerbigpipe" => new BossSupport { BossEscortType = s.BossEscortType, BossEscortDifficulty = s.BossEscortDifficulty, BossEscortAmount = b.BigPipe ? s.BossEscortAmount : "0" },
-                    "followerbirdeye" => new BossSupport { BossEscortType = s.BossEscortType, BossEscortDifficulty = s.BossEscortDifficulty, BossEscortAmount = b.BirdEye ? s.BossEscortAmount : "0" },
+                    "followerbigpipe" => new BossSupport { BossEscortType = s.BossEscortType!, BossEscortDifficulty = s.BossEscortDifficulty!, BossEscortAmount = b.BigPipe ? s.BossEscortAmount : "0" },
+                    "followerbirdeye" => new BossSupport { BossEscortType = s.BossEscortType!, BossEscortDifficulty = s.BossEscortDifficulty!, BossEscortAmount = b.BirdEye ? s.BossEscortAmount : "0" },
                     _ => s
                 }).ToList() };
             // 나이트와 같이 오는 로그(exUsec): 게임은 목록(구성원)이 있으면 호위 수 칸의 로그를 만들지 않는다 → 목록에 더한다.

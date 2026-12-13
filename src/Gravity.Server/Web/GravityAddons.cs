@@ -28,7 +28,7 @@ public static class GravityAddons
     public static bool Register(GravityAddon addon)
     {
         if (addon == null || !IdRule.IsMatch(addon.Id ?? "")) return false;
-        Map[addon.Id] = addon;
+        Map[addon.Id!] = addon;
         return true;
     }
 

@@ -63,7 +63,7 @@ public static class ZombieMapGate
             ev.RequiredPlayerLevelMin = 0;
             return;
         }
-        map.HighLevelLocationId = o.High;
+        map.HighLevelLocationId = o.High!; // 원래 값 되돌리기(원래 null이면 null)
         if (o.Max != null) map.RequiredPlayerLevelMax = o.Max.Value;
         else if (keepMax != null) map.RequiredPlayerLevelMax = keepMax.Value;
         ev.Enabled = o.EventEnabled ?? false;
