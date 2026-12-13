@@ -507,6 +507,17 @@ public class GearBotPatch : AbstractPatch
             if (GearRuntime.Templates is { } mt)
                 GearExtras.TrimSpareMags(__result.Inventory.Items, __result.Inventory.Equipment?.ToString(), g.Weapons.SpareMagOn ? Math.Max(caps.Mags, 1) : caps.Mags,
                     GearMagPatch.IsMag, t => mt.GetValueOrDefault(t));
+            // AppleTree 세트: 조끼·가방·벨트 등 격자 안 물건을 저장한 칸 위치 그대로(봇이 그 칸에 세트와 같은 물건을 입었을 때만). 예비 탄창 자르기 뒤라 세트 탄창은 그대로.
+            if (worn != null && GearRuntime.Templates is { } gt && __result.Inventory.Equipment?.ToString() is { Length: > 0 } eqId)
+            {
+                var (placed, dropped) = LoadoutGrid.Place(worn, __result.Inventory.Items, eqId,
+                    t => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties is { } p ? (Math.Max(1, p.Width), Math.Max(1, p.Height)) : null,
+                    (t, n) => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids?.FirstOrDefault(x => x?.Name == n) is { Properties: { } gp }
+                        ? (gp.CellsH ?? 0, gp.CellsV ?? 0) : null,
+                    () => new MongoId());
+                if (dropped > 0) GearRuntime.LastError = $"AppleTree '{worn.Name}': 격자 물건 {dropped}개를 못 넣음(겹침·밖·없는 격자) / {dropped} grid item(s) did not fit";
+                if (GearRuntime.LogBots && placed + dropped > 0) Gravity.Core.DiagLog.GearLine($"AppleTree grid {worn.Name}: placed {placed}, dropped {dropped}");
+            }
             if (GearRuntime.LogBots) Gravity.Core.DiagLog.GearLine(BotLine(pick, __result));
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
