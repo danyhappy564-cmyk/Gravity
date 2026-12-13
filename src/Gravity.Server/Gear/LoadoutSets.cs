@@ -17,7 +17,13 @@ public sealed record LoadoutSlot(string Mode, IReadOnlyList<LoadoutItem> Items)
     public static readonly LoadoutSlot Empty = new("empty", []);
     public static readonly LoadoutSlot Gravity = new("gravity", []);
     public LoadoutItem? Root => Mode == "fixed" && Items.Count > 0 ? Items[0] : null;
+    /// <summary>이 칸 기본 트리(Items)의 가중치. 후보(Alts)가 있으면 봇마다 가중치로 하나를 고른다(LoadoutSet.Resolve).</summary>
+    public double W { get; init; } = 1;
+    public IReadOnlyList<LoadoutAlt> Alts { get; init; } = [];
 }
+
+/// <summary>칸 후보 하나: 다른 아이템 트리와 가중치.</summary>
+public sealed record LoadoutAlt(IReadOnlyList<LoadoutItem> Items, double W);
 
 /// <summary>
 /// 고른 내용물: 무기 칸마다 탄·탄창, 약·수류탄 목록(가중치). 비어 있으면 Gravity 규칙.
@@ -31,7 +37,31 @@ public sealed record LoadoutContents(IReadOnlyDictionary<string, string> Ammo, I
 }
 
 public sealed record LoadoutSet(string Id, string Name, string Side, IReadOnlyDictionary<string, LoadoutSlot> Slots,
-    string? Body, string? Feet, LoadoutContents Contents);
+    string? Body, string? Feet, LoadoutContents Contents)
+{
+    /// <summary>
+    /// 후보가 있는 칸마다 가중치로 하나를 골라 후보 없는 세트로 만든다(봇 하나당 한 번). 없는 아이템이 든 후보는 뺀다.
+    /// 후보가 하나도 없으면 같은 세트를 그대로 돌려준다.
+    /// </summary>
+    public LoadoutSet Resolve(Random rnd, Func<string, bool> exists)
+    {
+        if (!Slots.Values.Any(s => s.Alts.Count > 0)) return this;
+        var slots = new Dictionary<string, LoadoutSlot>(StringComparer.Ordinal);
+        foreach (var (k, s) in Slots)
+        {
+            if (s.Alts.Count == 0) { slots[k] = s; continue; }
+            var opts = new List<(IReadOnlyList<LoadoutItem> Items, double W)>();
+            if (s.W > 0) opts.Add((s.Items, s.W));
+            foreach (var a in s.Alts) if (a.W > 0 && a.Items.All(i => exists(i.Tpl))) opts.Add((a.Items, a.W));
+            if (opts.Count == 0) { slots[k] = s with { Alts = [] }; continue; }
+            var roll = rnd.NextDouble() * opts.Sum(o => o.W);
+            var pick = opts[^1].Items;
+            foreach (var o in opts) { if (roll < o.W) { pick = o.Items; break; } roll -= o.W; }
+            slots[k] = new LoadoutSlot("fixed", pick);
+        }
+        return this with { Slots = slots };
+    }
+}
 
 public sealed record LoadoutPlace(double Share, IReadOnlyList<(string Id, double W)> Sets);
 
@@ -109,14 +139,15 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
                 if (sn is JsonValue sv && sv.TryGetValue<string>(out var mode)) { if (mode == "empty") slots[k] = LoadoutSlot.Empty; else if (mode == "gravity") slots[k] = LoadoutSlot.Gravity; continue; }
                 if (sn is JsonObject io && io["items"] is JsonArray ia)
                 {
-                    var items = new List<LoadoutItem>();
-                    foreach (var it in ia)
-                    {
-                        if (items.Count >= MaxItems) { clamped.Add($"appletree.sets.{id}.slots.{k}: {ia.Count} → {MaxItems}"); break; }
-                        if (it is JsonObject x && Str(x["_id"]) is { Length: > 0 } iid && Str(x["_tpl"]) is { Length: > 0 } tpl)
-                            items.Add(new LoadoutItem(iid, tpl, Str(x["parentId"]), Str(x["slotId"]), x["location"] is not null, ParseLoc(x["location"]), ParseCount(x["upd"])));
-                    }
-                    if (items.Count > 0) slots[k] = new LoadoutSlot("fixed", items);
+                    var items = ParseItems(ia, $"appletree.sets.{id}.slots.{k}", clamped);
+                    if (items.Count == 0) continue;
+                    // 후보: alt [{items, w}] — 빈 후보는 버림, 칸마다 최대 8개
+                    var alts = new List<LoadoutAlt>();
+                    if (io["alt"] is JsonArray aa)
+                        foreach (var an in aa.Take(8))
+                            if (an is JsonObject ao && ao["items"] is JsonArray ai && ParseItems(ai, $"appletree.sets.{id}.slots.{k}.alt", clamped) is { Count: > 0 } altItems)
+                                alts.Add(new LoadoutAlt(altItems, Math.Clamp(Num(ao["w"], 1), 0, 1000)));
+                    slots[k] = new LoadoutSlot("fixed", items) { W = Math.Clamp(Num(io["w"], 1), 0, 1000), Alts = alts };
                 }
             }
         string? body = null, feet = null;
@@ -140,6 +171,18 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
             return l;
         }
         return new LoadoutContents(Map(c["ammo"]), Map(c["mags"]), List(c["meds"]), List(c["grenades"]));
+    }
+
+    private static List<LoadoutItem> ParseItems(JsonArray ia, string where, List<string> clamped)
+    {
+        var items = new List<LoadoutItem>();
+        foreach (var it in ia)
+        {
+            if (items.Count >= MaxItems) { clamped.Add($"{where}: {ia.Count} → {MaxItems}"); break; }
+            if (it is JsonObject x && Str(x["_id"]) is { Length: > 0 } iid && Str(x["_tpl"]) is { Length: > 0 } tpl)
+                items.Add(new LoadoutItem(iid, tpl, Str(x["parentId"]), Str(x["slotId"]), x["location"] is not null, ParseLoc(x["location"]), ParseCount(x["upd"])));
+        }
+        return items;
     }
 
     /// <summary>location {x, y, r}: r는 0/1 또는 "Horizontal"/"Vertical". 숫자 칸이 아니면(옛 세트·주머니 번호) null.</summary>

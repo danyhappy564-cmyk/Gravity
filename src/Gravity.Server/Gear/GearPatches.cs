@@ -107,7 +107,9 @@ public static class GearRuntime
     {
         if (!g.Loadouts.Active || LoadoutLookup(g) is not { } lk) return;
         var sd = (side ?? "").ToLowerInvariant();
-        if (LoadoutPick.Decide(g.Loadouts, roleId, tier, sd, lk, rnd) is not { } set) return;
+        if (LoadoutPick.Decide(g.Loadouts, roleId, tier, sd, lk, rnd) is not { } picked) return;
+        // AppleTree 칸 후보: 봇마다 가중치로 하나(없는 아이템이 든 후보는 뺌). 격자 넣기(LoadoutGrid)도 같은 결과를 쓴다.
+        var set = picked.Resolve(rnd, lk.Exists);
         LoadoutApply.ToTemplate(bot, set, sd, lk);
         CurrentSet = set;
     }
