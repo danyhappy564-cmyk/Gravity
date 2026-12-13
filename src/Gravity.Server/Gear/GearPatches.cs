@@ -21,6 +21,8 @@ public static class GearRuntime
     public static GearItems Items { get; set; } = GearItems.Empty;
     /// <summary>SPT 아이템 템플릿(충돌 확인용, 로더가 채움). 없으면 대체 부품 고르기를 건너뛴다.</summary>
     public static IReadOnlyDictionary<MongoId, TemplateItem>? Templates { get; set; }
+    /// <summary>게임 의상 표 id(세트 옷 검사용, 로더가 채움). 없으면 옷 검사를 건너뛴다.</summary>
+    public static IReadOnlySet<MongoId>? CustomizationIds { get; set; }
     /// <summary>레벨별 경험치(SPT globals). PMC 레벨을 바꿀 때 경험치도 맞춘다.</summary>
     public static int[] ExpTable { get; set; } = [];
     /// <summary>1.1.5 봇 체력·스킬 미리보기용 원래 값(웹 봇 id → 체력·스킬). 웹 meta.botBase.</summary>
@@ -98,7 +100,8 @@ public static class GearRuntime
         var c = _lk;
         if (ReferenceEquals(c.G, g) && ReferenceEquals(c.I, Items) && c.L != null) return c.L;
         if (Templates is not { } t) return null;
-        var l = new GearLoadoutLookup(g, Items, t);
+        var cust = CustomizationIds;
+        var l = new GearLoadoutLookup(g, Items, t, cust == null ? null : id => cust.Contains(new MongoId(id)));
         _lk = (g, Items, l);
         return l;
     }

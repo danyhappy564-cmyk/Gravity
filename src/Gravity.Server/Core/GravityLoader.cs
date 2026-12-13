@@ -157,6 +157,7 @@ public class GravityLoader(
             catch (Exception ex) { logger.Warning($"{GravityInfo.Tag} bot base preview: {ex.Message}"); }
             Gravity.Gear.GearRuntime.Activity = activity;
             Gravity.Gear.GearRuntime.Templates = templates.Items;
+            Gravity.Gear.GearRuntime.CustomizationIds = (templates.Customization ?? new()).Keys.ToHashSet();
             Gravity.Gear.GearRuntime.BuildExtraPools(templates.Items);
             Gravity.Gear.GearRuntime.Containers = containers;
             Gravity.Gear.GearRuntime.Locale = lang => locales.GetLocaleDb(lang);
