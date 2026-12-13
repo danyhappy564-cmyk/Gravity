@@ -34,6 +34,7 @@ public static class LoadoutApply
         }
         if (wb != null) inv.WeaponBuilds = wb;
         if (eb != null) inv.EquipmentBuilds = eb;
+        DropClashes(inv, chances, set, lk);
 
         if (bot.BotAppearance is { } app && (set.Side == "any" || string.Equals(set.Side, botSide, StringComparison.OrdinalIgnoreCase)))
         {
@@ -47,6 +48,29 @@ public static class LoadoutApply
             foreach (var (_, tpl) in set.Contents.Ammo)
                 if (lk.CaliberOf(tpl) is { } cal) ammo[cal] = new() { [new MongoId(tpl)] = 1 };
             inv.Ammo = ammo;
+        }
+    }
+
+    /// <summary>
+    /// 12-13 전수조사: 세트가 안 정한 칸(Gravity·SPT 몫)의 후보 중 세트 아이템과 같이 못 입는 것을 뺀다. SPT는 얼굴 가리개를 머리보다 먼저 고르므로
+    /// (타길라 용접 마스크 ↔ 세트 헬멧) 안 빼면 세트 쪽이 빠진다. 후보가 다 빠진 칸은 확률 0.
+    /// </summary>
+    internal static void DropClashes(BotTypeInventory inv, Dictionary<string, double>? chances, LoadoutSet set, ILoadoutLookup lk)
+    {
+        if (inv.Equipment == null) return;
+        var mine = new List<(string Slot, string Tpl)>();
+        foreach (var (slot, s) in set.Slots)
+            if (s.Mode != "gravity" && s.Mode != "empty")
+                foreach (var it in s.Items) if (!it.InGrid) mine.Add((slot, it.Tpl));
+        if (mine.Count == 0) return;
+        foreach (var (es, pool) in inv.Equipment)
+        {
+            var name = es.ToString();
+            if (pool == null || pool.Count == 0 || (set.Slots.TryGetValue(name, out var own) && own.Mode != "gravity")) continue;
+            var bad = pool.Keys.Where(k => { var t = k.ToString(); return mine.Any(m => lk.Conflicts(t, m.Tpl) || lk.BlocksSlot(t, m.Slot)); }).ToList();
+            if (bad.Count == 0) continue;
+            foreach (var k in bad) pool.Remove(k);
+            if (pool.Count == 0 && chances != null) chances[name] = 0;
         }
     }
 
