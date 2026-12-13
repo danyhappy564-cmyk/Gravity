@@ -3563,7 +3563,7 @@ const GravityHost={
   addTab(t){if(!t||!/^[a-z0-9-]{1,32}$/.test(t.id||'')||typeof t.render!=='function')return false;const grp=NAV[2][1],i=grp.findIndex(x=>x[0]===t.id),item=[t.id,t.icon||'◆',t.title||T(t.id,t.id)];if(i>=0)grp[i]=item;else grp.push(item);
     P[t.id]={desc:t.desc||T('',''),render:()=>t.render(),after:t.after};try{if(typeof page!=='undefined'&&page===t.id)rerender();else renderShell();}catch(_){}return true;},
   state:()=>state,saved:()=>saved,T,tr:o=>tr(o),esc:s=>esc(s),fmt:(s,o)=>fmt(s,o),toast:m=>toast(m),
-  touch:()=>{presetTouched('appletree');updateSavebar();},rerender:()=>rerender(),lang:()=>lang,roles:ROLES,
+  touch:()=>{presetTouched('appletree');updateSavebar();},rerender:()=>rerender(),lang:()=>lang,roles:ROLES,roleGroups:ROLE_GROUPS.map(([n,l])=>({name:n,ids:l.map(x=>x[0])})),
   catalog:()=>GEAR_CATALOG,clothing:()=>GEAR_CLOTHING,itemName:id=>itemName(id),
   /** 같은 값 두 화면: 봇이 쓰는 개수·확률 표 키(전용 표가 켜졌으면 그 봇, 아니면 묶음)와 이름, Gravity 슬라이더 그대로(data-p로 페이지가 저장·표시). */
   tableKey:r=>state.tierOwn&&state.tierOwn[r]?r:grpOf(r),tableName:k=>tableName(k),slider:(p,label,t,o)=>slider(p,label,t||'',o||{}),
