@@ -1,0 +1,91 @@
+using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+
+namespace Gravity.Gear;
+
+/// <summary>
+/// AppleTree 세트의 격자 안 물건(조끼·가방·완장 벨트 등 격자 있는 모든 칸)을 저장한 칸 위치 그대로 봇에게 넣는다.
+/// 칸 이름·부모 id를 박지 않는다 — 세트 칸 뿌리에 위치(Loc) 있는 자식이 있으면 어느 칸이든 같은 길(Pack 'n' Strap 벨트 포함).
+/// 규칙: 봇이 그 칸에 세트와 같은 물건을 입었을 때만. 그 물건의 격자 안 봇 물건(자식까지)을 지우고 세트 물건을 새 id로 넣는다.
+/// 격자가 없거나 밖으로 나가거나 겹치면 그 물건만 버린다(봇은 정상 생성).
+/// </summary>
+public static class LoadoutGrid
+{
+    private const int MaxDepth = 12;
+
+    /// <param name="size">tpl → (가로, 세로) 칸 수. 모르면 1×1.</param>
+    /// <param name="grid">(그릇 tpl, 격자 이름) → (가로 칸 수 CellsH, 세로 칸 수 CellsV). 없는 격자면 null.</param>
+    public static (int Placed, int Dropped) Place(LoadoutSet set, List<Item> botItems, string equipmentId,
+        Func<string, (int W, int H)?> size, Func<string, string, (int H, int V)?> grid, Func<MongoId> newId)
+    {
+        int placed = 0, dropped = 0;
+        foreach (var (slotKey, slot) in set.Slots)
+        {
+            if (slot.Root is not { } root) continue;
+            var inGrid = slot.Items.Where(i => i.ParentId == root.Id && i.Loc != null).ToList();
+            if (inGrid.Count == 0) continue;
+            var worn = botItems.FirstOrDefault(i => i.ParentId == equipmentId && i.SlotId == slotKey);
+            if (worn == null || !string.Equals(worn.Template.ToString(), root.Tpl, StringComparison.OrdinalIgnoreCase)) continue;
+            var wornId = worn.Id.ToString();
+            var wornTpl = worn.Template.ToString();
+
+            // 봇이 그 그릇 격자에 넣은 것(자식까지) 빼기 — 부착 자리(방탄판 등)는 격자 이름이 아니라 그대로 남는다
+            var gone = new HashSet<string>(botItems.Where(i => i.ParentId == wornId && i.SlotId is { } s && grid(wornTpl, s) != null).Select(i => i.Id.ToString()));
+            for (var d = 0; d < MaxDepth; d++)
+            {
+                var more = botItems.Where(i => i.ParentId is { } p && gone.Contains(p) && !gone.Contains(i.Id.ToString())).Select(i => i.Id.ToString()).ToList();
+                if (more.Count == 0) break;
+                gone.UnionWith(more);
+            }
+            botItems.RemoveAll(i => gone.Contains(i.Id.ToString()));
+
+            var used = new Dictionary<string, bool[,]>(StringComparer.Ordinal);
+            foreach (var it in inGrid)
+            {
+                var loc = it.Loc!;
+                if (it.SlotId is not { } gname || grid(wornTpl, gname) is not { } g || g.H <= 0 || g.V <= 0) { dropped++; continue; }
+                var (w, h) = size(it.Tpl) ?? (1, 1);
+                if (loc.R) (w, h) = (h, w);
+                if (loc.X < 0 || loc.Y < 0 || loc.X + w > g.H || loc.Y + h > g.V) { dropped++; continue; }
+                if (!used.TryGetValue(gname, out var cells)) used[gname] = cells = new bool[g.H, g.V];
+                var clash = false;
+                for (var x = loc.X; x < loc.X + w && !clash; x++)
+                    for (var y = loc.Y; y < loc.Y + h; y++)
+                        if (cells[x, y]) { clash = true; break; }
+                if (clash) { dropped++; continue; }
+                for (var x = loc.X; x < loc.X + w; x++)
+                    for (var y = loc.Y; y < loc.Y + h; y++)
+                        cells[x, y] = true;
+
+                var ids = new Dictionary<string, string>(StringComparer.Ordinal) { [it.Id] = newId().ToString() };
+                botItems.Add(Make(it, ids[it.Id], wornId, gname, new ItemLocation
+                {
+                    X = loc.X, Y = loc.Y, R = loc.R ? ItemRotation.Vertical : ItemRotation.Horizontal, IsSearched = true,
+                }));
+                // 그 아래 자식(탄창 안 탄, 총 부품 등)은 새 id로 이어 붙인다
+                var front = new List<string> { it.Id };
+                for (var d = 0; d < MaxDepth && front.Count > 0; d++)
+                {
+                    var next = new List<string>();
+                    foreach (var c in slot.Items.Where(c => c.ParentId != null && front.Contains(c.ParentId) && !ids.ContainsKey(c.Id)))
+                    {
+                        ids[c.Id] = newId().ToString();
+                        botItems.Add(Make(c, ids[c.Id], ids[c.ParentId!], c.SlotId, null));
+                        next.Add(c.Id);
+                    }
+                    front = next;
+                }
+                placed++;
+            }
+        }
+        return (placed, dropped);
+    }
+
+    private static Item Make(LoadoutItem src, string id, string parentId, string? slotId, ItemLocation? loc)
+    {
+        var item = new Item { Id = new MongoId(id), Template = new MongoId(src.Tpl), ParentId = parentId, SlotId = slotId };
+        if (loc != null) item.Location = loc;
+        if (src.Count is { } n) item.Upd = new Upd { StackObjectsCount = n };
+        return item;
+    }
+}
