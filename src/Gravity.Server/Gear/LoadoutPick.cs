@@ -30,8 +30,11 @@ public static class LoadoutPick
     internal static readonly HashSet<string> WeaponSlots = new(StringComparer.Ordinal) { "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster" };
     internal static bool IsAmmoSlot(string? slotId) => slotId is "cartridges" || (slotId?.StartsWith("patron_in_weapon", StringComparison.Ordinal) ?? false) || (slotId?.StartsWith("camora_", StringComparison.Ordinal) ?? false);
 
-    /// <summary>세트를 못 쓰게 만드는 문제(칸 뿌리가 없음·막힘·칸에 안 맞음). 부속 문제는 Clean이 빼므로 여기 없음.</summary>
-    public static IReadOnlyList<string> Problems(LoadoutSet set, string roleId, int tier, ILoadoutLookup lk)
+    /// <summary>
+    /// 세트를 못 쓰게 만드는 문제(칸 뿌리가 없음·막힘·칸에 안 맞음, allowClash가 아니면 같이 못 입는 장비 clash:&lt;a&gt;:&lt;b&gt;).
+    /// 부속 문제는 Clean이 빼므로 여기 없음.
+    /// </summary>
+    public static IReadOnlyList<string> Problems(LoadoutSet set, string roleId, int tier, ILoadoutLookup lk, bool allowClash = false)
     {
         var p = new List<string>();
         foreach (var (slot, s) in set.Slots)
@@ -43,7 +46,46 @@ public static class LoadoutPick
         }
         foreach (var t in new[] { set.Body, set.Feet })
             if (t != null && !lk.ClothingExists(t)) p.Add("missing:" + t);
+        if (!allowClash) p.AddRange(Clashes(set, lk));
         return p;
+    }
+
+    /// <summary>입는 아이템(격자 안 물건·탄·무기 칸 제외): 칸마다 기본 트리와 후보 전부. (칸, tpl) 중복 없음.</summary>
+    private static List<(string Slot, string Tpl)> Worn(LoadoutSet set)
+    {
+        var res = new List<(string, string)>();
+        var seen = new HashSet<(string, string)>();
+        foreach (var (slot, s) in set.Slots)
+        {
+            if (s.Mode != "fixed" || WeaponSlots.Contains(slot)) continue;
+            foreach (var items in s.Alts.Select(a => a.Items).Prepend(s.Items))
+                foreach (var it in items)
+                    if (!it.InGrid && !IsAmmoSlot(it.SlotId) && seen.Add((slot, it.Tpl))) res.Add((slot, it.Tpl));
+        }
+        return res;
+    }
+
+    private static bool Clash(ILoadoutLookup lk, string slotA, string a, string slotB, string b) =>
+        lk.Conflicts(a, b) || lk.BlocksSlot(a, slotB) || lk.BlocksSlot(b, slotA);
+
+    /// <summary>12-14 후기: 세트 안 다른 칸끼리 같이 못 입는 짝(충돌 목록·칸 막기). "clash:&lt;앞 칸 tpl&gt;:&lt;뒤 칸 tpl&gt;", 짝마다 한 번.</summary>
+    internal static IEnumerable<string> Clashes(LoadoutSet set, ILoadoutLookup lk)
+    {
+        var worn = Worn(set);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < worn.Count; i++)
+            for (int j = i + 1; j < worn.Count; j++)
+                if (worn[i].Slot != worn[j].Slot && Clash(lk, worn[i].Slot, worn[i].Tpl, worn[j].Slot, worn[j].Tpl)
+                    && seen.Add("clash:" + worn[i].Tpl + ":" + worn[j].Tpl))
+                    yield return "clash:" + worn[i].Tpl + ":" + worn[j].Tpl;
+    }
+
+    /// <summary>이 칸에 tpl을 넣으면 같이 못 입게 되는 세트 아이템(다른 칸, 없으면 null) — 고르기 창이 흐리게 보일 카드.</summary>
+    public static string? ClashWith(LoadoutSet set, string slot, string tpl, ILoadoutLookup lk)
+    {
+        foreach (var (s, t) in Worn(set))
+            if (s != slot && Clash(lk, slot, tpl, s, t)) return t;
+        return null;
     }
 
     /// <summary>
@@ -122,7 +164,7 @@ public static class LoadoutPick
         {
             if (w <= 0 || cfg.Find(id) is not { } s) continue;
             if (s.Side != "any" && !string.Equals(s.Side, side, StringComparison.OrdinalIgnoreCase)) continue;
-            if (Problems(s, roleId, tierForChecks, lk).Count > 0) continue;
+            if (Problems(s, roleId, tierForChecks, lk, cfg.AllowClash).Count > 0) continue;
             cands.Add((s, w));
         }
         if (cands.Count == 0) return null;
@@ -166,9 +208,15 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
 
     private TemplateItem? T(string tpl) => MongoId.IsValidMongoId(tpl) && tpls.TryGetValue(new MongoId(tpl), out var t) ? t : null;
     public bool Exists(string tpl) => T(tpl) != null;
+    // 12-14 후기: 입는 제한은 모드가 고치기 전 원래 제한 ∪ 지금 제한(WearRules) — SVM 등이 지운 제한도 봇 세트에는 남긴다(허용은 allowClash로).
+    // 봇 생성은 여러 스레드에서 돌 수 있어 동시 사전
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, WearRule?> _wear = new(StringComparer.Ordinal);
+    private WearRule? Wear(string tpl) =>
+        _wear.GetOrAdd(tpl, t => MongoId.IsValidMongoId(t) ? WearRules.For(new MongoId(t), id => tpls.GetValueOrDefault(id)) : null);
     public bool Conflicts(string a, string b) =>
-        T(a) is { } ta && T(b) is { } tb && (ta.Properties?.ConflictingItems?.Contains(tb.Id) == true || tb.Properties?.ConflictingItems?.Contains(ta.Id) == true);
-    public bool BlocksSlot(string tpl, string slot) => WearRule.Of(T(tpl)?.Properties)?.Blocks(slot) == true;
+        MongoId.IsValidMongoId(a) && MongoId.IsValidMongoId(b)
+        && (Wear(a)?.Conflicts.Contains(new MongoId(b)) == true || Wear(b)?.Conflicts.Contains(new MongoId(a)) == true);
+    public bool BlocksSlot(string tpl, string slot) => Wear(tpl)?.Blocks(slot) == true;
 
     public bool Blocked(string tpl, string roleId, int tier)
     {

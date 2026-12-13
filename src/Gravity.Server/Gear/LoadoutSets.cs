@@ -78,6 +78,8 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
 
     public static LoadoutConfig Off { get; } = new(false, [], new Dictionary<string, IReadOnlyDictionary<string, LoadoutPlace>>());
     public bool Active => On && Sets.Count > 0;
+    /// <summary>12-14 후기: 참이면 세트 안 장비끼리 충돌(같이 못 입음)을 막지 않는다(SVM 등으로 혼용을 허용한 사용자). 기본 거짓.</summary>
+    public bool AllowClash { get; init; }
 
     /// <summary>세트 id로 찾기(없으면 null).</summary>
     public LoadoutSet? Find(string id)
@@ -119,7 +121,8 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
                 }
                 place[role] = tiers;
             }
-        return new LoadoutConfig(on, sets, place);
+        bool allowClash = o["allowClash"] is JsonValue av && av.TryGetValue<bool>(out var ab) && ab;
+        return new LoadoutConfig(on, sets, place) { AllowClash = allowClash };
     }
 
     /// <summary>세트 하나 해석(애드온 검사용). 형식이 틀리면 null.</summary>
