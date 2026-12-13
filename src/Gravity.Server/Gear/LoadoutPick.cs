@@ -19,6 +19,10 @@ public interface ILoadoutLookup
     bool FitsSlot(string equipmentSlot, string tpl);
     /// <summary>세트 옷(상의·하의) id가 게임 의상 표(Customization)에 있는지 — 아이템 표가 아니다.</summary>
     bool ClothingExists(string id) => Exists(id);
+    /// <summary>두 아이템이 같이 못 입는지(어느 쪽 충돌 목록에든 있으면).</summary>
+    bool Conflicts(string a, string b) => false;
+    /// <summary>이 아이템이 그 장비 칸을 막는지(BlocksHeadwear 등).</summary>
+    bool BlocksSlot(string tpl, string slot) => false;
 }
 
 public static class LoadoutPick
@@ -162,6 +166,9 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
 
     private TemplateItem? T(string tpl) => MongoId.IsValidMongoId(tpl) && tpls.TryGetValue(new MongoId(tpl), out var t) ? t : null;
     public bool Exists(string tpl) => T(tpl) != null;
+    public bool Conflicts(string a, string b) =>
+        T(a) is { } ta && T(b) is { } tb && (ta.Properties?.ConflictingItems?.Contains(tb.Id) == true || tb.Properties?.ConflictingItems?.Contains(ta.Id) == true);
+    public bool BlocksSlot(string tpl, string slot) => WearRule.Of(T(tpl)?.Properties)?.Blocks(slot) == true;
 
     public bool Blocked(string tpl, string roleId, int tier)
     {
