@@ -10,7 +10,8 @@ namespace Gravity.Gear;
 /// </summary>
 public static class LoadoutApply
 {
-    public static void ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk)
+    /// <param name="allowClash">참이면 세트 밖 칸의 충돌 후보를 빼지 않는다(사용자가 같이 입기를 허용).</param>
+    public static void ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk, bool allowClash = false)
     {
         var inv = bot.BotInventory;
         if (inv == null) return;
@@ -34,7 +35,7 @@ public static class LoadoutApply
         }
         if (wb != null) inv.WeaponBuilds = wb;
         if (eb != null) inv.EquipmentBuilds = eb;
-        DropClashes(inv, chances, set, lk);
+        if (!allowClash) DropClashes(inv, chances, set, lk);
 
         if (bot.BotAppearance is { } app && (set.Side == "any" || string.Equals(set.Side, botSide, StringComparison.OrdinalIgnoreCase)))
         {
