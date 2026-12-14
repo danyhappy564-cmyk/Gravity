@@ -336,7 +336,10 @@ public class GearModPoolPatch : AbstractPatch
             var slot = request.ModSlot ?? "";
             var parent = request.ParentTemplate.Id.ToString();
             var set = new HashSet<MongoId>(__result);
-            GearApply.FilterModSet(set, slot, c, c.Required(parent, slot), parent);
+            var req = c.Required(parent, slot);
+            GearApply.FilterModSet(set, slot, c, req, parent);
+            GearApply.DropOddWeaponParts(set, req, request.Weapon?.Select(i => i.Template.ToString()) ?? [],
+                request.ConflictingItemTpls?.Select(m => m.ToString()) ?? [], GearApply.IsDotSight);
             __result = set;
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }

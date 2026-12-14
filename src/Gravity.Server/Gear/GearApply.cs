@@ -418,6 +418,36 @@ public static class GearApply
         return (before.Count - set.Count + unknown, true);
     }
 
+    /// <summary>
+    /// 어색한 무기 부품 후보를 뺀다(Realistic 표본 521정 검사): ① 이미 빨간 점(도트) 조준경이 달린 총에 두 번째 도트(AKS-74UN에 MRS + 코브라)
+    /// ② SPT가 기억한 '같이 못 다는 부품'(ConflictingItemTpls) — SPT는 기본 부품 하나뿐인 칸에서 이 검사를 건너뛰어 나사 보호캡과 소음기가 같이 달렸다.
+    /// 배율 조준경 위 보조 도트는 그대로 둔다. 필수 칸은 다 빠지면 손대지 않는다. 반환: 뺀 수.
+    /// </summary>
+    public static int DropOddWeaponParts(HashSet<MongoId> set, bool required, IEnumerable<string> weaponTpls, IEnumerable<string> conflicting, Func<string, bool> isDot)
+    {
+        var cx = conflicting.ToHashSet();
+        var hasDot = weaponTpls.Any(isDot);
+        var drop = set.Where(m => { var t = m.ToString(); return cx.Contains(t) || (hasDot && isDot(t)); }).ToList();
+        if (drop.Count == 0 || (required && drop.Count == set.Count)) return 0;
+        foreach (var m in drop) set.Remove(m);
+        return drop.Count;
+    }
+
+    private static readonly MongoId DotBase = new("55818ad54bdc2ddc698b4569"), CompactDotBase = new("55818acf4bdc2dde698b456b");
+
+    /// <summary>템플릿이 도트 조준경(Reflex sight·Compact reflex sight 밑)인지. 템플릿이 없으면 false.</summary>
+    internal static bool IsDotSight(string tpl)
+    {
+        if (GearRuntime.Templates is not { } tp || !MongoId.IsValidMongoId(tpl)) return false;
+        var id = new MongoId(tpl);
+        for (var i = 0; i < 12 && tp.TryGetValue(id, out var t); i++)
+        {
+            if (t.Parent == DotBase || t.Parent == CompactDotBase) return true;
+            id = t.Parent;
+        }
+        return false;
+    }
+
     /// <summary>부모 아이템 칸(이름은 대소문자 무시)의 게임 DB 호환 목록. 템플릿이 없거나 칸이 없으면 빈 목록.</summary>
     internal static IEnumerable<MongoId> DbSlotCandidates(string parentId, string slotName)
     {
