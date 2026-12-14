@@ -117,6 +117,8 @@ public static class LoadoutPick
                     if (!tplOf.TryGetValue(it.ParentId, out var parentTpl)) { next.Add(it); continue; }
                     bool ok = lk.Exists(it.Tpl) && !Bl(set, lk, it.Tpl, roleId, tier)
                         && (it.InGrid || it.SlotId == null || lk.Allowed(parentTpl, it.SlotId, it.Tpl));
+                    // AppleTree 7th feedback: parts the game marks as conflicting (ConflictingItems) cannot share one tree — keep the first
+                    if (ok && !it.InGrid && kept.Any(k2 => !k2.InGrid && lk.Conflicts(k2.Tpl, it.Tpl))) ok = false;
                     if (!ok) { dropped.Add(it.Id); if (!IsAmmoSlot(it.SlotId)) notes.Add("dropped:" + it.Tpl); continue; }
                     tplOf[it.Id] = it.Tpl;
                     kept.Add(it);
