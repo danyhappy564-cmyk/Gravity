@@ -298,6 +298,15 @@ svg.tl-ed text[text-anchor=end]{paint-order:stroke;stroke:#0d131d;stroke-width:4
 .savebar details{margin-top:6px;font-size:12px;color:var(--muted)}
 .savebar ul{margin:6px 0 0;padding-left:18px;columns:2;column-gap:30px}
 .needs-dlg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:#141a24;border:1px solid var(--line-2);border-radius:12px;padding:16px 18px;box-shadow:0 16px 40px #000a;z-index:85;font-size:13px}
+.gask{position:fixed;inset:0;z-index:140;display:grid;place-items:center;padding:16px;background:#05080dc4}
+.gask[hidden]{display:none}
+.gask-card{width:min(440px,100%);background:#141a24;border:1px solid var(--line-2);border-radius:12px;padding:18px 20px 16px;box-shadow:0 16px 40px #000a;font-size:14px;line-height:1.6;animation:gvPop .2s cubic-bezier(.2,.7,.3,1) both}
+.gask-card p{margin:0;overflow-wrap:anywhere}
+.gask-in{display:block;width:100%;margin-top:12px;padding:9px 12px;border-radius:8px;border:1px solid var(--line-2);background:#0d131c;color:var(--text);font:inherit}
+.gask-in:focus{outline:2px solid var(--primary);outline-offset:1px}
+.gask-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.gask-btns .btn{min-height:36px;padding:8px 16px;font-size:13px}
+@media (prefers-reduced-motion:reduce){.gask-card{animation:none}}
 .needs-dlg h3{margin:0 0 6px;font-size:15px}.needs-dlg .nrow{display:block;width:100%;text-align:left;margin:4px 0}.needs-dlg .nbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
 .toast{position:fixed;right:22px;bottom:22px;background:#1b2433;border:1px solid var(--line-2);border-radius:10px;padding:10px 16px;box-shadow:0 10px 30px #0008;z-index:80;font-size:13px}
 body.easy .adv{display:none!important}
@@ -1137,6 +1146,7 @@ details[open]>:not(summary){animation:none}
 </section>
 <main id="main"></main>
 <div class="toast" id="toast" hidden></div>
+<div id="gask" class="gask" hidden></div>
 <div id="needsDlg" class="needs-dlg" hidden></div>
 <div id="tlpop" class="tlpop" hidden></div>
 <div id="tltip" class="tltip" hidden></div>
@@ -2034,8 +2044,8 @@ function importSpawnJson(text,fname){let j;try{j=JSON.parse(text);}catch{toast(t
   if(j.format!=='gravity-spawn-preset'||!['map','all'].includes(j.kind)||!j.data||(j.kind==='all'&&!(j.data.spawn&&j.data.maps))){toast(tr(T('Gravity 스폰 프리셋 파일이 아닙니다','Not a Gravity spawn preset file')));return;}
   customSpawnPresets.push({id:'sp'+Date.now()%100000,name:String(j.name||fname||'Spawn').slice(0,40),kind:j.kind,map:MAPS.some(m=>m.id===j.sourceMap)?j.sourceMap:'bigmap',data:j.data});toast(fmt(tr(T('"{p}"을(를) 가져왔습니다. 목록에서 적용을 누르세요.','Imported "{p}" — press Apply.')),{p:String(j.name||fname)}));rerender();}
 function spAct(op,id){const mid=isSpawnMap()?mapSel:flowMap;
-  if(op==='saveMap'||op==='saveAll'){const n=prompt(tr(T('프리셋 이름','Preset name')),op==='saveMap'?mname(mid)+' '+tr(T('설정','settings')):tr(T('내 스폰','My spawns'))+' '+(customSpawnPresets.length+1));if(!n)return;const pid='sp'+Date.now()%100000;
-    customSpawnPresets.push(op==='saveMap'?{id:pid,name:n.slice(0,40),kind:'map',map:mid,data:clone(state.maps[mid])}:{id:pid,name:n.slice(0,40),kind:'all',data:{spawn:clone(state.spawn),near:clone(state.near),maps:clone(state.maps)}});toast(tr(T('저장했습니다','Saved')));rerender();return;}
+  if(op==='saveMap'||op==='saveAll'){gAskText(tr(T('프리셋 이름','Preset name')),op==='saveMap'?mname(mid)+' '+tr(T('설정','settings')):tr(T('내 스폰','My spawns'))+' '+(customSpawnPresets.length+1),n=>{const pid='sp'+Date.now()%100000;
+    customSpawnPresets.push(op==='saveMap'?{id:pid,name:n.slice(0,40),kind:'map',map:mid,data:clone(state.maps[mid])}:{id:pid,name:n.slice(0,40),kind:'all',data:{spawn:clone(state.spawn),near:clone(state.near),maps:clone(state.maps)}});toast(tr(T('저장했습니다','Saved')));rerender();});return;}
   if(op==='import'){pickJson('spawn');return;}
   const p=customSpawnPresets.find(x=>x.id===id);if(!p)return;
   if(op==='del'){customSpawnPresets=customSpawnPresets.filter(x=>x!==p);rerender();return;}
@@ -2213,11 +2223,11 @@ function quickLevel(id){const q=quickDef(id),d=DEFAULTS;return q.levels.findInde
 /** 기본값이 해당하는 단계(버튼에 '기본' 표시). */
 function quickDefaultLevel(id){const q=quickDef(id),d=DEFAULTS;return q.levels.findIndex(([,f])=>Object.entries(f(d)).every(([p,v])=>qSame(get(p,d),v)));}
 /** 단계를 적용한다. 지금 값이 어느 단계에도 안 맞으면(직접 고친 값) 덮어쓰기 전에 묻는다. 취소면 false, 아무것도 안 바뀜. */
-function quickApply(id,level){const q=quickDef(id),lv=q&&q.levels[level];if(!lv)return false;
+function quickApply(id,level,done){const q=quickDef(id),lv=q&&q.levels[level];if(!lv)return false;
   const vals=lv[1](DEFAULTS),changed=Object.entries(vals).filter(([p,v])=>!qSame(get(p),v));
   if(!changed.length)return true;
   if(quickLevel(id)<0){const ask=fmt(tr(T('직접 고친 값 {n}개를 "{l}" 단계 값으로 바꿉니다. 계속할까요?','This replaces {n} hand-tuned value(s) with the "{l}" step. Continue?')),{n:changed.length,l:tr(lv[0])});
-    if(typeof confirm==='function'&&!confirm(ask))return false;}
+    gAsk(ask,()=>{changed.forEach(([p,v])=>writeSetting(p,v));if(done)done();},{ok:tr(T('바꾸기','Replace'))});return false;}
   changed.forEach(([p,v])=>writeSetting(p,v));return true;}
 function gearTierModeCtl(){return choice('gear.tierMode',T('봇 티어 정하기 — 이 봇은 몇 티어인가','Pick the bot tier — which tier is this bot'),T('봇 레벨(아래 ‘봇 레벨 기준’에서 정함)을 티어로 바꾸는 방법입니다.','How the bot level (set in ‘Bot level rules’ below) becomes a tier.'),[
       ['level','⇅',T('레벨 따라가기 (기본)','Follow level (default)'),T('봇 레벨이 속한 티어를 그대로 씁니다. 레벨 66 봇은 항상 T7.','Uses the tier of the bot’s level. A level-66 bot is always T7.')],['mixed','⤨',T('레벨 + 섞기 표','Level + mix table'),T('봇 레벨의 티어에서 시작해, 바로 아래 섞기 표 비율대로 다른 티어가 나올 수 있습니다. ‘봇 레벨 기준’의 위아래 숫자(봇 레벨 폭)와는 다른 표입니다. 표에 따라 레벨 높은 봇이 낮은 티어로 나올 수 있습니다.','Starts from the level’s tier, then the mix table right below may give another tier. This is not the above/below numbers in ‘Bot level rules’ (those set the bot level spread). Depending on the table, a high-level bot can come out low-tier.')],['fixed','▣',T('고정 티어','Fixed tier'),T('레벨과 상관없이 모든 봇이 같은 티어.','One tier for every bot.')]],{head:true});}
@@ -3787,14 +3797,14 @@ function importPresetJson(text){let j;try{j=JSON.parse(text);}catch{toast(tr(T('
   const id='imp'+Date.now()%100000,snap=Object.assign(pickKeys(DEFAULTS,RAID_KEYS),pickKeys(j.settings,RAID_KEYS));customPresets.push({id,name:String(j.name||'Imported').slice(0,40),snap});toast(fmt(tr(T('"{p}"을(를) 레이드 프리셋으로 가져왔습니다','Imported "{p}" as a raid preset')),{p:String(j.name||'Imported')}));rerender();}
 function importFullJson(text){let j;try{j=JSON.parse(text);}catch{toast(tr(T('JSON 파일을 읽을 수 없습니다','Cannot read this JSON file')));return;}
   if(j.format!=='gravity-preset'||!j.settings){toast(tr(T('Gravity 전체 백업 파일이 아닙니다','Not a Gravity full backup file')));return;}
-  if(!confirm(tr(T('지금 설정 전체를 이 파일 내용으로 바꿀까요? (저장 전까지는 되돌리기 가능)','Replace all settings with this file? (Revert works until you save)'))))return;
+  gAsk(tr(T('지금 설정 전체를 이 파일 내용으로 바꿀까요? (저장 전까지는 되돌리기 가능)','Replace all settings with this file? (Revert works until you save)')),()=>{
   normalizeState(j.settings);if(!state.gear.lv)state.gear.lv=lvDefaults();
   if(Array.isArray(j.loadoutPresets))j.loadoutPresets.forEach(p=>{if(p&&p.id&&!customTierPresets.some(x=>x.id===p.id))customTierPresets.push(p);});
   if(Array.isArray(j.raidPresets))j.raidPresets.forEach(p=>{if(p&&p.id&&!customPresets.some(x=>x.id===p.id))customPresets.push(p);});
   if(Array.isArray(j.spawnPresets))j.spawnPresets.forEach(p=>{if(p&&p.id&&!customSpawnPresets.some(x=>x.id===p.id))customSpawnPresets.push(p);});
   if(!PRESETS.some(p=>p.id===state.preset)&&!customPresets.some(p=>p.id===state.preset))state.preset='default';
   if(!TIER_PRESETS.some(p=>p.id===state.tierPreset)&&!customTierPresets.some(p=>p.id===state.tierPreset))state.tierPreset='edited';
-  toast(fmt(tr(T('"{p}" 백업을 불러왔습니다','Loaded backup "{p}"')),{p:String(j.name||'')}));rerender();}
+  toast(fmt(tr(T('"{p}" 백업을 불러왔습니다','Loaded backup "{p}"')),{p:String(j.name||'')}));rerender();},{ok:tr(T('바꾸기','Replace'))});}
 /* 바꾼 뒤에 고른 커스텀 프리셋 사본을 갱신한다: 버튼 처리는 markEdited() 다음에 표를 고치므로 동기 처리가 끝난 뒤 한 번(Codex 6차 7번) */
 function markEdited(){tierApplySeq++;needsStale=true;schedulePresetSync();if(customTierPresets.some(x=>x.id===state.tierPreset))return;const id='t'+Date.now().toString(36),name=customName(customTierPresets);customTierPresets.push({id,name,tiers:clone(state.gear.tiers),data:clone(state.tierData),gearSnap:pickKeys(state,GEAR_KEYS)});state.tierPreset=id;toast(fmt(tr(T('기본 장비 프리셋은 그대로 두고 "{n}"을(를) 만들어 저장합니다','Built-in kept; saving to new "{n}"')),{n:name}));}
 function copyTierTo(dst,dstT){const srcT=dragTier!=null?dragTier:tierSel,srcKey=tBot,src=clone(state.tierData[srcKey][srcT]);let made=false;
@@ -4364,7 +4374,37 @@ function updateSavebar(){const ch=changes(),a=flatten(state),b=flatten(saved);ch
   $('#changes').innerHTML=ch.slice(0,40).map(p=>`<li>${esc(labelFor(p))}: <span class="mono">${esc(String(b[p]??'—'))}</span> → <b class="mono" style="color:#cfe0ff">${esc(String(a[p]??'—'))}</b></li>`).join('')+(ch.length>40?`<li>… +${ch.length-40}</li>`:'');}
 const LIVE={timeline:a=>timeline(mapById(a),true),stat:a=>statBox(mapById(a)),lvprev:()=>lvPreview(),gcprev:()=>gcPreview()};
 function refreshLive(){document.querySelectorAll('[data-live]').forEach(el=>{el.innerHTML=LIVE[el.dataset.live](el.dataset.arg);});}
-let toastT;function toast(msg){clearTimeout(toastT);const t=$('#toast');t.textContent=msg;t.hidden=false;toastT=setTimeout(()=>t.hidden=true,2200);}
+let toastT;/* ===== 페이지 안 확인·입력 창(12-14) — 앱 안 브라우저는 confirm()이 늘 취소, prompt()가 없어 브라우저 대화창을 쓰지 않는다 ===== */
+let gAskCb=null;
+/** 확인 창: 확인이면 onYes(), 취소·Esc·바깥을 누르면 o.onNo(). o.ok·o.cancel = 단추 글, o.danger = 지우기처럼 되돌리기 어려운 일(처음 초점은 취소) */
+function gAsk(msg,onYes,o={}){gAskOpen(msg,null,o,onYes);}
+/** 입력 창: 확인 때 빈칸이 아니면 onText(글), 아니면 o.onNo() */
+function gAskText(label,def,onText,o={}){gAskOpen(label,def==null?'':String(def),o,onText);}
+function gAskOpen(msg,input,o,cb){
+  if(gAskCb)gAskEnd(false);
+  const box=document.querySelector('#gask'),txt=input!=null;
+  gAskCb={cb,no:o.onNo,txt,back:document.activeElement};
+  box.innerHTML=`<div class="gask-card" role="${o.danger?'alertdialog':'dialog'}" aria-modal="true" aria-labelledby="gaskMsg"><p id="gaskMsg">${esc(msg).replace(/\n/g,'<br>')}</p>${txt?`<input id="gaskIn" class="gask-in" maxlength="40" autocomplete="off" aria-labelledby="gaskMsg" value="${esc(input)}">`:''}<div class="gask-btns"><button type="button" class="btn" data-gask="no">${esc(o.cancel||tr(T('취소','Cancel')))}</button><button type="button" class="btn ${o.danger?'danger':'pri'}" data-gask="ok">${esc(o.ok||tr(txt?T('저장','Save'):T('확인','OK')))}</button></div></div>`;
+  box.hidden=false;
+  try{const f=box.querySelector(txt?'#gaskIn':o.danger?'[data-gask="no"]':'[data-gask="ok"]');f.focus();if(txt)f.select();}catch(e){}
+}
+function gAskEnd(yes){
+  const a=gAskCb;if(!a)return;gAskCb=null;
+  const box=document.querySelector('#gask');let v=true;
+  if(a.txt){const i=document.querySelector('#gaskIn');v=yes?String(i&&i.value||'').trim():'';}
+  box.hidden=true;box.innerHTML='';
+  try{if(a.back&&a.back.focus&&document.contains(a.back))a.back.focus();}catch(e){}
+  if(yes&&v)a.cb(v);else if(a.no)a.no();
+}
+// 창이 떠 있는 동안 다른 클릭·단축키는 페이지로 가지 않는다(capture 단계에서 막음)
+document.addEventListener('click',e=>{if(!gAskCb)return;if(e.stopPropagation)e.stopPropagation();
+  const t=e.target||{},b=t.closest&&t.closest('[data-gask]'),d=(b||t).dataset||{};
+  if(d.gask)gAskEnd(d.gask==='ok');else if(t.id==='gask')gAskEnd(false);},true);
+document.addEventListener('keydown',e=>{if(!gAskCb)return;if(e.stopPropagation)e.stopPropagation();
+  if(e.key==='Escape'){e.preventDefault();gAskEnd(false);return;}
+  if(e.key==='Enter'&&e.target&&e.target.id==='gaskIn'){e.preventDefault();gAskEnd(true);return;}
+  if(e.key==='Tab'){try{const f=[...document.querySelectorAll('#gask input,#gask button')];if(!f.length)return;const i=f.indexOf(document.activeElement),n=e.shiftKey?(i<=0?f.length-1:i-1):(i<0||i>=f.length-1?0:i+1);e.preventDefault();f[n].focus();}catch(x){}}},true);
+function toast(msg){clearTimeout(toastT);const t=$('#toast');t.textContent=msg;t.hidden=false;toastT=setTimeout(()=>t.hidden=true,2200);}
 
 /* ================= events ================= */
 const readVal=el=>el.dataset.t==='b'?el.checked:el.dataset.t==='n'?Number(el.value):el.value;
@@ -4468,10 +4508,10 @@ document.addEventListener('change',e=>{const el=e.target;
   if(el.id==='itKindSel'){itKind=el.value;lfClear(itF);itMore=0;rerender();return;}
   if(el.id==='itPenLo'||el.id==='itPenHi'){const raw=String(el.value??'').trim(),n=raw===''?null:Math.max(0,Math.min(100,Math.round(Number(raw))));const v=Number.isFinite(n)?n:null;if(el.id==='itPenLo')itPenLo=v;else itPenHi=v;if(itPenLo!=null&&itPenHi!=null&&itPenLo>itPenHi)[itPenLo,itPenHi]=[itPenHi,itPenLo];itMore=0;rerender();return;}
   if(el.id==='presetMapSel'){mapSel=el.value;rerender();return;}
-  if(el.id==='gearPresetSel'||el.id==='qGearSel'){if(state.tierPreset==='edited'&&!confirm(tr(T('저장하지 않은 장비 수정이 사라집니다. 바꿀까요?','Unsaved loadout edits will be lost. Switch?')))){renderShell();return;}tierPresetApply(el.value);toast(fmt(tr(T('장비 프리셋 적용: {n}','Loadout preset applied: {n}')),{n:gearPresetName(el.value)}));rerender();return;}
+  if(el.id==='gearPresetSel'||el.id==='qGearSel'){const v=el.value,go=()=>{tierPresetApply(v);toast(fmt(tr(T('장비 프리셋 적용: {n}','Loadout preset applied: {n}')),{n:gearPresetName(v)}));rerender();};if(state.tierPreset==='edited'){renderShell();gAsk(tr(T('저장하지 않은 장비 수정이 사라집니다. 바꿀까요?','Unsaved loadout edits will be lost. Switch?')),go,{ok:tr(T('바꾸기','Switch'))});}else go();return;}
   if(el.id==='tCopyTo'){tCopyTo=el.value;return;}
   if(el.id==='atWeapon'){atWeapon=el.value;rerender();return;}
-  if(el.id==='tpSel'){if(state.tierPreset==='edited'&&!confirm(tr(T('저장하지 않은 티어 수정이 사라집니다. 바꿀까요?','Unsaved tier edits will be lost. Switch?')))){rerender();return;}tierPresetApply(el.value);toast(tr(T('티어 프리셋을 적용했습니다','Tier preset applied')));rerender();return;}
+  if(el.id==='tpSel'){const v=el.value,go=()=>{tierPresetApply(v);toast(tr(T('티어 프리셋을 적용했습니다','Tier preset applied')));rerender();};if(state.tierPreset==='edited'){rerender();gAsk(tr(T('저장하지 않은 티어 수정이 사라집니다. 바꿀까요?','Unsaved tier edits will be lost. Switch?')),go,{ok:tr(T('바꾸기','Switch'))});}else go();return;}
   if(el.id==='jsonFile'){const f=el.files&&el.files[0];if(!f)return;f.text().then(tx=>{if(fileKind==='lang')importLangJson(tx,f.name);else if(fileKind==='tier')importTierJson(tx,f.name);else if(fileKind==='spawn')importSpawnJson(tx,f.name);else if(fileKind==='full')importFullJson(tx);else importPresetJson(tx);});return;}
   if(el.id==='pickAll'){pickAll=el.checked;rerender();return;}
   if(el.dataset.iadd!=null){if(el.value){get(el.dataset.iadd)[el.value]=10;rerender();}return;}
@@ -4614,7 +4654,7 @@ document.addEventListener('click',e=>{
   if(d.tslot){tSlot=d.tslot;if(pickOpen)pickOpen=tSec+'|'+tSlot;pq='';rerender();return;}
   if(d.aslot){attSlot=d.aslot;if(pickOpen)pickOpen=attSlot==='count'?'':'attach|'+attSlot;pq='';rerender();return;}
   if(d.sres!==undefined){navSearchGo(+d.sres);return;}
-  if(d.quick){const [qid,ql]=d.quick.split('|');if(quickApply(qid,+ql)){updateSavebar();rerender();}return;}
+  if(d.quick){const [qid,ql]=d.quick.split('|'),fin=()=>{updateSavebar();rerender();};if(quickApply(qid,+ql,fin))fin();return;}
   if(d.jump){jumpTo(d.jump);return;}
   if(d.subtab){selectPage(page,d.subtab);tFull=false;closePop();render();window.scrollTo(0,0);return;}
   if(d.nav){selectPage(d.nav);tFull=false;closePop();$('#drawer').classList.remove('open');render();window.scrollTo(0,0);return;}
@@ -4629,7 +4669,7 @@ document.addEventListener('click',e=>{
   if(d.it){const [k,v]=d.it.split('|');
     if(k==='sec'){itSec=v;itKind='all';lfClear(itF);itMore=0;itPenLo=itPenHi=null;itCls.clear();itSel.clear();}else if(k==='pen'){const b=IT_PEN_BANDS[+v];itPenLo=b?b[0]:null;itPenHi=b?b[1]:null;itMore=0;}else if(k==='kind'){itKind=v;lfClear(itF);itMore=0;}else if(k==='cls'){if(v==='all')itCls.clear();else{const c=+v;itCls.has(c)?itCls.delete(c):itCls.add(c);}itMore=0;}else if(k==='gun'){itGunPick(v||'');return;}else if(k==='gdirect'){itGunDirect=!itGunDirect;itGunRoot='';itMore=0;}else if(k==='groot'){itGunRoot=v||'';itMore=0;}else if(k==='gfor'){itSec='parts';itKind='all';lfClear(itF);itPenLo=itPenHi=null;itSel.clear();itGunPick(v);return;}else if(k==='src'){itSrc=v;itMore=0;}else if(k==='only'){itOnly=!itOnly;itMore=0;}else if(k==='sort')itSort=v;else if(k==='tier'){const s=String(+v+1);itF.t.has(s)?itF.t.delete(s):itF.t.add(s);itMore=0;}else if(k==='more')itMore++;
     else if(k==='selall'){const l=itList(),all=l.length&&l.every(x=>itSel.has(x.id));l.forEach(x=>all?itSel.delete(x.id):itSel.add(x.id));}else if(k==='selnone')itSel.clear();
-    else if(k==='reset'){const l=itBase().filter(itMan);if(!l.length){toast(tr(T('이 분류에는 직접 정한 아이템이 없습니다.','No manual tiers in this view.')));return;}if(!confirm(fmt(tr(T('지금 보이는 분류의 직접 지정 {n}개를 자동으로 되돌릴까요?','Reset {n} manual tiers in this view to automatic?')),{n:l.length})))return;l.forEach(x=>{writeSetting('gear.itemTier.'+x.id,0);delete state.gear.itemTier[x.id];});}
+    else if(k==='reset'){const l=itBase().filter(itMan);if(!l.length){toast(tr(T('이 분류에는 직접 정한 아이템이 없습니다.','No manual tiers in this view.')));return;}gAsk(fmt(tr(T('지금 보이는 분류의 직접 지정 {n}개를 자동으로 되돌릴까요?','Reset {n} manual tiers in this view to automatic?')),{n:l.length}),()=>{l.forEach(x=>{writeSetting('gear.itemTier.'+x.id,0);delete state.gear.itemTier[x.id];});rerender();},{ok:tr(T('되돌리기','Reset'))});return;}
     rerender();return;}
   if(d.bundle){bundleOpen(d.bundle);return;}
   if(d.bkind){if(bundleAsk){const k=bundleAsk.kinds;k.has(d.bkind)?k.delete(d.bkind):k.add(d.bkind);rerender();}return;}
@@ -4661,12 +4701,12 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
   if(d.lvwho){lvWho=d.lvwho;rerender();return;}
   if(d.wpreset){const [a1,a2]=d.wpreset.split(',').map(Number);state.gear.lv.weights=mixW(a1,a2);toast(tr(T('섞기 표를 바꿨습니다','Mix table updated')));rerender();return;}
   if(d.gp){const [op,id]=d.gp.split('|');
-    if(op==='apply'){if(state.tierPreset==='edited'&&!confirm(tr(T('저장하지 않은 장비 수정이 사라집니다. 바꿀까요?','Unsaved loadout edits will be lost. Switch?'))))return;tierPresetApply(id);toast(fmt(tr(T('장비 프리셋 적용: {n}','Loadout preset applied: {n}')),{n:gearPresetName(id)}));rerender();return;}
+    if(op==='apply'){const go=()=>{tierPresetApply(id);toast(fmt(tr(T('장비 프리셋 적용: {n}','Loadout preset applied: {n}')),{n:gearPresetName(id)}));rerender();};if(state.tierPreset==='edited')gAsk(tr(T('저장하지 않은 장비 수정이 사라집니다. 바꿀까요?','Unsaved loadout edits will be lost. Switch?')),go,{ok:tr(T('바꾸기','Switch'))});else go();return;}
     if(op==='dup'){const keep=clone(state),nm=presetNameTier(id);tierPresetApply(id);const nid='tp'+Date.now()%100000;customTierPresets.push({id:nid,name:(nm+' '+tr(T('사본','copy'))).slice(0,40),tiers:clone(state.gear.tiers),data:clone(state.tierData),gearSnap:pickKeys(state,GEAR_KEYS)});state=keep;toast(fmt(tr(T('만들었습니다: {n}','Created: {n}')),{n:nm+' '+tr(T('사본','copy'))}));rerender();return;}
     const c=customTierPresets.find(x=>x.id===id);if(!c)return;
-    if(op==='rename'){const n=prompt(tr(T('새 이름','New name')),showName(c.name));if(n){c.name=n.slice(0,40);rerender();}return;}
+    if(op==='rename'){gAskText(tr(T('새 이름','New name')),showName(c.name),n=>{c.name=n.slice(0,40);rerender();});return;}
     if(op==='export'){downloadJson({format:'gravity-tier-preset',version:1,name:c.name,exportedAt:new Date().toISOString(),tiers:c.tiers,tables:c.data,items:tierModItems(c.data),settings:c.gearSnap||null},`Gravity-tiers-${safeName(c.name)}.json`);toast(fmt(tr(T('{f} 파일로 내보냈습니다','Exported {f}')),{f:lastDownload.name}));return;}
-    if(op==='del'){if(confirm(fmt(tr(T('"{n}" 프리셋을 지울까요?','Delete preset "{n}"?')),{n:c.name}))){customTierPresets=customTierPresets.filter(x=>x!==c);if(state.tierPreset===c.id)tierPresetApply('auto');delDone(c.name);rerender();}return;}}
+    if(op==='del'){gAsk(fmt(tr(T('"{n}" 프리셋을 지울까요?','Delete preset "{n}"?')),{n:c.name}),()=>{customTierPresets=customTierPresets.filter(x=>x!==c);if(state.tierPreset===c.id)tierPresetApply('auto');delDone(c.name);rerender();},{ok:tr(T('지우기','Delete')),danger:true});return;}}
   if(d.tierpreset){tierPresetApply(d.tierpreset);toast(tr(T('티어 프리셋을 적용했습니다','Tier preset applied')));rerender();return;}
   if(d.zoneLayout){if(['variant','original'].includes(d.zoneLayout)&&hasVariantMap(mapSel)&&(d.zoneLayout!=='original'||originalZones[mapSel]))zoneLayouts[mapSel]=d.zoneLayout;rerender();return;}
   if(d.itemAdd||d.itemRemove){const id=d.itemAdd||d.itemRemove,list=d.itemList;if(!['tier','thermalAdd','thermalRemove'].includes(list)||!/^[a-f0-9]{24}$/i.test(id))return;
@@ -4676,7 +4716,7 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
   if(d.bladd){state.blacklist.entries.push({id:d.bladd,bots:['all']});rerender();return;}
   if(d.blrm!=null){state.blacklist.entries.splice(+d.blrm,1);blOpen=-1;blFocus='';rerender();return;}
   if(d.batch){batchLastChange=null;batchCopyPlan=null;const i=batch.indexOf(d.batch);if(i>=0)batch.splice(i,1);else batch.push(d.batch);rerender();return;}
-  const a=d.act,arg=d.arg;if(!a)return;if(a==='needsCheck'){runNeedsCheck();return;}if(a==='tour'){openTour();return;}if(a==='introToggle'){introOn=!introOn;writeLocal(INTRO_KEY,introOn?'on':'off');syncIntroBtn();toast(tr(introOn?T('인트로를 켰습니다','Intro on'):T('인트로를 껐습니다','Intro off')));return;}if(a==='animToggle'){animOn=!animOn;try{localStorage.setItem(ANIM_KEY,animOn?'on':'off');}catch(e){}animKey='';rerender();toast(tr(animOn?T('애니메이션을 켰습니다','Animations on'):T('애니메이션을 껐습니다','Animations off')));return;}if(a==='needsToggle'){needsOpen=!needsOpen;rerender();return;}if(a==='bundleGo'){bundleGo();return;}if(a==='bundleCancel'){bundleAsk=null;rerender();return;}if(a==='bundleAbove'){if(bundleAsk){bundleAsk.above=!bundleAsk.above;rerender();}return;}if(a==='sampleRun'){runSample();return;}if(a==='needsGoCheck'){selectPage('presetcheck');rerender();return;}if(a==='needsFixReq'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.kind==='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('필수 칸에 위 티어 부품이 달리지 않게 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items so required slots stop taking above-tier parts. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAuto'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>!x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('자동 티어끼리 생긴 문제를 고치려고 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items to fix problems among automatic tiers. Bots of those tiers can use better parts.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsFixAll'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size||!confirm(fmt(tr(T('{c}개 아이템의 티어를 옮깁니다.','Move the tier of {c} items.')),{c:ids.size})))return;needsFix(l);return;}if(a==='needsAll'||a==='needsOnly'||a==='needsCancel'){needsAnswer(a==='needsAll'?'all':a==='needsOnly'?'only':'cancel');return;}
+  const a=d.act,arg=d.arg;if(!a)return;if(a==='needsCheck'){runNeedsCheck();return;}if(a==='tour'){openTour();return;}if(a==='introToggle'){introOn=!introOn;writeLocal(INTRO_KEY,introOn?'on':'off');syncIntroBtn();toast(tr(introOn?T('인트로를 켰습니다','Intro on'):T('인트로를 껐습니다','Intro off')));return;}if(a==='animToggle'){animOn=!animOn;try{localStorage.setItem(ANIM_KEY,animOn?'on':'off');}catch(e){}animKey='';rerender();toast(tr(animOn?T('애니메이션을 켰습니다','Animations on'):T('애니메이션을 껐습니다','Animations off')));return;}if(a==='needsToggle'){needsOpen=!needsOpen;rerender();return;}if(a==='bundleGo'){bundleGo();return;}if(a==='bundleCancel'){bundleAsk=null;rerender();return;}if(a==='bundleAbove'){if(bundleAsk){bundleAsk.above=!bundleAsk.above;rerender();}return;}if(a==='sampleRun'){runSample();return;}if(a==='needsGoCheck'){selectPage('presetcheck');rerender();return;}if(a==='needsFixReq'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.kind==='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size)return;gAsk(fmt(tr(T('필수 칸에 위 티어 부품이 달리지 않게 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items so required slots stop taking above-tier parts. Bots of those tiers can use better parts.')),{c:ids.size}),()=>needsFix(l),{ok:tr(T('티어 정하기','Set tiers'))});return;}if(a==='needsFixAuto'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>!x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size)return;gAsk(fmt(tr(T('자동 티어끼리 생긴 문제를 고치려고 {c}개 아이템의 티어를 직접 정합니다. 그 티어 봇이 더 좋은 부품을 쓸 수 있게 됩니다.','Set the tier of {c} items to fix problems among automatic tiers. Bots of those tiers can use better parts.')),{c:ids.size}),()=>needsFix(l),{ok:tr(T('티어 정하기','Set tiers'))});return;}if(a==='needsFixAll'){const l=(needsCheck&&needsCheck.needs||[]).filter(x=>x.manual&&x.kind!=='required'&&(x.suggest||[]).length),ids=new Set(l.flatMap(x=>x.suggest.map(f=>f.id)));if(!ids.size)return;gAsk(fmt(tr(T('{c}개 아이템의 티어를 옮깁니다.','Move the tier of {c} items.')),{c:ids.size}),()=>needsFix(l),{ok:tr(T('티어 정하기','Set tiers'))});return;}if(a==='needsAll'||a==='needsOnly'||a==='needsCancel'){needsAnswer(a==='needsAll'?'all':a==='needsOnly'?'only':'cancel');return;}
   if(a==='save'){saveToServer();}
   else if(a==='revert'){clearTimeout(presetTimer);state=clone(saved);presetSyncNow();toast(u('revertedT'));rerender();} // 1.1.0: 편집 때 바로 따라 저장된 '내 프리셋'도 저장된 설정으로 되돌린다
   else if(a==='reroll'){seed++;refreshLive();}
@@ -4692,7 +4732,7 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
   else if(a==='ovrAll'){const q=ovrAsk;ovrAsk=null;if(q){writeSetting(commonPath(q.path.split('.').slice(2).join('.')),q.value);toast(tr(T('모든 맵 공통 값을 바꿨습니다(따로 설정한 맵은 그대로).','Changed the shared value for all maps (maps set separately keep theirs).')));}updateSavebar();rerender();}
   else if(a==='ovrCancel'){ovrAsk=null;rerender();}
   else if(a==='foldAll'||a==='foldNone'){document.querySelectorAll('#main details[data-fold]').forEach(d=>{d.open=a==='foldAll';writeLocal('gravity.fold.'+d.dataset.fold,d.open?'1':'0');});}
-  else if(a==='resetMap'){const m=mapById(mapSel);if(confirm(fmt(tr(T('{m}의 맵별 설정(방식·구역·카드별 값)을 모두 지우고 공통 값을 따르게 할까요?','Clear every per-map setting of {m} (style, zones, card values) and follow the shared values?')),{m:tr(m.name)}))){state.maps[m.id]=clone(DEFAULTS.maps[m.id]);presetTouched('maps');toast(fmt(tr(T('{m}을(를) 원본으로 되돌렸습니다','{m} reset')),{m:tr(m.name)}));rerender();}}
+  else if(a==='resetMap'){const m=mapById(mapSel);gAsk(fmt(tr(T('{m}의 맵별 설정(방식·구역·카드별 값)을 모두 지우고 공통 값을 따르게 할까요?','Clear every per-map setting of {m} (style, zones, card values) and follow the shared values?')),{m:tr(m.name)}),()=>{state.maps[m.id]=clone(DEFAULTS.maps[m.id]);presetTouched('maps');toast(fmt(tr(T('{m}을(를) 원본으로 되돌렸습니다','{m} reset')),{m:tr(m.name)}));rerender();},{ok:tr(T('되돌리기','Reset')),danger:true});}
   else if(a==='toEasy'){mode='easy';rerender();}
   else if(a==='normalize'){const o=get(arg),ks=Object.keys(o),sum=ks.reduce((s,k)=>s+o[k],0)||1;let acc=0;ks.forEach((k,i)=>{o[k]=i===ks.length-1?100-acc:Math.round(o[k]/sum*100);acc+=o[k];});rerender();}
   else if(a==='zonesReset'){const mid=tlPopKey==='panel|zones'?tlPopAnchor.mid:mapSel,view=zoneView(mid);state.maps[mid][view.key]||={};view.zones.forEach(z=>state.maps[mid][view.key][z.id]={on:!z.lair,w:z.w,wPmc:z.w,wScav:z.w});rerender();}
@@ -4732,7 +4772,7 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
   else if(a==='tcopyBot'){copyTierTo(tCopyTo,tierSel);}
   else if(a==='tcopyBotOld'){const src=state.tierData[tBot][tierSel],dst=state.tierData[tCopyTo][tierSel];if(tSec==='gen'){dst.gen=clone(src.gen);dst.chance=clone(src.chance);dst.mods=clone(src.mods);}else dst[tSec]=clone(src[tSec]||{});toast(fmt(tr(T('{b} T{t}에 복사했습니다','Copied to {b} T{t}')),{b:tableName(tCopyTo),t:tierSel+1}));rerender();}
   else if(a==='tresetTab'){const def=DEFAULTS.tierData[grpOf(tBot)][tierSel],d=state.tierData[tBot][tierSel];if(tSec==='gen'){d.gen=clone(def.gen);d.chance=clone(def.chance);d.mods=clone(def.mods);}else if(tSec==='attach')d.attach={};else d[tSec]=clone(def[tSec]);rerender();}
-  else if(a==='tierSave'){const n=prompt(tr(T('프리셋 이름','Preset name')),tr(T('내 장비','My loadout'))+' '+(customTierPresets.length+1));if(n){const id='tp'+Date.now()%100000;customTierPresets.push({id,name:n.slice(0,40),tiers:clone(state.gear.tiers),data:clone(state.tierData),gearSnap:pickKeys(state,GEAR_KEYS)});state.tierPreset=id;toast(tr(T('저장했습니다','Saved')));rerender();}}
+  else if(a==='tierSave'){gAskText(tr(T('프리셋 이름','Preset name')),tr(T('내 장비','My loadout'))+' '+(customTierPresets.length+1),n=>{const id='tp'+Date.now()%100000;customTierPresets.push({id,name:n.slice(0,40),tiers:clone(state.gear.tiers),data:clone(state.tierData),gearSnap:pickKeys(state,GEAR_KEYS)});state.tierPreset=id;toast(tr(T('저장했습니다','Saved')));rerender();});}
   else if(a==='tierExport'){tierExportJson();}
   else if(a==='tierImport'){pickJson('tier');}
   else if(a==='tierOverwrite'){const c=customTierPresets.find(x=>x.id===state.tierPreset);if(c){c.tiers=clone(state.gear.tiers);c.data=clone(state.tierData);c.gearSnap=pickKeys(state,GEAR_KEYS);toast(fmt(tr(T('"{p}"에 덮어썼습니다','Overwrote "{p}"')),{p:c.name}));libSync();}}
@@ -4752,13 +4792,13 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
       toast(j.ok?(j.inRaid?tr(T('넣기 요청함: 5초 안에 '+(j.map||'')+'에 나옵니다','Queued: spawns on '+(j.map||'')+' within 5 s')):tr(T('넣기 요청함: 레이드 중이 아닙니다. 1분 안에 레이드를 시작하면 그때 나옵니다','Queued: not in a raid; spawns if a raid starts within 1 minute'))):(j.error||'?'));}).catch(e=>toast(e.message));}
   else if(a==='devJson'&&serverMeta){fetch('api/dev/plan?map='+encodeURIComponent(devMap)).then(r=>r.json()).then(j=>{devJson=JSON.stringify(j,null,1);rerender();}).catch(e=>toast(e.message));}
   else if(a==='devJson'){const m=mapById(devMap),p=plan(m);devJson=JSON.stringify({map:m.id,raidMinutes:p.raid,style:state.maps[m.id].style,start:p.start,waves:p.waves.map(w=>({time:Math.round(w.t*60),min:w.min,max:w.max}))},null,1);rerender();}
-  else if(a==='devReset'){if(confirm(tr(T('모든 설정을 기본값으로 되돌릴까요? (저장 전까지는 되돌리기 가능)','Reset all settings to defaults? (Revert works until you save)')))){state=clone(DEFAULTS);rerender();}}
+  else if(a==='devReset'){gAsk(tr(T('모든 설정을 기본값으로 되돌릴까요? (저장 전까지는 되돌리기 가능)','Reset all settings to defaults? (Revert works until you save)')),()=>{state=clone(DEFAULTS);rerender();},{ok:tr(T('기본값으로','Reset')),danger:true});}
   else if(a==='applyPreset')applyPreset(arg);
   else if(a==='dupPreset'||a==='newPreset'){const base=a==='dupPreset'?snapOf(PRESETS.find(x=>x.id===arg)):clone(state);
     const id='my'+(customPresets.length+1)+'_'+Date.now()%1000,name=a==='dupPreset'?presetName(arg)+' '+tr(T('사본','copy')):tr(T('내 레이드','My raid'))+' '+(customPresets.length+1);
     customPresets.push({id,name,snap:pickKeys(base,RAID_KEYS)});toast(fmt(tr(T('만들었습니다: {n}','Created: {n}')),{n:name}));rerender();}
-  else if(a==='renamePreset'){const p=customPresets.find(x=>x.id===arg);const n=prompt(tr(T('새 이름','New name')),showName(p.name));if(n){p.name=n.slice(0,40);rerender();}}
-  else if(a==='delPreset'){const c=customPresets.find(x=>x.id===arg);if(c&&confirm(fmt(tr(T('"{n}" 프리셋을 지울까요?','Delete preset "{n}"?')),{n:c.name}))){customPresets=customPresets.filter(x=>x.id!==arg);if(state.preset===arg)applyPreset('default');delDone(c.name);rerender();}}
+  else if(a==='renamePreset'){const p=customPresets.find(x=>x.id===arg);gAskText(tr(T('새 이름','New name')),showName(p.name),n=>{p.name=n.slice(0,40);rerender();});}
+  else if(a==='delPreset'){const c=customPresets.find(x=>x.id===arg);if(c)gAsk(fmt(tr(T('"{n}" 프리셋을 지울까요?','Delete preset "{n}"?')),{n:c.name}),()=>{customPresets=customPresets.filter(x=>x.id!==arg);if(state.preset===arg)applyPreset('default');delDone(c.name);rerender();},{ok:tr(T('지우기','Delete')),danger:true});}
   else if(a==='exportPreset'){const p=customPresets.find(x=>x.id===arg);downloadJson({format:'gravity-raid-preset',version:1,name:p.name,exportedAt:new Date().toISOString(),settings:p.snap},`Gravity-raid-${safeName(p.name)}.json`);toast(fmt(tr(T('{f} 파일로 내보냈습니다','Exported {f}')),{f:lastDownload.name}));}
   else if(a==='exportCurrent'){const n=presetName(state.preset)+' + '+gearPresetName(state.tierPreset);downloadJson({format:'gravity-preset',version:3,name:n,exportedAt:new Date().toISOString(),settings:state,loadoutPresets:customTierPresets,raidPresets:customPresets,spawnPresets:customSpawnPresets},`Gravity-backup-${safeName(n)}.json`);toast(fmt(tr(T('{f} 파일로 내보냈습니다','Exported {f}')),{f:lastDownload.name}));}
   else if(a==='importPreset'){pickJson('preset');}
@@ -5189,7 +5229,7 @@ async function saveToServer(){
     const post=force=>fetch('api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(stateRev==null?{state}:force?{state,rev:stateRev,force:true}:{state,rev:stateRev})});
     let r=await post(false),j=await r.json();
     if(r.status===409&&j&&j.conflict){
-      if(!confirm(tr(T('다른 창(또는 게임에서 가져온 AppleTree 세트)이 이 화면을 연 뒤 먼저 저장했습니다.\n\n확인: 지금 화면 값으로 덮어 저장\n취소: 저장하지 않음(새로고침하면 서버 값을 불러옵니다)','Another window (or an AppleTree set imported from the game) saved after this page was opened.\n\nOK: overwrite with this page\nCancel: do not save (reload to get the server values)')))){toast(tr(T('저장하지 않았습니다 — 다른 창에서 먼저 저장했습니다. 새로고침(F5)하면 서버 값을 불러옵니다.','Not saved: another window saved first. Reload (F5) to get the server values.')));return;}
+      if(!(await new Promise(r=>gAsk(tr(T('다른 창(또는 게임에서 가져온 AppleTree 세트)이 이 화면을 연 뒤 먼저 저장했습니다. 지금 화면 값으로 덮어 저장할까요?\n저장하지 않으면 새로고침(F5) 때 서버 값을 불러옵니다.','Another window (or an AppleTree set imported from the game) saved after this page was opened. Overwrite it with this page?\nIf you don’t save, reload (F5) to get the server values.')),()=>r(true),{ok:tr(T('덮어 저장','Overwrite')),cancel:tr(T('저장 안 함','Don’t save')),onNo:()=>r(false)})))){toast(tr(T('저장하지 않았습니다 — 다른 창에서 먼저 저장했습니다. 새로고침(F5)하면 서버 값을 불러옵니다.','Not saved: another window saved first. Reload (F5) to get the server values.')));return;}
       r=await post(true);j=await r.json();
     }
     if(!r.ok||!j.ok){if(j.login)needLogin(j.login);toast(tr(T('저장 실패: ','Save failed: '))+(j.error||r.status));return;}
