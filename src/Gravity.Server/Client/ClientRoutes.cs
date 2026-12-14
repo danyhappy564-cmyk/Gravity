@@ -49,6 +49,11 @@ public class ClientRoutes : StaticRouter
     public const string RaidPath = "/gravity-client/raid";
     public const string ReportPath = "/gravity-client/report";
     public const string PollPath = "/gravity-client/poll";
+    /// <summary>
+    /// 레이드 중 5초마다 묻는 poll의 같은 주소 — SPT 서버 창 요청 기록은 "/health"로 시작하는 주소를 적지 않으므로 창이 도배되지 않는다.
+    /// 새 클라는 이 주소를 쓰고, 옛 주소(PollPath)도 계속 받는다.
+    /// </summary>
+    public const string QuietPollPath = "/health/gravity-client/poll";
     /// <summary>1.1.7 #108: 이번 레이드 봇 야투경 유지 표시 전체(봇 프로필 id → "d"·"n"·"dn").</summary>
     public const string NvgPath = "/gravity-client/nvg";
 
@@ -57,6 +62,13 @@ public class ClientRoutes : StaticRouter
     public ClientRoutes(JsonUtil jsonUtil, HttpResponseUtil httpResponseUtil) : base(jsonUtil, Routes(httpResponseUtil)) { }
 
     internal static JsonNode? ToWire<T>(T value) => JsonSerializer.SerializeToNode(value, Wire);
+
+    private static JsonNode? Poll(RaidRequestData info)
+    {
+        var rt = GravityRuntime.Instance;
+        var cmds = rt is null ? [] : DevCommands.Drain(info.MapId, rt.CurrentBase?.Invoke(info.MapId), rt.Store.Current, rt.Detect.Ruaf, rt.Note);
+        return ToWire(new DevPollResponse(cmds));
+    }
 
     private static List<RouteAction> Routes(HttpResponseUtil http) =>
     [
@@ -74,12 +86,8 @@ public class ClientRoutes : StaticRouter
             return ValueTask.FromResult(http.NoBody(ToWire(res)));
         }),
         // 1.1.0 '지금 넣어 보기': 레이드 중 클라가 몇 초마다 묻는다. 쌓인 명령을 이 맵 기준으로 만들어 준다.
-        new RouteAction<RaidRequestData>(PollPath, (url, info, sessionId, output, token) =>
-        {
-            var rt = GravityRuntime.Instance;
-            var cmds = rt is null ? [] : DevCommands.Drain(info.MapId, rt.CurrentBase?.Invoke(info.MapId), rt.Store.Current, rt.Detect.Ruaf, rt.Note);
-            return ValueTask.FromResult(http.NoBody(ToWire(new DevPollResponse(cmds))));
-        }),
+        new RouteAction<RaidRequestData>(PollPath, (url, info, sessionId, output, token) => ValueTask.FromResult(http.NoBody(Poll(info)))),
+        new RouteAction<RaidRequestData>(QuietPollPath, (url, info, sessionId, output, token) => ValueTask.FromResult(http.NoBody(Poll(info)))),
         new RouteAction<RaidRequestData>(NvgPath, (url, info, sessionId, output, token) =>
         {
             var flags = new JsonObject();

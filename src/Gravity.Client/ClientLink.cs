@@ -18,11 +18,40 @@ namespace Gravity.Client
         public const string RaidPath = "/gravity-client/raid";
         public const string ReportPath = "/gravity-client/report";
         public const string PollPath = "/gravity-client/poll";
+        /// <summary>같은 poll — SPT 서버 창 요청 기록은 "/health"로 시작하는 주소를 적지 않아 레이드 중 5초마다 도배되지 않는다.</summary>
+        public const string QuietPollPath = "/health/gravity-client/poll";
         public const string NvgPath = "/gravity-client/nvg";
+
+        /// <summary>
+        /// 되풀이 요청용: SPT RequestHandler.PostJsonAsync는 부를 때마다 BepInEx 콘솔에 [REQUEST]·[REQUEST SUCCESSFUL] 두 줄을 찍는다.
+        /// 5.0은 같은 전송 객체(RequestHandler.HttpClient — 세션·압축·재시도 같음)로 직접 보내 그 두 줄만 뺀다. 4.1 빌드는 원래대로.
+        /// </summary>
+        internal static async Task<string> QuietPostAsync(string path, string json)
+        {
+#if SPT5
+            var data = await RequestHandler.HttpClient.PostAsync(path, System.Text.Encoding.UTF8.GetBytes(json)).ConfigureAwait(false);
+            return System.Text.Encoding.UTF8.GetString(data);
+#else
+            return await RequestHandler.PostJsonAsync(path, json).ConfigureAwait(false);
+#endif
+        }
+
+        /// <summary>조용한 주소가 없는 옛 서버면 한 번 실패한 뒤 옛 주소로 돌아간다.</summary>
+        private static volatile bool _quietPollFailed;
 
         /// <summary>1.1.0 '지금 넣어 보기' 명령 묻기(옛 서버는 경로가 없어 실패 → 경고 없이 null).</summary>
         public static async Task<DevPollResponse?> PollAsync(string mapId)
         {
+            if (!_quietPollFailed)
+            {
+                try
+                {
+                    var q = await QuietPostAsync(QuietPollPath, RaidBody(mapId)).ConfigureAwait(false);
+                    if (!string.IsNullOrWhiteSpace(q)) return Deserialize<DevPollResponse>(q);
+                }
+                catch { /* 옛 서버: 아래 옛 주소로 */ }
+                _quietPollFailed = true;
+            }
             try
             {
                 var json = await RequestHandler.PostJsonAsync(PollPath, RaidBody(mapId)).ConfigureAwait(false);
