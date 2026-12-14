@@ -4887,7 +4887,9 @@ let libReady=false,libSaved='',libBusy=false,libLoadErr='';
 const libObj=()=>({raid:customPresets,gear:customTierPresets,spawn:customSpawnPresets});
 function libSync(){if(!serverMeta||!libReady||libBusy)return;const j=JSON.stringify(libObj());if(j===libSaved)return;libBusy=true;
   const done=(ok,err)=>{libBusy=false;if(ok){libSaved=j;if(delToast){toast(fmt(tr(T('"{n}" 프리셋을 지웠습니다(서버에 저장됨).','Deleted "{n}" (saved on the server).')),{n:delToast}));delToast=null;}}else toast(tr(T('프리셋 저장 실패(다음 변경 때 다시 저장): ','Preset save failed (will retry on next change): '))+err);if(ok)libSync();};
-  fetch('api/library',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({library:JSON.parse(j)})}).then(r=>r.json()).then(x=>{if(x.login)needLogin(x.login);done(!!x.ok,x.error||'');}).catch(e=>done(false,e.message));}
+  // 값을 바꿀 때마다 도는 자동 저장 — "/health/gravity/…"로 보내 SPT 서버 창에 줄이 쌓이지 않게(옛 서버면 404 → 보통 주소로 다시)
+  const init={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({library:JSON.parse(j)})};
+  fetch('/health/gravity/api/library',init).catch(()=>null).then(r=>!r||r.status===404?fetch('api/library',init):r).then(r=>r.json()).then(x=>{if(x.login)needLogin(x.login);done(!!x.ok,x.error||'');}).catch(e=>done(false,e.message));}
 document.addEventListener('click',e=>{
   // 1.1.0: 설정 창이 다시 그려져 누른 칸이 문서에서 떨어져 나간 클릭(직접 입력칸 등)은 바깥 클릭이 아님 — 미궁·파르티잔 트리거 창이 닫히며 값이 안 바뀌던 것.
   if(e.target.isConnected&&!e.target.closest('#tlpop')&&!(e.target.closest&&e.target.closest('[data-pop]')))closePop();
