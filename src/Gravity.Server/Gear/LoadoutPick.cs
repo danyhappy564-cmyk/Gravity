@@ -28,6 +28,9 @@ public interface ILoadoutLookup
 public static class LoadoutPick
 {
     internal static readonly HashSet<string> WeaponSlots = new(StringComparer.Ordinal) { "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster" };
+    /// <summary>막힘 검사 — 세트의 예외 목록(AllowBlocked)에 든 아이템은 그 세트에서만 통과.</summary>
+    private static bool Bl(LoadoutSet set, ILoadoutLookup lk, string tpl, string roleId, int tier) =>
+        !set.AllowBlocked.Contains(tpl) && lk.Blocked(tpl, roleId, tier);
     internal static bool IsAmmoSlot(string? slotId) => slotId is "cartridges" || (slotId?.StartsWith("patron_in_weapon", StringComparison.Ordinal) ?? false) || (slotId?.StartsWith("camora_", StringComparison.Ordinal) ?? false);
 
     /// <summary>
@@ -41,7 +44,7 @@ public static class LoadoutPick
         {
             if (s.Root is not { } root) continue;
             if (!lk.Exists(root.Tpl)) p.Add("missing:" + root.Tpl);
-            else if (lk.Blocked(root.Tpl, roleId, tier)) p.Add("blocked:" + root.Tpl);
+            else if (Bl(set, lk, root.Tpl, roleId, tier)) p.Add("blocked:" + root.Tpl);
             else if (!lk.FitsSlot(slot, root.Tpl)) p.Add("slot:" + root.Tpl);
         }
         foreach (var t in new[] { set.Body, set.Feet })
@@ -112,7 +115,7 @@ public static class LoadoutPick
                 {
                     if (it.ParentId == null || dropped.Contains(it.ParentId)) { dropped.Add(it.Id); continue; }
                     if (!tplOf.TryGetValue(it.ParentId, out var parentTpl)) { next.Add(it); continue; }
-                    bool ok = lk.Exists(it.Tpl) && !lk.Blocked(it.Tpl, roleId, tier)
+                    bool ok = lk.Exists(it.Tpl) && !Bl(set, lk, it.Tpl, roleId, tier)
                         && (it.InGrid || it.SlotId == null || lk.Allowed(parentTpl, it.SlotId, it.Tpl));
                     if (!ok) { dropped.Add(it.Id); if (!IsAmmoSlot(it.SlotId)) notes.Add("dropped:" + it.Tpl); continue; }
                     tplOf[it.Id] = it.Tpl;
@@ -126,17 +129,17 @@ public static class LoadoutPick
         var c = set.Contents;
         var ammo = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (slot, tpl) in c.Ammo)
-            if (WeaponTpl(slots, slot) is { } w && lk.Exists(tpl) && !lk.Blocked(tpl, roleId, tier) && lk.CaliberOf(w) is { } cal && cal == lk.CaliberOf(tpl)) ammo[slot] = tpl;
+            if (WeaponTpl(slots, slot) is { } w && lk.Exists(tpl) && !Bl(set, lk, tpl, roleId, tier) && lk.CaliberOf(w) is { } cal && cal == lk.CaliberOf(tpl)) ammo[slot] = tpl;
             else notes.Add("dropped:" + tpl);
         var mags = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (slot, tpl) in c.Mags)
-            if (WeaponTpl(slots, slot) is { } w && lk.Exists(tpl) && !lk.Blocked(tpl, roleId, tier) && lk.Allowed(w, "mod_magazine", tpl)) mags[slot] = tpl;
+            if (WeaponTpl(slots, slot) is { } w && lk.Exists(tpl) && !Bl(set, lk, tpl, roleId, tier) && lk.Allowed(w, "mod_magazine", tpl)) mags[slot] = tpl;
             else notes.Add("dropped:" + tpl);
         List<(string, double)> Keep(IReadOnlyList<(string Tpl, double W)> l, Func<string, bool> kind)
         {
             var o = new List<(string, double)>();
             foreach (var (t, w) in l)
-                if (lk.Exists(t) && kind(t) && !lk.Blocked(t, roleId, tier)) o.Add((t, w)); else notes.Add("dropped:" + t);
+                if (lk.Exists(t) && kind(t) && !Bl(set, lk, t, roleId, tier)) o.Add((t, w)); else notes.Add("dropped:" + t);
             return o;
         }
         var contents = new LoadoutContents(ammo, mags, Keep(c.Meds, lk.IsMed), Keep(c.Grenades, lk.IsGrenade));
