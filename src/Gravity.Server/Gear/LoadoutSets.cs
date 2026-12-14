@@ -39,6 +39,9 @@ public sealed record LoadoutContents(IReadOnlyDictionary<string, string> Ammo, I
 public sealed record LoadoutSet(string Id, string Name, string Side, IReadOnlyDictionary<string, LoadoutSlot> Slots,
     string? Body, string? Feet, LoadoutContents Contents)
 {
+    /// <summary>이 세트에서만 블랙리스트(막힘)를 넘기는 아이템(AppleTree에서 "예외로 쓰기"를 고른 것). 다른 세트는 그대로 막힌다.</summary>
+    public IReadOnlySet<string> AllowBlocked { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>
     /// 후보가 있는 칸마다 가중치로 하나를 골라 후보 없는 세트로 만든다(봇 하나당 한 번). 없는 아이템이 든 후보는 뺀다.
     /// 후보가 하나도 없으면 같은 세트를 그대로 돌려준다.
@@ -156,7 +159,11 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
         string? body = null, feet = null;
         if (o["clothes"] is JsonObject co) { body = Str(co["body"]); feet = Str(co["feet"]); }
         var contents = o["contents"] is JsonObject cn ? ParseContents(cn) : LoadoutContents.AutoDetect;
-        return new LoadoutSet(id, name, side, slots, body, feet, contents);
+        var allow = new HashSet<string>(StringComparer.Ordinal);
+        if (o["allowBlocked"] is JsonArray ab)
+            foreach (var x in ab.Take(MaxItems))
+                if (Str(x) is { } t && SPTarkov.Server.Core.Models.Common.MongoId.IsValidMongoId(t)) allow.Add(t);
+        return new LoadoutSet(id, name, side, slots, body, feet, contents) { AllowBlocked = allow };
     }
 
     private static LoadoutContents ParseContents(JsonObject c)

@@ -5230,7 +5230,7 @@ const GEAR_NOTE={
  gearpresets:{applied:T('장비 메뉴 값을 한꺼번에 바꾸며 다음 레이드부터 적용됩니다.','Switches Loadout menu values together, applied from the next raid.'),pending:T('없음','None')}
 };
 function blFetch(){if(!serverMeta)return;fetch('api/items?q='+encodeURIComponent(blSearch)+'&cat='+encodeURIComponent(blCat)).then(r=>r.json()).then(j=>{BLSRV=(j.items||[]).map(x=>[x.id,(x.ko||x.en)+'|'+(x.en||x.ko),x.cat,x.mod?'mod':'']);BLSRV.forEach(x=>BLNAMES[x[0]]=x[1]);if(page==='blacklist')rerender();}).catch(()=>{});}
-function blName(id){if(BLNAMES[id]||!serverMeta||blAsked[id])return;blAsked[id]=1;fetch('api/items?q='+encodeURIComponent(id)+'&cat=all').then(r=>r.json()).then(j=>{(j.items||[]).forEach(x=>BLNAMES[x.id]=(x.ko||x.en)+'|'+(x.en||x.ko));if(page==='blacklist'||page==='gearpresets')rerender();}).catch(()=>{});}
+function blName(id){if(BLNAMES[id]||!serverMeta||blAsked[id])return;blAsked[id]=1;(async()=>{const u='api/items?q='+encodeURIComponent(id)+'&cat=all';let r=await fetch('/health/gravity/'+u).catch(()=>null);if(!r||r.status===404)r=await fetch(u);return r;})().then(r=>r.json()).then(j=>{(j.items||[]).forEach(x=>BLNAMES[x.id]=(x.ko||x.en)+'|'+(x.en||x.ko));if(page==='blacklist'||page==='gearpresets')rerender();}).catch(()=>{});}
 /** 2.0.0: 모드가 없으면 게임 기본 봇으로 넣는 팩션(이름 뒤 "게임 기본"). facOn = 모드가 있거나 기본 팩션 스위치가 켜짐. */
 function facNative(id){return !facInst(id);}
 function facOn(id){return facInst(id)||!!(state.factions&&state.factions[id]&&state.factions[id].native);}
