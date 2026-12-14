@@ -23,6 +23,8 @@ public interface ILoadoutLookup
     bool Conflicts(string a, string b) => false;
     /// <summary>이 아이템이 그 장비 칸을 막는지(BlocksHeadwear 등).</summary>
     bool BlocksSlot(string tpl, string slot) => false;
+    /// <summary>Whether the parent's slot is required (weapon pistol grip etc.).</summary>
+    bool RequiredSlot(string parentTpl, string slotId) => false;
 }
 
 public static class LoadoutPick
@@ -118,7 +120,18 @@ public static class LoadoutPick
                     bool ok = lk.Exists(it.Tpl) && !Bl(set, lk, it.Tpl, roleId, tier)
                         && (it.InGrid || it.SlotId == null || lk.Allowed(parentTpl, it.SlotId, it.Tpl));
                     // AppleTree 7th feedback: parts the game marks as conflicting (ConflictingItems) cannot share one tree — keep the first
-                    if (ok && !it.InGrid && kept.Any(k2 => !k2.InGrid && lk.Conflicts(k2.Tpl, it.Tpl))) ok = false;
+                    // If the newcomer sits in a required slot (AS VAL pistol grip) and none of the clashing parts do, drop those instead
+                    if (ok && !it.InGrid && kept.Where(k2 => !k2.InGrid && lk.Conflicts(k2.Tpl, it.Tpl)).ToList() is { Count: > 0 } clash)
+                    {
+                        bool Req(LoadoutItem x) => x.ParentId != null && x.SlotId != null && tplOf.TryGetValue(x.ParentId, out var pt) && lk.RequiredSlot(pt, x.SlotId);
+                        if (it.SlotId != null && lk.RequiredSlot(parentTpl, it.SlotId) && !clash.Any(x => x == root || Req(x)))
+                        {
+                            var gone = new HashSet<string>(clash.Select(x => x.Id), StringComparer.Ordinal);
+                            for (bool grew = true; grew;) { grew = false; foreach (var x in kept) if (x.ParentId != null && gone.Contains(x.ParentId) && gone.Add(x.Id)) grew = true; }
+                            foreach (var x in kept.Where(x => gone.Contains(x.Id)).ToList()) { kept.Remove(x); tplOf.Remove(x.Id); dropped.Add(x.Id); if (!IsAmmoSlot(x.SlotId)) notes.Add("dropped:" + x.Tpl); }
+                        }
+                        else ok = false;
+                    }
                     if (!ok) { dropped.Add(it.Id); if (!IsAmmoSlot(it.SlotId)) notes.Add("dropped:" + it.Tpl); continue; }
                     tplOf[it.Id] = it.Tpl;
                     kept.Add(it);
@@ -222,6 +235,8 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
         MongoId.IsValidMongoId(a) && MongoId.IsValidMongoId(b)
         && (Wear(a)?.Conflicts.Contains(new MongoId(b)) == true || Wear(b)?.Conflicts.Contains(new MongoId(a)) == true);
     public bool BlocksSlot(string tpl, string slot) => Wear(tpl)?.Blocks(slot) == true;
+    public bool RequiredSlot(string parentTpl, string slotId) =>
+        T(parentTpl)?.Properties?.Slots?.FirstOrDefault(s => s is not null && string.Equals(s.Name, slotId, StringComparison.Ordinal))?.Required == true;
 
     public bool Blocked(string tpl, string roleId, int tier)
     {
