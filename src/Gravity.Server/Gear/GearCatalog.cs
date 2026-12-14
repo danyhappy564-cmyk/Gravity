@@ -16,6 +16,8 @@ public static class GearCatalog
         ("5447b5f14bdc2d61278b4567", "ar"), ("5447b5fc4bdc2d87278b4567", "carbine"),
         ("5447b5e04bdc2d62278b4567", "smg"), ("5447bed64bdc2d97278b4568", "lmg"),
         ("5447b6194bdc2d67278b4567", "dmr"), ("5447b6254bdc2dc3278b4568", "sniper"),
+        // 리볼버(617f1ef5…) 아래에 권총·유탄 발사기(MSGL)·산탄총(MTs-255)이 함께 있다 — 게임 권총 칸은 RevolverPistol만 받으므로 자식 클래스를 먼저 본다
+        ("6ae86460737688abd408632b", "launcher"), ("6ae8645fe91febd4b008632a", "shotgun"),
         ("5447b6094bdc2dc3278b4567", "shotgun"), ("5447b5cf4bdc2d65278b4567", "holster"),
         ("617f1ef5e8b54b0998387733", "holster"), ("5447bedf4bdc2d87278b4568", "launcher"),
         ("67446d4f04141c10630604e7", "launcher"), ("5447e1d04bdc2dff2f8b4567", "scabbard")
