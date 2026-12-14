@@ -49,15 +49,25 @@ public class GravityWeb : IHttpListener
     public bool CanHandle(HttpContext context)
     {
         var p = context.Request.Path.Value ?? "";
-        return p.Equals(Prefix, StringComparison.OrdinalIgnoreCase) || p.StartsWith(Prefix + "/", StringComparison.OrdinalIgnoreCase);
+        return p.Equals(Prefix, StringComparison.OrdinalIgnoreCase) || p.StartsWith(Prefix + "/", StringComparison.OrdinalIgnoreCase)
+            || p.StartsWith(QuietPrefix + "/", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// 페이지가 몇 초마다 부르는 호출(연결 확인·애드온 진행 읽기)용 같은 주소 — SPT 서버 창의 요청 기록(SptLoggerMiddleware)은
+    /// "/health"로 시작하는 주소를 적지 않으므로 창이 도배되지 않는다. 처리는 "/gravity/…"와 똑같다.
+    /// </summary>
+    public const string QuietPrefix = "/health" + Prefix;
+
+    internal static string Unquiet(string path) =>
+        path.StartsWith(QuietPrefix + "/", StringComparison.OrdinalIgnoreCase) ? path["/health".Length..] : path;
 
     public async Task HandleAsync(MongoId sessionId, HttpContext context, CancellationToken cancellationToken = default)
     {
         var req = context.Request;
         var res = context.Response;
         res.Headers.CacheControl = "no-store";
-        var path = req.Path.Value ?? "";
+        var path = Unquiet(req.Path.Value ?? "");
         try
         {
             if (path.Equals(Prefix, StringComparison.OrdinalIgnoreCase)) { res.Redirect(Prefix + "/"); return; }

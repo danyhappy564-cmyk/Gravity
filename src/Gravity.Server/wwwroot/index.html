@@ -3589,7 +3589,8 @@ const GravityHost={
   /** 같은 값 두 화면: 봇이 쓰는 개수·확률 표 키(전용 표가 켜졌으면 그 봇, 아니면 묶음)와 이름, Gravity 슬라이더 그대로(data-p로 페이지가 저장·표시). */
   tableKey:r=>state.tierOwn&&state.tierOwn[r]?r:grpOf(r),tableName:k=>tableName(k),slider:(p,label,t,o)=>slider(p,label,t||'',o||{}),
   /** 애드온 API: GravityHost.api('appletree','profiles') / api('appletree','check',{set}) → JSON(실패면 {error}). */
-  async api(id,path,body){try{const r=await fetch(`addon/${id}/api/${path}`,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok&&!j.error)j.error='HTTP '+r.status;if(j&&j.login)needLogin(j.login);return j;}catch(e){return {error:String(e.message||e)};}}
+  /** opt.quiet: 몇 초마다 부르는 읽기용 — "/health/gravity/…" 같은 주소라 SPT 서버 창 요청 기록에 안 찍힘(옛 서버면 404 → 보통 주소로 다시). */
+  async api(id,path,body,opt){try{const init=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};let r=opt&&opt.quiet?await fetch(`/health/gravity/addon/${id}/api/${path}`,init).catch(()=>null):null;if(!r||r.status===404)r=await fetch(`addon/${id}/api/${path}`,init);const j=await r.json().catch(()=>({}));if(!r.ok&&!j.error)j.error='HTTP '+r.status;if(j&&j.login)needLogin(j.login);return j;}catch(e){return {error:String(e.message||e)};}}
 };
 try{window.GravityHost=GravityHost;}catch(_){}
 P.gearpresets={desc:T('T1~T7 값, 봇별 아이템 표, 봇별 장비·무기 구성·모드 아이템 설정을 묶어 저장하고 바꿔 씁니다. 레이드 설정은 건드리지 않습니다.','Save and switch tiers, editor tables, per-bot gear, weapon build and mod item settings. Raid settings are untouched.'),render(){
@@ -5525,7 +5526,7 @@ async function boot(){
 let clientPolling=false;
 async function pollClientLink(){
   if(clientPolling||!serverMeta||clientLink()==='ok'||document.hidden)return;clientPolling=true;
-  try{const r=await fetch('api/meta');if(r.ok){const m=await r.json(),before=clientLink();if(m&&m.client){serverMeta.client=m.client;if(clientLink()!==before)rerender();}}}catch(_){}finally{clientPolling=false;}
+  try{let r=await fetch('/health/gravity/api/meta').catch(()=>null);if(!r||r.status===404)r=await fetch('api/meta');if(r.ok){const m=await r.json(),before=clientLink();if(m&&m.client){serverMeta.client=m.client;if(clientLink()!==before)rerender();}}}catch(_){}finally{clientPolling=false;}
 }
 /** 상한 자동 맞춤 맵: 서버는 maps.<id>.cap만 읽으므로 저장 직전에 자동값을 그 칸에 써 둔다. */
 function syncAutoCaps(){MAPS.forEach(m=>{const o=state.maps[m.id];if(o&&o.capAuto){const v=autoCapOf(m);o.capOn=true;o.cap=v;}});}
