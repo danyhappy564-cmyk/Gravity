@@ -93,16 +93,18 @@ public static class GearRuntime
     [ThreadStatic] internal static int? PmcLevel;
     /// <summary>AppleTree 세트: 이번 봇에 입힌 세트(필터 후처리에서 넣고 봇 생성이 끝나면 비움). 전리품(약·수류탄) 고르기와 예시 봇 표시가 씀.</summary>
     [ThreadStatic] internal static LoadoutSet? CurrentSet;
-    private static (Gravity.Core.GearSettings? G, GearItems? I, GearLoadoutLookup? L) _lk;
+    // One reference swap (not a 3-field struct) so threads generating bots at once never read a half-written cache entry
+    private sealed record LookupCache(Gravity.Core.GearSettings G, GearItems I, GearLoadoutLookup L);
+    private static volatile LookupCache? _lk;
     /// <summary>세트 조회(설정·아이템 표가 같으면 다시 씀 — 블랙리스트 캐시 유지).</summary>
     public static GearLoadoutLookup? LoadoutLookup(Gravity.Core.GearSettings g)
     {
         var c = _lk;
-        if (ReferenceEquals(c.G, g) && ReferenceEquals(c.I, Items) && c.L != null) return c.L;
+        if (c != null && ReferenceEquals(c.G, g) && ReferenceEquals(c.I, Items)) return c.L;
         if (Templates is not { } t) return null;
         var cust = CustomizationIds;
         var l = new GearLoadoutLookup(g, Items, t, cust == null ? null : id => cust.Contains(new MongoId(id)));
-        _lk = (g, Items, l);
+        _lk = new LookupCache(g, Items, l);
         return l;
     }
     /// <summary>세트를 골라 템플릿에 입힌다(설정이 꺼져 있으면 아무것도 안 함). tier null = 장비 적용이 꺼진 역할.</summary>
@@ -525,6 +527,9 @@ public class GearBotPatch : AbstractPatch
             // AppleTree 세트: 조끼·가방·벨트 등 격자 안 물건을 저장한 칸 위치 그대로(봇이 그 칸에 세트와 같은 물건을 입었을 때만). 예비 탄창 자르기 뒤라 세트 탄창은 그대로.
             if (worn != null && GearRuntime.Templates is { } gt && __result.Inventory.Equipment?.ToString() is { Length: > 0 } eqId)
             {
+                // SPT forces a side armband on PMCs after the set was applied (pmc.json forceArmband) — put the set armband back
+                if (LoadoutApply.KeepSetArmband(worn, __result.Inventory.Items, eqId, () => new MongoId()) && GearRuntime.LogBots)
+                    Gravity.Core.DiagLog.GearLine($"AppleTree armband {worn.Name}: set armband kept");
                 var (placed, dropped) = LoadoutGrid.Place(worn, __result.Inventory.Items, eqId,
                     t => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties is { } p ? (Math.Max(1, p.Width), Math.Max(1, p.Height)) : null,
                     (t, n) => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids?.FirstOrDefault(x => x?.Name == n) is { Properties: { } gp }

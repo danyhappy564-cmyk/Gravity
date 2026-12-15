@@ -222,7 +222,8 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
     /// <summary>옷은 의상 표에서(12-13 전수조사: 아이템 표에서 찾아 옷 든 세트가 늘 건너뛰어지던 것). 의상 표를 못 받았으면 막지 않는다.</summary>
     public bool ClothingExists(string id) => MongoId.IsValidMongoId(id) && (clothing?.Invoke(id) ?? true);
     private const string MedsParent = "543be5664bdc2dd4348b4569", GrenadeParent = "543be6564bdc2df4348b4568";
-    private readonly Dictionary<string, HashSet<string>> _black = new(StringComparer.Ordinal);
+    // Bot waves are generated on several threads at once — a plain Dictionary here got corrupted and dropped sets from some bots
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, HashSet<string>> _black = new(StringComparer.Ordinal);
 
     private TemplateItem? T(string tpl) => MongoId.IsValidMongoId(tpl) && tpls.TryGetValue(new MongoId(tpl), out var t) ? t : null;
     public bool Exists(string tpl) => T(tpl) != null;
@@ -240,9 +241,8 @@ public sealed class GearLoadoutLookup(Gravity.Core.GearSettings g, GearItems ite
 
     public bool Blocked(string tpl, string roleId, int tier)
     {
-        var key = roleId + "|" + tier;
-        if (!_black.TryGetValue(key, out var set))
-            _black[key] = set = GearApply.BlackFor(g, new GearPick(roleId, Gravity.Core.GearDefaults.GroupOf(roleId), Math.Clamp(tier, 0, 6), roleId is "usec" or "bear"));
+        var set = _black.GetOrAdd(roleId + "|" + tier, _ =>
+            GearApply.BlackFor(g, new GearPick(roleId, Gravity.Core.GearDefaults.GroupOf(roleId), Math.Clamp(tier, 0, 6), roleId is "usec" or "bear")));
         if (set.Contains(tpl)) return true;
         return items.Info.TryGetValue(tpl, out var info) && info.Mod && (!g.ModsOn || g.ModDisabled(info));
     }

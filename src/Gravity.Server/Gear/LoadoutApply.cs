@@ -10,6 +10,29 @@ namespace Gravity.Gear;
 /// </summary>
 public static class LoadoutApply
 {
+    /// <summary>
+    /// SPT forces a side armband on PMCs (pmc.json forceArmband) after the set was applied, so a set armband was lost on USEC/BEAR.
+    /// Runs on the finished bot: a fixed set armband replaces (or adds) the worn one, an empty armband slot removes it. Returns true when it changed the bot.
+    /// </summary>
+    public static bool KeepSetArmband(LoadoutSet set, List<Item> items, string equipmentId, Func<MongoId> newId)
+    {
+        if (!set.Slots.TryGetValue("ArmBand", out var s) || s.Mode == "gravity") return false;
+        var worn = items.FirstOrDefault(i => i.SlotId == "ArmBand" && i.ParentId == equipmentId);
+        if (s.Mode == "empty")
+        {
+            if (worn == null) return false;
+            var gone = new HashSet<string>(StringComparer.Ordinal) { worn.Id.ToString() };
+            for (bool grew = true; grew;) { grew = false; foreach (var x in items) if (x.ParentId != null && gone.Contains(x.ParentId) && gone.Add(x.Id.ToString())) grew = true; }
+            items.RemoveAll(x => gone.Contains(x.Id.ToString()));
+            return true;
+        }
+        if (s.Root is not { } root) return false;
+        if (worn == null) { items.Add(new Item { Id = newId(), Template = new MongoId(root.Tpl), ParentId = equipmentId, SlotId = "ArmBand" }); return true; }
+        if (worn.Template.ToString() == root.Tpl) return false;
+        worn.Template = new MongoId(root.Tpl);
+        return true;
+    }
+
     /// <param name="allowClash">참이면 세트 밖 칸의 충돌 후보를 빼지 않는다(사용자가 같이 입기를 허용).</param>
     public static void ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk, bool allowClash = false)
     {
