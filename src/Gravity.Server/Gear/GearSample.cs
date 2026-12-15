@@ -48,6 +48,18 @@ public static class GearSample
     /// <summary>Takes (and forgets) the set name remembered for a preview bot.</summary>
     public static string? TakeSet(string botId) => SetNames.TryRemove(botId, out var n) ? n : null;
 
+    /// <summary>
+    /// Picks n bots evenly from the whole generated wave. SPT returns the wave in finishing order, so the first n were the fastest
+    /// to generate — heavy sets (many parts, filled rigs) finished late and almost never showed (50:50 placement looked 10:90).
+    /// </summary>
+    public static List<T> PickShown<T>(IReadOnlyList<T> wave, int n, Random rnd)
+    {
+        var idx = Enumerable.Range(0, wave.Count).ToArray();
+        int take = Math.Min(n, idx.Length);
+        for (int i = 0; i < take; i++) { int j = rnd.Next(i, idx.Length); (idx[i], idx[j]) = (idx[j], idx[i]); }
+        return idx.Take(take).Select(i => wave[i]).ToList();
+    }
+
     /// <summary>Forgets all remembered preview set names (start of each preview request).</summary>
     public static void ForgetSets() => SetNames.Clear();
 
@@ -131,7 +143,7 @@ public static class GearSample
             });
             // 장비 스위치가 꺼진 역할은 Gravity가 입히지 않아 티어와 상관없이 원래 장비로 나온다 → 웹이 알린다.
             bool on = GravityRole(role) is { } rid && GearRuntime.Active()!.RoleFor(rid).On;
-            return (200, new { bots = bots.OfType<BotBase>().Take(n).Select(b => Summarize(b, GearRuntime.Items)).ToList(), gravity = on });
+            return (200, new { bots = PickShown(bots.OfType<BotBase>().ToList(), n, Random.Shared).Select(b => Summarize(b, GearRuntime.Items)).ToList(), gravity = on });
         }
         catch (Exception ex) { return (500, new { error = ex.Message }); }
         finally { PreviewTier.Value = null; }
