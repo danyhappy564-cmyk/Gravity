@@ -189,7 +189,9 @@ public static class LoadoutPick
         double sum = cands.Sum(c => c.W), roll = rnd.NextDouble() * sum;
         var chosen = cands[^1].Set;
         foreach (var (s, w) in cands) { if (roll < w) { chosen = s; break; } roll -= w; }
-        return Clean(chosen, roleId, tierForChecks, lk).Set;
+        // Pick slot alternatives first, then clean the picked trees: Clean rebuilds a slot when it drops a part and that dropped
+        // the alternatives (a weapon alt never showed), and alternative trees were never checked at all.
+        return Clean(chosen.Resolve(rnd, lk.Exists), roleId, tierForChecks, lk).Set;
     }
 }
 
