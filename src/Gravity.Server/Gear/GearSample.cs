@@ -39,9 +39,17 @@ public static class GearSample
     public static void RememberSet(string botId, string setName, bool preview)
     {
         if (!preview) return;
-        if (SetNames.Count > 64) SetNames.Clear();   // 꺼내지 않은 것이 쌓이지 않게
+        // One preview request can generate a whole SPT wave (45 scavs) — the old 64 cap wiped names of the bots about to be shown.
+        // Run() clears this before each request, so the cap only guards against leftovers.
+        if (SetNames.Count > 2000) SetNames.Clear();
         SetNames[botId] = setName;
     }
+
+    /// <summary>Takes (and forgets) the set name remembered for a preview bot.</summary>
+    public static string? TakeSet(string botId) => SetNames.TryRemove(botId, out var n) ? n : null;
+
+    /// <summary>Forgets all remembered preview set names (start of each preview request).</summary>
+    public static void ForgetSets() => SetNames.Clear();
 
     /// <summary>예시 봇 레벨: 그 티어의 레벨 구간(장비 티어 › 레벨 · 상한)에서 고른다. 티어만 고정하고 레벨을 따로 뽑으면 "레벨 21인 T5 봇"처럼 실제 레이드와 다른 예시가 나온다.</summary>
     public static int LevelFor(Gravity.Core.GearSettings g, int tier0, Random rnd)
@@ -97,7 +105,7 @@ public static class GearSample
             PartIds = under.Where(i => Info(i) is { Section: "parts" }).Select(i => i.Template.ToString()).Distinct().ToList(),
             Pistol = Slot("Holster")?.Template.ToString(), Headset = (Slot("Earpiece") ?? helmEar)?.Template.ToString(), Backpack = Slot("Backpack")?.Template.ToString(),
             Nvg = helmet == null ? null : Below(helmet).FirstOrDefault(i => Info(i) is { Section: "parts", Slot: "nvg" })?.Template.ToString(),
-            Set = bot.Id?.ToString() is { } bid && SetNames.TryRemove(bid, out var sn) ? sn : null
+            Set = bot.Id?.ToString() is { } bid ? TakeSet(bid) : null
         };
     }
 
@@ -114,6 +122,7 @@ public static class GearSample
         MongoId? sid = save.GetProfiles().Where(kv => kv.Value?.CharacterData?.PmcData?.Info?.Level is > 0).Select(kv => (MongoId?)kv.Key).FirstOrDefault();
         if (sid == null) return (503, new { error = "캐릭터가 있는 프로필이 없습니다 / No profile with a character" });
         PreviewTier.Value = tier - 1;
+        ForgetSets();
         try
         {
             var bots = await ctl.Generate(sid.Value, new GenerateBotsRequestData
