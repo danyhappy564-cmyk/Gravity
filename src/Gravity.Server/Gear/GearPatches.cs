@@ -34,7 +34,18 @@ public static class GearRuntime
     /// SPT 5.0 쇄빙선·블랙아웃 랩 (연구소)·터미널은 바닐라(사용자 12-09). 맵을 모르는 생성(null·빈 값)은 그대로 적용한다.
     /// </summary>
     public static bool OffMap(string? location) =>
-        !string.IsNullOrEmpty(location) && !Gravity.Core.ConfigModel.KnownMaps.Contains(location, StringComparer.OrdinalIgnoreCase);
+        GearMap(location) is { } m && !Gravity.Core.ConfigModel.KnownMaps.Contains(m, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 장비 설정을 고를 맵 이름(소문자). 블랙아웃 랩 (연구소)(laboratory_dark)은 12-10부터 "평소 랩 설정 + 블랙 디비전·웨지"라
+    /// 장비도 평소 랩(laboratory) 것을 쓴다 — 게임 기본 블랙 디비전·웨지는 역할 대응표(GearTier.RoleId)에서 빠져 바닐라 그대로. 빈 값은 null.
+    /// </summary>
+    public static string? GearMap(string? location)
+    {
+        if (string.IsNullOrEmpty(location)) return null;
+        var m = location.ToLowerInvariant();
+        return m == Gravity.Spawn.DarkLabRaid.MapId ? "laboratory" : m;
+    }
     /// <summary>봇 수납 칸 목록(SPT 싱글턴, 로더가 채움). 1.0.7 PackNStrap 벨트를 수납 칸으로 등록할 때 쓴다.</summary>
     public static BotInventoryContainerService? Containers { get; set; }
     public static GearRaid Raid { get; private set; } = new(null, 0, 0, 0);
@@ -235,7 +246,7 @@ public class GearFilterPatch : AbstractPatch
                 // 2.0.0 #177: 장비 적용이 꺼진 봇도 '탄약만 최고 관통'은 따른다(장비는 SPT·원작 모드 그대로).
                 if (role.BestAmmo)
                     GearApply.BestAmmo(baseBotNode, GearApply.Context(g, new GearPick(id, GearDefaults.GroupOf(id), 6, botGenerationDetails.IsPmc),
-                        GearRuntime.Items, GearRuntime.Raid, false, Random.Shared, botGenerationDetails.Location));
+                        GearRuntime.Items, GearRuntime.Raid, false, Random.Shared, GearRuntime.GearMap(botGenerationDetails.Location)));
                 // AppleTree 세트: 장비 적용이 꺼진 역할도 배치("any")에 넣었으면 세트를 입는다.
                 GearRuntime.DressLoadout(baseBotNode, g, id, null, botGenerationDetails.Side, Random.Shared);
                 return;
@@ -250,7 +261,7 @@ public class GearFilterPatch : AbstractPatch
             if (preview == null && role.Reroll > 0 && rnd.NextDouble() * 100 < role.Reroll) tier = Math.Max(tier, GearTier.Pick(g, role, group, botGenerationDetails.PlayerLevel ?? 1, lvl, rnd));
             var pick = new GearPick(id, group, tier, botGenerationDetails.IsPmc);
             var night = GearRuntime.Night(sessionId);
-            var ctx = GearApply.Context(g, pick, GearRuntime.Items, GearRuntime.Raid, night, rnd, botGenerationDetails.Location);
+            var ctx = GearApply.Context(g, pick, GearRuntime.Items, GearRuntime.Raid, night, rnd, GearRuntime.GearMap(botGenerationDetails.Location));
             GearApply.Apply(baseBotNode, ctx, night, rnd);
             DropRecordedBuilds(baseBotNode);
             GearRuntime.DressLoadout(baseBotNode, g, id, pick.Tier, botGenerationDetails.Side, rnd);
