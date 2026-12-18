@@ -3585,7 +3585,7 @@ const GravityHost={
     P[t.id]={desc:t.desc||T('',''),render:()=>t.render(),after:t.after};try{if(addonWait&&addonWait[0]===t.id&&page===addonWait[2]){const w=addonWait;addonWait=null;selectPage(w[0],w[1]);persistNavigation();rerender();}else if(typeof page!=='undefined'&&page===t.id)rerender();else renderShell();}catch(_){}return true;},
   state:()=>state,saved:()=>saved,T,tr:o=>tr(o),esc:s=>esc(s),fmt:(s,o)=>fmt(s,o),toast:m=>toast(m),
   touch:()=>{presetTouched('appletree');updateSavebar();},rerender:()=>rerender(),lang:()=>lang,roles:ROLES,roleGroups:ROLE_GROUPS.map(([n,l])=>({name:n,ids:l.map(x=>x[0])})),
-  catalog:()=>GEAR_CATALOG,clothing:()=>GEAR_CLOTHING,itemName:id=>itemName(id),
+  catalog:()=>GEAR_CATALOG,clothing:()=>GEAR_CLOTHING,itemName:id=>{const cx=GEAR_CATALOG&&catIndex()[id];return cx?itemNm(cx):itemName(id);},
   /** 애니메이션 단추(gravity.anim)·움직임 줄이기를 따른다. 애드온도 이 값으로 움직임을 켜고 끈다. */
   anim:()=>!!animOn,
   /** 인트로나 Gravity 안내가 떠 있거나 아직 남았으면 참 — 애드온 안내는 그동안 저절로 열지 않는다. */
