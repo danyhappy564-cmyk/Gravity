@@ -2027,7 +2027,8 @@
     else if (ui.tab === 'stats') body = `<div class="at-sv">${btn('sv|set', esc(tr(T('세트별', 'By set'))), '', ` aria-pressed="${ui.sv === 'set'}"`)}${btn('sv|bot', esc(tr(T('봇별', 'By bot'))), '', ` aria-pressed="${ui.sv === 'bot'}"`)}</div>${statsTab()}`;
     else if (ui.tab === 'opts') body = optsTab();
     else body = (ui.panel && ui.panel !== 'copy' ? panel() : '') + (s ? `<div class="at-work">${setList()}${board(s)}${inspector(s)}</div>` : `<div class="at-work one">${setList()}</div>`);
-    if (!ui.tourChecked) { ui.tourChecked = true; if (lsGet(TOUR_KEY, '') !== TOUR_VER && canTour() && !document.getElementById('gTour')) setTimeout(openTour, 500); }
+    // Gravity 첫 안내·인트로가 남아 있으면 겹치지 않게 다음에 다시 본다(닫히면 이 화면을 다시 그린다)
+    if (!ui.tourChecked && !(H.tourBusy && H.tourBusy())) { ui.tourChecked = true; if (lsGet(TOUR_KEY, '') !== TOUR_VER && canTour() && !document.getElementById('gTour')) setTimeout(openTour, 500); }
     schedFx();
     return `<div class="at${ui.photo.format === 'jpg' ? ' at-jpg' : ''}">${topBox()}${tabs()}<div class="at-tabbody" role="tabpanel">${askBar()}${body}</div>${pop()}${menuHtml()}${progPop()}</div>`;
   }

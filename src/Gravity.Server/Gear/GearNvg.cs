@@ -25,9 +25,10 @@ public static class GearNvg
         return helmets.Count > 0 && list.Any(i => i.SlotId == "mod_nvg" && i.ParentId != null && helmets.Contains(i.ParentId));
     }
 
-    /// <summary>표시를 정해 저장한다(야투경 없음·확률 0이면 저장 안 함).</summary>
-    public static void Record(string botId, double day, double night, IEnumerable<Item>? items, double u)
+    /// <summary>표시를 정해 저장한다(야투경 없음·확률 0이면 저장 안 함). AppleTree 세트가 헬멧을 정한 봇은 세트 그대로 두려고 남기지 않는다.</summary>
+    public static void Record(string botId, double day, double night, IEnumerable<Item>? items, double u, LoadoutSet? worn = null)
     {
+        if (worn != null && worn.Slots.TryGetValue("Headwear", out var head) && head.Mode != "gravity") return;
         var flag = NvgPhase.Flag(day, night, HasHelmetNvg(items), u);
         if (flag != null) NvgPhaseStore.Set(botId, flag);
     }

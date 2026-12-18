@@ -3588,6 +3588,8 @@ const GravityHost={
   catalog:()=>GEAR_CATALOG,clothing:()=>GEAR_CLOTHING,itemName:id=>itemName(id),
   /** 애니메이션 단추(gravity.anim)·움직임 줄이기를 따른다. 애드온도 이 값으로 움직임을 켜고 끈다. */
   anim:()=>!!animOn,
+  /** 인트로나 Gravity 안내가 떠 있거나 아직 남았으면 참 — 애드온 안내는 그동안 저절로 열지 않는다. */
+  tourBusy:()=>!!introBox||!!tourBox||tourDue(),
   /** 봇 하나(웹 id)의 체력 합·근력 레벨 [최소,최대] — 티어 t(1~7)의 체력·스킬 규칙 적용 뒤. t 없으면 7개 티어 전체 범위. 서버 자료 없으면 null. */
   botStat(id,t){const pmc=id==='usec'||id==='bear',b=serverMeta?.botBase?.[id]||(pmc&&serverMeta?.botBase?{hp:[440,440],head:35,skills:{}}:null);if(!b||!state.stats)return null;const g=pmc?'pmc':/^(scav|marksman|pscav)$/.test(id)?'scav':id.startsWith('boss_')?'boss':id.startsWith('f_')?'follower':'special',on=(state.stats.groups||{})[g]!==false,base=(b.skills||{}).Strength||null;
     /* PMC는 봇 기본표(botBase)에 없음 — 게임 PMC 체력 440·근력 없음으로 보고 티어 체력 규칙(statChange와 같은 식)을 직접 적용 */
