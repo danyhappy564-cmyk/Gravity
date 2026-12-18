@@ -128,7 +128,7 @@ public static class SpawnPlanner
             var left = count;
             while (left > 0)
             {
-                // 2.0.0(#184): 시작 PMC는 시작 분대 비율(없으면 분대 크기 비율)로 한 번만 굴린다 — 옛 '시작 분대 확률' 이중 굴림은 비율로 바뀌어 들어온다.
+                // 1.3.0(#184): 시작 PMC는 시작 분대 비율(없으면 분대 크기 비율)로 한 번만 굴린다 — 옛 '시작 분대 확률' 이중 굴림은 비율로 바뀌어 들어온다.
                 // 기본(비율 없음·5·0)이면 난수를 더 쓰지 않아 1.0.9와 같은 계획이 나온다.
                 var want = Math.Min(left, PickSize(isStart && s.StartSquad != null ? s.StartSquad : s.Squad, rnd));
                 if (isStart && want > 1)

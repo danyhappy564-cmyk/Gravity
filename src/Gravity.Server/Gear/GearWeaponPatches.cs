@@ -106,8 +106,7 @@ public class GearMagPatch : AbstractPatch
     }
 
     [PatchPostfix]
-    public static void Postfix(MongoId botId, GenerateWeaponResult generatedWeaponResult, BotBaseInventory inventory,
-        HashSet<EquipmentSlots>? magazineContainers, LooseAmmoGeneration? looseAmmo)
+    public static void Postfix(MongoId botId, GenerateWeaponResult generatedWeaponResult, BotBaseInventory inventory)
     {
         try
         {
@@ -115,8 +114,6 @@ public class GearMagPatch : AbstractPatch
             var w = ctx?.Settings.Weapons;
             var helper = Helper;
             if (ctx == null || w == null || helper == null || inventory?.Items == null || generatedWeaponResult?.Weapon == null) return;
-            MagSlots = PlacementOrder(magazineContainers, [EquipmentSlots.TacticalVest, EquipmentSlots.Pockets]);
-            LooseSlots = PlacementOrder(looseAmmo?.Containers, [EquipmentSlots.Pockets, EquipmentSlots.TacticalVest]);
             // 여분 탄창 최소 1개: 총마다(주무기 → 보조무기 → 권총 순서) 불리므로, 앞 총에서 못 넣었으면 다음 탄창식 총 차례에 넣는다.
             if (w.SpareMagOn && MagHelper is { } magHelper) EnsureSpareMag(helper, magHelper, botId, generatedWeaponResult, inventory, ctx);
             if (generatedWeaponResult.Weapon.FirstOrDefault()?.SlotId != "FirstPrimaryWeapon") return;
@@ -128,7 +125,7 @@ public class GearMagPatch : AbstractPatch
             if (!w.LooseOn) return;
             var ammo = generatedWeaponResult.ChosenAmmoTemplate;
             if (GearRuntime.Templates?.GetValueOrDefault(ammo) is not { } t) return;
-            var slots = LooseSlots;
+            var slots = GearPlacement.Loose(ctx.Pick.RoleId); // 1.3.0 #209: 예전엔 늘 조끼부터라 PMC 의약품 자리를 탄이 먼저 차지했다
             // 1.1.2: 한 칸 크기 기준 = EFT 기본(원본 items.json, 기본값) 또는 게임 값(SVM 등이 바꾼 값 그대로).
             var (vs, vc) = GearRuntime.VanillaAmmo.Lookup(ammo.ToString(), t.Properties?.Caliber);
             var stack = w.LooseStackBase(t.Properties?.StackMaxSize ?? 0, vs, vc);
@@ -145,22 +142,6 @@ public class GearMagPatch : AbstractPatch
     }
 
     public static int ExtrasAdded;
-
-    // 2.0.0 외부 제보 #209(주사기·의약품이 정리 안 된 채 들어감): 예전엔 낱개 탄·여분 탄창을 늘 조끼 → 주머니 → 가방 순서로 넣었다.
-    // 총은 소모품보다 먼저 만들어지므로 1칸짜리 탄 묶음이 PMC 조끼의 의약품 자리를 먼저 차지했다(게임 자료: PMC 낱개 탄은 주머니, 의약품은 조끼).
-    // SPT 5.0이 게임 자료(generation.items.placement) 비율로 굴려 넘기는 칸 순서를 그대로 쓰고, 가방은 마지막 예비로만 붙인다.
-    [ThreadStatic] private static HashSet<EquipmentSlots>? _magSlots, _looseSlots;
-    private static HashSet<EquipmentSlots> MagSlots { get => _magSlots ?? [EquipmentSlots.TacticalVest, EquipmentSlots.Pockets, EquipmentSlots.Backpack]; set => _magSlots = value; }
-    private static HashSet<EquipmentSlots> LooseSlots { get => _looseSlots ?? [EquipmentSlots.Pockets, EquipmentSlots.TacticalVest, EquipmentSlots.Backpack]; set => _looseSlots = value; }
-
-    /// <summary>SPT가 넘긴 칸 순서(없으면 기본) 뒤에 나머지 칸·가방을 예비로 붙인다. 순서가 곧 우선순위(HashSet은 넣은 순서를 지킨다).</summary>
-    internal static HashSet<EquipmentSlots> PlacementOrder(IEnumerable<EquipmentSlots>? given, EquipmentSlots[] fallback)
-    {
-        var order = new HashSet<EquipmentSlots>(given is { } g && g.Any() ? g : fallback);
-        foreach (var s in fallback) order.Add(s);
-        order.Add(EquipmentSlots.Backpack);
-        return order;
-    }
 
     private static void AddOne(BotGeneratorHelper helper, MongoId botId, BotBaseInventory inventory, GearContext c, double chance, IReadOnlyList<string> ids)
     {
@@ -187,7 +168,7 @@ public class GearMagPatch : AbstractPatch
         foreach (var mag in SpareMagCandidates(result.WeaponTemplate, loadedTpl, tpls, c))
         {
             var withAmmo = magHelper.CreateMagazineWithAmmo(mag.Id, result.ChosenAmmoTemplate, mag);
-            var r = helper.AddItemWithChildrenToEquipmentSlot(botId, MagSlots, withAmmo[0].Id, mag.Id, withAmmo, inventory);
+            var r = helper.AddItemWithChildrenToEquipmentSlot(botId, GearPlacement.Mags(result.Weapon?.FirstOrDefault()?.SlotId == "Holster"), withAmmo[0].Id, mag.Id, withAmmo, inventory);
             if (r == ItemAddedResult.SUCCESS) { Interlocked.Increment(ref SpareMagAdded); return; }
             if (r == ItemAddedResult.NO_CONTAINERS) return;
         }

@@ -164,6 +164,9 @@ public class GravityLoader(
                 new Gravity.Gear.GearItemDbModPatch().Enable();
                 new Gravity.Gear.GearDynamicGearPatch().Enable();
                 new Gravity.Gear.GearLootPatch().Enable();
+                new Gravity.Gear.GearPlacementPatch().Enable();
+                new Gravity.Gear.LoadoutEquipBuildPatch().Enable();
+                new Gravity.Gear.LoadoutWeaponBuildPatch().Enable();
                 new Gravity.Gear.GearUnheardPatch().Enable();
                 // 1.1.0 무기 화면: 부품 개수 제한·밤 손전등·대용량 탄창·낱개 탄약(설정이 꺼져 있으면 패치는 아무것도 안 바꿈)
                 Gravity.Gear.GearMagPatch.Helper = botHelper;

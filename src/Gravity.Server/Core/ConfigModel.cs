@@ -41,7 +41,7 @@ public sealed record SpawnSettings(
     public double StartGroupChance { get; init; } = 100;
     public int StartGroupMaxSize { get; init; } = 5;
     public int StartGroupMaxCount { get; init; }
-    // 2.0.0(#184) 시작 PMC 분대 비율(spawn.startSquad.s1~s5, own이 켜졌을 때): 시작 PMC는 분대 크기를 이 비율로 한 번만 굴린다.
+    // 1.3.0(#184) 시작 PMC 분대 비율(spawn.startSquad.s1~s5, own이 켜졌을 때): 시작 PMC는 분대 크기를 이 비율로 한 번만 굴린다.
     // own이 꺼져 있으면 옛 '시작 분대 확률'을 결과가 같은 비율로 바꿔 쓰고(StartFromChance), 확률 100이면 null = 분대 크기 비율 그대로.
     public double[]? StartSquad { get; init; }
     // 1.1.0 보충 상한(spawn.maxRespawn.*): 시작 봇 뒤 Gravity가 레이드 중 다시 넣는 PMC·스캐브 최대 인원(0 = 제한 없음).
@@ -685,7 +685,7 @@ public static partial class ConfigModel
         return spawn;
     }
 
-    /// <summary>2.0.0(#184): 옛 '시작 분대 확률'(분대 크기를 뽑은 뒤 2명 이상이면 한 번 더 굴려 실패하면 솔로)을 결과가 같은 비율 한 벌로.
+    /// <summary>1.3.0(#184): 옛 '시작 분대 확률'(분대 크기를 뽑은 뒤 2명 이상이면 한 번 더 굴려 실패하면 솔로)을 결과가 같은 비율 한 벌로.
     /// 솔로 = s1 + (100 − 확률)% × (s2~s5), k명 = 확률% × sk. 확률 100 이상이면 null(분대 크기 비율 그대로).</summary>
     internal static double[]? StartFromChance(double[] squad, double chance)
     {

@@ -108,7 +108,7 @@ public static class GearRuntime
         if (LoadoutPick.Decide(g.Loadouts, roleId, tier, sd, lk, rnd) is not { } picked) return;
         // AppleTree 칸 후보: 봇마다 가중치로 하나(없는 아이템이 든 후보는 뺌). 격자 넣기(LoadoutGrid)도 같은 결과를 쓴다.
         var set = picked.Resolve(rnd, lk.Exists);
-        LoadoutApply.ToTemplate(bot, set, sd, lk, g.Loadouts.AllowClash);
+        LoadoutBuild.Current = LoadoutApply.ToTemplate(bot, set, sd, lk, g.Loadouts.AllowClash);
         CurrentSet = set;
     }
 
@@ -214,6 +214,7 @@ public class GearFilterPatch : AbstractPatch
     {
         GearRuntime.Current = null;
         GearRuntime.CurrentSet = null;
+        LoadoutBuild.Current = null;
         try
         {
             var g = GearRuntime.Active();
@@ -225,7 +226,7 @@ public class GearFilterPatch : AbstractPatch
             if (!role.On)
             {
                 GearClothing.Apply(baseBotNode, g, id, GearRuntime.Items, GearRuntime.Raid);
-                // 2.0.0 #177: 장비 적용이 꺼진 봇도 '탄약만 최고 관통'은 따른다(장비는 SPT·원작 모드 그대로).
+                // 1.3.0 #177: 장비 적용이 꺼진 봇도 '탄약만 최고 관통'은 따른다(장비는 SPT·원작 모드 그대로).
                 if (role.BestAmmo)
                     GearApply.BestAmmo(baseBotNode, GearApply.Context(g, new GearPick(id, GearDefaults.GroupOf(id), 6, botGenerationDetails.IsPmc),
                         GearRuntime.Items, GearRuntime.Raid, false, Random.Shared, botGenerationDetails.Location));
@@ -245,7 +246,6 @@ public class GearFilterPatch : AbstractPatch
             var night = GearRuntime.Night(sessionId);
             var ctx = GearApply.Context(g, pick, GearRuntime.Items, GearRuntime.Raid, night, rnd, botGenerationDetails.Location);
             GearApply.Apply(baseBotNode, ctx, night, rnd);
-            DropRecordedBuilds(baseBotNode);
             GearRuntime.DressLoadout(baseBotNode, g, id, pick.Tier, botGenerationDetails.Side, rnd);
             GearRuntime.Current = ctx;
             if (preview != null) return; // 미리보기 봇은 이번 판 통계에 넣지 않는다
@@ -253,19 +253,6 @@ public class GearFilterPatch : AbstractPatch
             Interlocked.Increment(ref GearRuntime.Dressed);
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; GearRuntime.Current = null; }
-    }
-
-    /// <summary>
-    /// 2.0.0(SPT 5.0): 5.0 봇 형식에는 '기록된 무기·장비 빌드'가 있어, 그 총·방어구를 뽑으면 SPT가 부품을 빌드 그대로 붙이고
-    /// 부품 고르기(GetModPoolForSlot·FilterPlateModsForSlotByLevel 등 Gravity 패치)를 거치지 않는다(1차 하네스 12-08: 무기 85%·방어구 49%가 빌드 그대로,
-    /// 방탄판 등급 범위 밖 1.0%). Gravity가 장비를 맡은 봇은 4.1처럼 부품을 새로 고르게 이 봇의 복제본에서만 빌드를 뗀다.
-    /// 복제본의 목록 칸은 DB 원본 사전을 가리키므로 사전을 고치지 않고 칸만 비운다(다른 봇·장비 꺼진 역할은 그대로 빌드를 씀).
-    /// </summary>
-    internal static void DropRecordedBuilds(BotType bot)
-    {
-        if (bot.BotInventory is not { } inv) return;
-        inv.WeaponBuilds = null;
-        inv.EquipmentBuilds = null;
     }
 }
 
@@ -421,6 +408,7 @@ public class GearLootPatch : AbstractPatch
     [PatchPostfix]
     public static void Postfix(string lootType, BotType botJsonTemplate, ref Dictionary<MongoId, double> __result)
     {
+        GearPlacement.LastLoot = lootType;
         // AppleTree 세트가 약·수류탄을 골랐으면 그것만(장비 적용이 꺼진 역할도 — Current가 없어도 세트는 있을 수 있음).
         if (__result != null && LoadoutApply.LootFor(GearRuntime.CurrentSet, lootType) is { } picked) { __result = picked; return; }
         var c = GearRuntime.Current;
@@ -469,6 +457,7 @@ public class GearBotPatch : AbstractPatch
     {
         GearRuntime.Current = null;
         GearRuntime.CurrentSet = null;
+        LoadoutBuild.Current = null;
         GearRuntime.PmcLevel = null;
     }
 
@@ -480,6 +469,7 @@ public class GearBotPatch : AbstractPatch
         GearRuntime.PmcLevel = null;
         var worn = GearRuntime.CurrentSet;
         GearRuntime.CurrentSet = null;
+        LoadoutBuild.Current = null;
         if (worn != null && __result?.Id?.ToString() is { Length: > 0 } wornId) GearSample.RememberSet(wornId, worn.Name, GearSample.PreviewTier.Value != null);
         var pick = ctx?.Pick;
         ApplyStats(botGenerationDetails, __result, pick?.Tier);
@@ -524,7 +514,7 @@ public class GearBotPatch : AbstractPatch
                 if (LoadoutApply.KeepSetArmband(worn, __result.Inventory.Items, eqId, () => new MongoId()) && GearRuntime.LogBots)
                     Gravity.Core.DiagLog.GearLine($"AppleTree armband {worn.Name}: set armband kept");
                 var (placed, dropped) = LoadoutGrid.Place(worn, __result.Inventory.Items, eqId,
-                    t => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties is { } p ? (Math.Max(1, p.Width), Math.Max(1, p.Height)) : null,
+                    t => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties is { } p ? (Math.Max(1, p.Width ?? 1), Math.Max(1, p.Height ?? 1)) : null,
                     (t, n) => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids?.FirstOrDefault(x => x?.Name == n) is { Properties: { } gp }
                         ? (gp.CellsH ?? 0, gp.CellsV ?? 0) : null,
                     () => new MongoId());

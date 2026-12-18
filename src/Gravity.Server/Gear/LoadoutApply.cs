@@ -6,7 +6,7 @@ namespace Gravity.Gear;
 
 /// <summary>
 /// 고른 세트를 봇 템플릿 복제본에 입힌다(봇마다 FilterBotEquipment 후처리). 칸 목록·확률은 복제본 것이라 그 자리에서 고치고,
-/// 빌드·외형·탄 사전은 DB 원본을 가리킬 수 있어 새 사전으로 바꿔 끼운다(GearFilterPatch.DropRecordedBuilds 주석).
+/// 외형·탄 사전은 새 사전으로 바꿔 끼운다. 부품까지 맞춘 조립품은 돌려준 표로 LoadoutBuild가 붙인다.
 /// </summary>
 public static class LoadoutApply
 {
@@ -34,12 +34,13 @@ public static class LoadoutApply
     }
 
     /// <param name="allowClash">참이면 세트 밖 칸의 충돌 후보를 빼지 않는다(사용자가 같이 입기를 허용).</param>
-    public static void ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk, bool allowClash = false)
+    /// <returns>칸 이름 → 조립품(뿌리가 [0]). 부품이 없거나 탄창 없는 총은 넣지 않는다(SPT가 부품을 고른다).</returns>
+    public static Dictionary<string, List<Item>> ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk, bool allowClash = false)
     {
+        var builds = new Dictionary<string, List<Item>>(StringComparer.Ordinal);
         var inv = bot.BotInventory;
-        if (inv == null) return;
+        if (inv == null) return builds;
         var chances = bot.BotChances?.EquipmentChances;
-        Dictionary<MongoId, List<BotItemBuild>>? wb = null, eb = null;
         foreach (var (slot, s) in set.Slots)
         {
             if (s.Mode == "gravity") continue;
@@ -53,11 +54,10 @@ public static class LoadoutApply
             var build = Build(s.Items, weapon ? set.Contents.Mags.GetValueOrDefault(slot) : null);
             // 부품 없는 빌드는 넣지 않는다(빌드가 있으면 SPT가 부품 고르기를 건너뛰어 맨몸 총·헬멧이 된다). 총은 탄창이 있어야 빌드로 쓴다.
             if (build.Count < 2 || (weapon && !build.Any(i => i.SlotId == "mod_magazine"))) continue;
-            var dict = weapon ? (wb ??= new Dictionary<MongoId, List<BotItemBuild>>(inv.WeaponBuilds ?? [])) : (eb ??= new Dictionary<MongoId, List<BotItemBuild>>(inv.EquipmentBuilds ?? []));
-            dict[new MongoId(root.Tpl)] = [new BotItemBuild { Weight = 1, Items = build }];
+            builds[slot] = build;
+            // SPT는 부품 표에 그 총이 있을 때만 부품 단계로 간다 → 없으면 빈 줄을 넣어 조립품이 붙게 한다
+            if (weapon && inv.Mods != null && !inv.Mods.ContainsKey(new MongoId(root.Tpl))) inv.Mods[new MongoId(root.Tpl)] = new();
         }
-        if (wb != null) inv.WeaponBuilds = wb;
-        if (eb != null) inv.EquipmentBuilds = eb;
         if (!allowClash) DropClashes(inv, chances, set, lk);
 
         if (bot.BotAppearance is { } app && (set.Side == "any" || string.Equals(set.Side, botSide, StringComparison.OrdinalIgnoreCase)))
@@ -73,6 +73,7 @@ public static class LoadoutApply
                 if (lk.CaliberOf(tpl) is { } cal) ammo[cal] = new() { [new MongoId(tpl)] = 1 };
             inv.Ammo = ammo;
         }
+        return builds;
     }
 
     /// <summary>

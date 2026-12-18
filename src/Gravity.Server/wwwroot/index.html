@@ -1434,11 +1434,11 @@ function makeDefaults(){
     diag:{log:'summary',report:true,botLog:false},
     eventsOwner:'auto',svmOwn:{boss:'gravity'},btr:{on:false,woods:{chance:100,min:180,max:360},streets:{chance:100,min:300,max:600}},triggers:{},lab:{blackoutLink:'boost',blackoutMult:3},compat:{otherPmc:'keep',lockWithQuestingBots:false,variantMods:[]},
     blacklist:{entries:[{id:'59e690b686f7746c9f75e848',bots:['scavs']},{id:'5c110624d174af029e69734c',bots:['all']},{id:'5c1d0efb86f7744baf2e7b7b',bots:['all']}],scavPenCap:40,blockDev:true,blockQuest:true},
-    dev:{markers:false,zones:false,overlay:false,verbose:false},appletree:{on:false,sets:[],place:{}},addons:{appletree:false},settingsVer:200,tierPreset:'auto',tierOwn:{},tierData:tierDataDefaults()};
+    dev:{markers:false,zones:false,overlay:false,verbose:false},appletree:{on:false,sets:[],place:{}},addons:{appletree:false},settingsVer:130,tierPreset:'auto',tierOwn:{},tierData:tierDataDefaults()};
 }
 const RAID_KEYS=['spawn','near','maps','bosses','bossCommon','bossProg','bossDiff','weeklyBoss','specials','factions','events','eventsOwner','svmOwn','lab','btr'];
 const GEAR_KEYS=['gear','roles','weapons','mods','appletree'];
-/* 2.0.0 #209(사용자 12-18 "그대로 두게"): 장비 프리셋·애드온 '파일을 불러올 때' 파일에 이 칸이 없으면 지금 설정을 그대로 둔다 — AppleTree 세트가 없는
+/* 1.3.0 #209(사용자 12-18 "그대로 두게"): 장비 프리셋·애드온 '파일을 불러올 때' 파일에 이 칸이 없으면 지금 설정을 그대로 둔다 — AppleTree 세트가 없는
    프리셋(Relaxed Leveling 등)을 불러와도 내 세트가 기본값으로 덮이지 않게. 기본 프리셋을 고를 때는 예전대로 세트도 그 프리셋 것(없으면 비움). */
 const KEEP_IF_ABSENT=['appletree'];   /* appletree = AppleTree 세트(애드온이 고치고, Gravity가 읽어 입힘) — 장비 프리셋과 함께 움직인다 */
 const pickKeys=(o,ks)=>Object.fromEntries(ks.filter(k=>o&&o[k]!==undefined).map(k=>[k,clone(o[k])]));
@@ -3046,7 +3046,7 @@ const ammoTierOf=pen=>{const ts=state.gear.tiers;for(let i=0;i<ts.length;i++)if(
 /** 방탄 등급 상한: 헬멧·방탄복·리그는 판 등급 상한(fMax)이 그 등급 이상인 티어부터 나온다(서버 ClassCapped). */
 const classTierOf=x=>{if(!(x.armorClass>0)||!(x.equipmentSlots||[]).some(s=>['Headwear','ArmorVest','TacticalVest'].includes(s)))return 1;const ts=state.gear.tiers;for(let i=0;i<ts.length;i++)if(ts[i].fMax>=x.armorClass)return i+1;return 8;};
 /** 1.1.9 부착물 티어 보정(gear.partsShift): 직접 티어가 없는 부착물의 자동 티어만 옮긴다(서버 GearItems.Shifted). */
-/** 2.0.0 #176 등급 물려받기(gear.inheritTier): 바닐라 짝이 있는 모드 방어구는 짝의 자동 티어(서버 GearItems.TierOf(…, inherit)). */
+/** 1.3.0 #176 등급 물려받기(gear.inheritTier): 바닐라 짝이 있는 모드 방어구는 짝의 자동 티어(서버 GearItems.TierOf(…, inherit)). */
 const itTwin=x=>state.gear.inheritTier&&x.twinId&&x.twinTier?x.twinTier:0;
 const itAuto=x=>{if(itTwin(x))return itTwin(x);const t=x.autoTier||1,d=x.section==='parts'?(+state.gear.partsShift||0):0;return d?Math.min(7,Math.max(1,t+d)):t;};
 const modOff=x=>!!x.mod&&modOffIn(modTabOf(x.section)).includes(x.source);
@@ -3867,7 +3867,7 @@ function lvSummary(){const v=state.gear.lv;return v.pick==='fixed'?`Lv ${v.fixMi
 function lvPreview(){const my=lvPrev,mt=tierOfLv(my),g=state.gear;
   const row=who=>{const [lo,hi]=lvRange(my,who);return `<div style="margin-top:10px"><div class="ctl-h"><span><b>${tr(who==='pmc'?T('PMC','PMCs'):T('스캐브','Scavs'))}</b></span><span class="val">${tr(T('봇 레벨','bot level'))} ${lo}–${hi} · ${tr(g.tierMode==='fixed'?T('티어: 고정','tier: fixed'):g.tierMode==='mixed'?T('티어: 섞기 표 반영','tier: mix table'):T('티어: 레벨 그대로','tier: by level'))}</span></div>${distBar(tierDist(my,who))}</div>`;};
   return `<div class="chips"><b class="mono">Lv ${my}</b>${pill(fmt(tr(T('내 레벨은 T{t} 구간','I am in the T{t} band')),{t:mt+1}),'blue')}</div>${row('pmc')}${row('scav')}<div class="tlegend" style="margin-top:8px">${TCOL.map((c,i)=>`<span><i style="background:${c}"></i>T${i+1} Lv ${g.tiers[i].min}–${g.tiers[i].max}</span>`).join('')}</div>`;}
-/** 2.0.0(#184 질문): 섞기 표 읽는 예 — 지금 표에서 두 칸 이상 섞이는 첫 줄을 퍼센트로 풀어 쓴다(숫자가 비율이라는 것을 보여 줌). */
+/** 1.3.0(#184 질문): 섞기 표 읽는 예 — 지금 표에서 두 칸 이상 섞이는 첫 줄을 퍼센트로 풀어 쓴다(숫자가 비율이라는 것을 보여 줌). */
 function mixExample(W){const i=(W||[]).findIndex(r=>(r||[]).filter(x=>+x>0).length>1);if(i<0)return '';const r=W[i].map(x=>Math.max(0,+x||0)),tot=r.reduce((a,b)=>a+b,0)||1;
   const parts=r.map((x,j)=>[j,x]).filter(([,x])=>x>0).map(([j,x])=>'T'+(j+1)+' '+Math.round(x/tot*100)+'%').join(' · ');
   return `<p class="small" style="margin:4px 0 0">${fmt(tr(T('예: T{t} 줄 {raw} → 레벨이 T{t}인 봇은 {pct}','e.g. row T{t} {raw} → a bot whose level is T{t} wears {pct}')),{t:i+1,raw:r.filter(x=>x>0).join(':'),pct:parts})}</p>`;}
@@ -4603,7 +4603,7 @@ function animAfter(){syncIntroBtn();{const tb=$('#tourBtn');if(tb&&tb.setAttribu
   const key=page+'|'+(typeof subTab!=='undefined'?subTab:'')+'|'+(typeof spawnTab!=='undefined'?spawnTab:'')+'|'+(typeof roleSel!=='undefined'?roleSel:'')+'|'+(typeof bossSel!=='undefined'?bossSel:'');
   if(key!==animKey){animKey=key;if(m.classList){m.classList.remove('navin');void m.offsetWidth;m.classList.add('navin');}clearTimeout(animTimer);animTimer=setTimeout(()=>{if(m.classList)m.classList.remove('navin');},1100);}
   animWarnScan([...m.querySelectorAll('.notice.warn,.captip,.needbad,.gapbad,.pill.warn,.badge.warn')]);}
-/* 2.0.0 외부 제보 #209: 블랙리스트 검색은 치고 0.25초 뒤 서버 결과(blFetch)가 오면 다시 그리는데, 그때 검색창 포커스가 빠져
+/* 1.3.0 외부 제보 #209: 블랙리스트 검색은 치고 0.25초 뒤 서버 결과(blFetch)가 오면 다시 그리는데, 그때 검색창 포커스가 빠져
    이어서 칠 수 없었다. 다시 그리기 전에 포커스가 있던 글 입력 칸(id 있는 것)을 기억해 커서 자리까지 되돌린다. */
 function rerender(){const a=document.activeElement,fid=a&&a.id&&/^(INPUT|TEXTAREA)$/.test(a.tagName)?a.id:'';let s0=null,s1=null;if(fid){try{s0=a.selectionStart;s1=a.selectionEnd;}catch(e){}}
   const y=window.scrollY;render();window.scrollTo(0,y);if(tlPopKey)openPop(tlPopKey,null,true);libSync();
@@ -4716,8 +4716,8 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
   if(d.tbot){tBot=d.tbot;if(tCopyTo===tBot)tCopyTo=TBOTS.find(x=>x[0]!==tBot)[0];rerender();return;}
   if(d.tsec){tSec=d.tsec;iq='';pickOpen='';pq='';rerender();return;}
   if(d.iadd2){const[p,id]=d.iadd2.split('|');get(p)[id]=10;toast(tr(T('추가했습니다','Added')));rerender();return;}
-  if(d.irm){const k=d.irm.split('.'),id=k.pop(),o=get(k.join('.'));/* 2.0.0 #178: 부착물 칸(야투경 포함)은 목록이 자동 후보 + 직접 정한 값이라 지우면 자동으로 되살아난다 → 무게 0(=빼기)으로 */if(k[0]==='tierData'&&k[3]==='parts'){o[id]=0;presetTouched('tierData');}
-    /* 2.0.0 외부 제보 #209: 자동 목록 칸은 아직 직접 지정 표가 없어(o 없음) X가 아무 일도 안 했다 — 가중치를 먼저 고쳐야만 됐음.
+  if(d.irm){const k=d.irm.split('.'),id=k.pop(),o=get(k.join('.'));/* 1.3.0 #178: 부착물 칸(야투경 포함)은 목록이 자동 후보 + 직접 정한 값이라 지우면 자동으로 되살아난다 → 무게 0(=빼기)으로 */if(k[0]==='tierData'&&k[3]==='parts'){o[id]=0;presetTouched('tierData');}
+    /* 1.3.0 외부 제보 #209: 자동 목록 칸은 아직 직접 지정 표가 없어(o 없음) X가 아무 일도 안 했다 — 가중치를 먼저 고쳐야만 됐음.
        가중치 칸처럼 자동 목록을 먼저 직접 지정 표로 옮기고 뺀다. 마지막 하나를 지우면 칸이 다시 자동 목록이 되므로 그때는 무게 0으로 둔다. */
     else if(k[0]==='tierData'&&k.length===5){const m=materialize(k[1],+k[2],k[3],k[4]);delete m[id];if(!Object.keys(m).length)m[id]=0;presetTouched('tierData');}
     else if(o)delete o[id];rerender();return;}
@@ -5032,16 +5032,16 @@ function migratePmcChance(tierData,roles){const pmc=tierData&&tierData.pmc,nw=ti
 function legacy110(s){Object.entries(s.roles||{}).forEach(([id,r])=>{const pmc=id==='usec'||id==='bear';r.skipBack=pmc;r.limitClass=pmc;r.keys=true;r.quest=true;r.reroll=0;r.topload={...(r.topload||{}),on:false};});
   (s.gear.tiers||[]).forEach(t=>{t.valuables=0;t.keycard=0;});s.gear.splitAmmo=false;if(s.bossProg)s.bossProg.on=false;if(s.factions?.ruaf?.checkpoint)s.factions.ruaf.checkpoint.radius=0;
   if(s.spawn){s.spawn.hotspotBoost=false;s.spawn.startGroup={chance:100,maxSize:5,maxCount:0};}Object.values(s.maps||{}).forEach(m=>{if(m&&m.hotspotBoost!==undefined)m.hotspotBoost=false;});if(s.near)s.near.botDelay=0;}
-/** 2.0.0(#184): 옛 '시작 분대 확률'(spawn.startGroup.chance, 분대 크기를 뽑은 뒤 분대 여부를 한 번 더 굴림) → 시작 PMC 분대 비율(spawn.startSquad).
+/** 1.3.0(#184): 옛 '시작 분대 확률'(spawn.startGroup.chance, 분대 크기를 뽑은 뒤 분대 여부를 한 번 더 굴림) → 시작 PMC 분대 비율(spawn.startSquad).
  *  서버 ConfigModel.StartFromChance와 같은 식이라 결과가 같다: 솔로 = s1 + (100 − 확률)% × (s2~s5), k명 = 확률% × sk.
  *  확률 100(또는 칸 없음)이면 따로 정하기 꺼짐(분대 크기 비율 그대로). 새로 저장된 비율이 있으면 손대지 않는다. */
 function migrateStartSquad(s,raw){const g=s.spawn;if(!g)return;const sg=g.startGroup||(g.startGroup={});
   if(raw&&!(raw.spawn&&raw.spawn.startSquad)){const ch=Math.max(0,Math.min(100,sg.chance==null?100:+sg.chance)),c=ch/100,q=g.squad||{},w=[1,2,3,4,5].map(k=>+(q['s'+k]||0)),rest=w[1]+w[2]+w[3]+w[4],r1=x=>Math.round(x*10)/10;
     g.startSquad=ch>=100?{own:false,s1:w[0],s2:w[1],s3:w[2],s4:w[3],s5:w[4]}:{own:true,s1:r1(w[0]+(1-c)*rest),s2:r1(w[1]*c),s3:r1(w[2]*c),s4:r1(w[3]*c),s5:r1(w[4]*c)};}
   delete sg.chance;}
-/** 2.0.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다. 고친 적 없는 옛 처음 값만 실제 나오던 인원으로(0~0 = 게임 값). 서버 RoleSplit.BossEscorts와 같은 규칙. */
+/** 1.3.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다. 고친 적 없는 옛 처음 값만 실제 나오던 인원으로(0~0 = 게임 값). 서버 RoleSplit.BossEscorts와 같은 규칙. */
 const OLD_ESC={glukhar:[4,6,6,6],kaban:[3,4,6,6],kollontay:[2,2,0,0],goons:[2,2,0,0]};
-function migrateEscorts(o){if(o&&o.bosses&&!(o.settingsVer>=200))Object.entries(OLD_ESC).forEach(([id,[a,b,c,d]])=>{const x=o.bosses[id];if(x&&x.escMin===a&&x.escMax===b){x.escMin=c;x.escMax=d;}});return o;}
+function migrateEscorts(o){if(o&&o.bosses&&!(o.settingsVer>=130))Object.entries(OLD_ESC).forEach(([id,[a,b,c,d]])=>{const x=o.bosses[id];if(x&&x.escMin===a&&x.escMax===b){x.escMin=c;x.escMax=d;}});return o;}
 function normalizeState(raw){if(raw){if(Array.isArray(raw.tierOwn))raw.tierOwn={};/* 예전 판이 목록으로 저장한 값: 서버는 전용 표 꺼짐으로 읽어 왔다 → 결과 그대로, 프리셋을 다시 적용하면 켜진다 */migrateSplit116(raw);migrateEscorts(raw);}state=mergeInto(clone(DEFAULTS),raw||{});/* AppleTree 스위치가 없던 저장본: 세트가 들어 있으면 켜진 것으로(서버 AppleTreeFlag와 같음) */if(raw&&!(raw.addons&&typeof raw.addons.appletree==='boolean'))state.addons.appletree=!!(raw.appletree&&Array.isArray(raw.appletree.sets)&&raw.appletree.sets.length);{const c=state.specials&&state.specials.cultists;if(c&&!(raw&&raw.specials&&raw.specials.cultists&&raw.specials.cultists.warMin!=null)){c.warMin=Math.max(0,(c.min||1)-1);c.warMax=Math.max(c.warMin,(c.max||1)-1);}}normalizeMaps(raw?.maps);
   // 1.0.9: 모드 아이템 스위치는 새 설치만 꺼짐. 값이 없는 기존 설정은 서버(mods.on 기본 켜짐)와 같게 켜 둔다(다음 저장에 꺼짐이 굳지 않게).
   if(raw&&(!raw.mods||raw.mods.on===undefined))state.mods.on=true;
@@ -5053,7 +5053,7 @@ function normalizeState(raw){if(raw){if(Array.isArray(raw.tierOwn))raw.tierOwn={
   // 1.1.3: 이 판 전 저장본 — 점증은 한 번 끔(기본 켜짐인 줄 모르고 쓰던 사람이 대부분), UNTAR는 그 전엔 웹 값이 적용되지 않았으므로
   // 관리 끔으로 시작하고 나오는 맵도 UNTAR 설정 기본 맵으로(서버 ConfigModel과 같은 규칙).
   if(raw&&!(raw.settingsVer>=113)){if(state.bossProg)state.bossProg.on=false;const fu=state.factions&&state.factions.untar,fd=DEFAULTS.factions.untar;if(fu&&fd){fu.managed=false;fu.maps=clone(fd.maps);}}
-  state.settingsVer=200;
+  state.settingsVer=130;
   // 1.1.0(#69): 옛 설정의 끈 모드 한 목록(mods.disabledSources)은 모든 탭에 그대로 옮긴다(결과 같음). 이후엔 탭마다 따로.
   if(!(raw&&raw.mods&&raw.mods.disabledBy&&typeof raw.mods.disabledBy==='object')){const old=Array.isArray(raw?.mods?.disabledSources)?raw.mods.disabledSources:[];state.mods.disabledBy={weapons:[...old],equipment:[...old],attachments:[...old],other:[...old]};}
   ['weapons','equipment','attachments','other'].forEach(k=>{if(!Array.isArray(state.mods.disabledBy[k]))state.mods.disabledBy[k]=[];});delete state.mods.disabledSources;

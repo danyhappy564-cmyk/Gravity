@@ -58,7 +58,7 @@ public sealed class GearContext
     {
         if (Black.Contains(id)) return true;
         if (Info(id) is not { } info) return false;
-        // 2.0.0 #209: 봇이 쓸 수 없는 아이템(거치 무기, 게임이 'DO NOT USE'로 막은 것, 파편 템플릿)은 SPT 기본 목록에 있어도 늘 막는다 — 기본 블랙리스트처럼.
+        // 1.3.0 #209: 봇이 쓸 수 없는 아이템(거치 무기, 게임이 'DO NOT USE'로 막은 것, 파편 템플릿)은 SPT 기본 목록에 있어도 늘 막는다 — 기본 블랙리스트처럼.
         if (!info.Available) return true;
         if (info.Quest && (Settings.NoQuest || Settings.BlockQuest || !Role.Quest)) return true;
         // 1.0.9: 모드 아이템 전체 스위치가 꺼지면 모드 아이템은 막는다. PackNStrap 벨트는 따로 있는 벨트 설정(pns.on)을 따른다.
@@ -84,7 +84,7 @@ public static class GearApply
     public static double Factor(int d) => Math.Max(2, 30 - 6 * d) / 30.0;
 
     /// <summary>
-    /// 2.0.0 #177(외부 제보 12-12) 탄약만 최고 관통: 봇의 구경마다 그 구경에서 가장 관통이 센 탄 하나만 남긴다.
+    /// 1.3.0 #177(외부 제보 12-12) 탄약만 최고 관통: 봇의 구경마다 그 구경에서 가장 관통이 센 탄 하나만 남긴다.
     /// 장비 적용이 꺼진 봇(보스 기본값)도 쓸 수 있게 장비·무기 목록은 건드리지 않는다. 막힌 탄(블랙리스트·꺼진 모드·퀘스트)은 건너뛴다.
     /// 관통이 같으면 비싼 탄. 쓸 탄이 없는 구경은 그대로 둔다. 바꾼 구경 수를 돌려준다.
     /// </summary>
@@ -302,7 +302,7 @@ public static class GearApply
             }
         }
 
-        // 2-1) 2.0.0 #177 탄약만 최고 관통: 위에서 고른 탄 대신 구경마다 가장 관통이 센 탄 하나(장비·무기는 그대로).
+        // 2-1) 1.3.0 #177 탄약만 최고 관통: 위에서 고른 탄 대신 구경마다 가장 관통이 센 탄 하나(장비·무기는 그대로).
         if (c.Role.BestAmmo) BestAmmo(bot, c);
 
         // 3) 부품 목록
@@ -408,7 +408,7 @@ public static class GearApply
         var res = FilterCore(set, slotName, c);
         if (unknown > 0) res = (res.Removed + unknown, res.Restored);
         if (set.Count > 0 || !required || before.Count == 0) return res;
-        // 2.0.0(SPT 5.0): 5.0 봇 종류의 부품 후보가 좁아(예: 스캐브 AK 손잡이 후보 1개) 그 하나를 블랙리스트에 넣으면
+        // 1.3.0: 봇 표의 부품 후보가 좁아(예: 스캐브 AK 손잡이 후보 1개) 그 하나를 블랙리스트에 넣으면
         // 예전엔 블랙리스트 예외로 되살아났다(1차 하네스 bl-grip F-black 12.4%). 먼저 부모 칸의 게임 DB 호환 목록에서
         // 막히지 않은 것을 같은 거르기로 찾아 채운다. 그것도 없을 때만 아래처럼 원래 목록을 되살린다.
         if (parentId != null)
@@ -615,7 +615,7 @@ public static class GearApply
             if (over.Count < list.Count)
             {
                 foreach (var m in over) { res.Remove(m); list.Remove(m); }
-                // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 — 범위 아래 티어는 뺀다.
+                // 1.3.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 — 범위 아래 티어는 뺀다.
                 // '아래 전부'면 그대로, 그 종류가 다 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
                 if (c.TierRange != "all")
                 {
@@ -856,7 +856,7 @@ public static class GearApply
                 bool force=prefix=="mod_scope"&&g.ForceScope||prefix=="mod_muzzle"&&g.ForceMuzzle||prefix=="mod_stock"&&g.ForceStock;
                 foreach (var key in wm.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList()) wm[key] = force ? v : table.PartChances.GetValueOrDefault(key,v);
                 wm[prefix] = v;
-                // 2.0.0 외부 제보 #209(개머리판 없는 총): SPT는 확률표에 칸 이름이 없으면 0%로 보고 건너뛴다(ShouldModBeSpawned → GetValueOrDefault).
+                // 1.3.0 외부 제보 #209(개머리판 없는 총): SPT는 확률표에 칸 이름이 없으면 0%로 보고 건너뛴다(ShouldModBeSpawned → GetValueOrDefault).
                 // 봇 표마다 있는 칸이 달라(BEAR에는 mod_stock_002·003·akms·axis 없음, 모드 총은 제 칸 이름) '항상'이어도 빠졌다 → 게임 DB의 같은 종류 칸을 모두 채운다.
                 if (force) foreach (var key in AllSlotNames().Where(k => k.StartsWith(prefix, StringComparison.Ordinal))) wm[key] = v;
             }
@@ -912,7 +912,7 @@ public static class GearApply
                     int lo = wl.Keys.Min(TierOfMed);
                     foreach (var m in wl.Keys.Where(m => TierOfMed(m) > lo).ToList()) wl.Remove(m);
                 }
-                // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 적용한다 — 범위 아래 티어는 뺀다.
+                // 1.3.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 적용한다 — 범위 아래 티어는 뺀다.
                 // '아래 전부'면 그대로, 표에 직접 넣은 목록은 사용자가 고른 것이라 그대로, 전부 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
                 if (!ownList && c.TierRange != "all" && wl.Count > 0)
                 {

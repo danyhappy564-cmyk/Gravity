@@ -13,7 +13,7 @@ public static class RoleSplit
     public static readonly string[] Cults = ["cult_priest", "cult_warrior", "cult_predvestnik", "cult_prizrak", "cult_oni"];
 
     /// <summary>
-    /// 2.0.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다(Escorts). 이제 닿으므로, 고친 적 없는 옛 처음 값은
+    /// 1.3.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다(Escorts). 이제 닿으므로, 고친 적 없는 옛 처음 값은
     /// 지금까지 실제로 나오던 게임 인원으로 바꿔 둔다(0~0 = 게임 값). 사용자가 바꾼 숫자는 그대로. 웹 migrateEscorts와 같은 규칙.
     /// </summary>
     private static readonly (string Id, int Min, int Max, int NewMin, int NewMax)[] OldEscorts =
