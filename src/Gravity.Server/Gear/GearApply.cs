@@ -58,6 +58,8 @@ public sealed class GearContext
     {
         if (Black.Contains(id)) return true;
         if (Info(id) is not { } info) return false;
+        // 2.0.0 #209: 봇이 쓸 수 없는 아이템(거치 무기, 게임이 'DO NOT USE'로 막은 것, 파편 템플릿)은 SPT 기본 목록에 있어도 늘 막는다 — 기본 블랙리스트처럼.
+        if (!info.Available) return true;
         if (info.Quest && (Settings.NoQuest || Settings.BlockQuest || !Role.Quest)) return true;
         // 1.0.9: 모드 아이템 전체 스위치가 꺼지면 모드 아이템은 막는다. PackNStrap 벨트는 따로 있는 벨트 설정(pns.on)을 따른다.
         if (info.Mod && !Settings.ModsOn && !GearBelts.IsBelt(Items, id)) return true;
@@ -504,7 +506,19 @@ public static class GearApply
         {
             var list = grp.ToList();
             var over = list.Where(m => TierOf(m) > c.Pick.Tier).ToList();
-            if (over.Count < list.Count) { foreach (var m in over) res.Remove(m); continue; }
+            if (over.Count < list.Count)
+            {
+                foreach (var m in over) { res.Remove(m); list.Remove(m); }
+                // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 — 범위 아래 티어는 뺀다.
+                // '아래 전부'면 그대로, 그 종류가 다 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
+                if (c.TierRange != "all")
+                {
+                    int floor = RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown);
+                    var under = list.Where(m => TierOf(m) < floor).ToList();
+                    if (under.Count < list.Count) foreach (var m in under) res.Remove(m);
+                }
+                continue;
+            }
             int lo = list.Min(TierOf);
             foreach (var m in list.Where(m => TierOf(m) > lo)) res.Remove(m);
         }
@@ -679,6 +693,22 @@ public static class GearApply
         return (day, g.NightNvg);
     }
 
+    private static string[] _slotNames = [];
+    private static object? _slotSrc;
+    /// <summary>게임 DB(모드 아이템 포함)에 있는 부품 칸 이름 전부(소문자). 템플릿이 바뀌면 다시 만든다.</summary>
+    internal static string[] AllSlotNames()
+    {
+        var t = GearRuntime.Templates;
+        if (t == null) return [];
+        if (!ReferenceEquals(_slotSrc, t))
+        {
+            _slotNames = t.Values.SelectMany(x => x.Properties?.Slots ?? []).Select(s => s.Name?.ToLowerInvariant() ?? "")
+                .Where(n => n.StartsWith("mod_", StringComparison.Ordinal)).Distinct().ToArray();
+            _slotSrc = t;
+        }
+        return _slotNames;
+    }
+
     private static (double Day, double Night, bool Follow) ApplyChances(BotType bot, GearSettings g, TierCaps caps, RoleGear role, GearTable table, bool night)
     {
         var ch = bot.BotChances;
@@ -720,6 +750,9 @@ public static class GearApply
                 bool force=prefix=="mod_scope"&&g.ForceScope||prefix=="mod_muzzle"&&g.ForceMuzzle||prefix=="mod_stock"&&g.ForceStock;
                 foreach (var key in wm.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList()) wm[key] = force ? v : table.PartChances.GetValueOrDefault(key,v);
                 wm[prefix] = v;
+                // 2.0.0 외부 제보 #209(개머리판 없는 총): SPT는 확률표에 칸 이름이 없으면 0%로 보고 건너뛴다(ShouldModBeSpawned → GetValueOrDefault).
+                // 봇 표마다 있는 칸이 달라(BEAR에는 mod_stock_002·003·akms·axis 없음, 모드 총은 제 칸 이름) '항상'이어도 빠졌다 → 게임 DB의 같은 종류 칸을 모두 채운다.
+                if (force) foreach (var key in AllSlotNames().Where(k => k.StartsWith(prefix, StringComparison.Ordinal))) wm[key] = v;
             }
             // 1.1.0(#64): SPT는 마운트 칸(mod_mount·mod_mount_000)에 마운트가 붙어야 그 아래 조준경 칸을 100%로 올린다.
             // 마운트 굴림이 조준경 확률보다 낮으면 AK·볼트액션처럼 마운트가 있어야 조준경을 다는 총에서 조준경이 빠지므로
@@ -772,6 +805,14 @@ public static class GearApply
                 {
                     int lo = wl.Keys.Min(TierOfMed);
                     foreach (var m in wl.Keys.Where(m => TierOfMed(m) > lo).ToList()) wl.Remove(m);
+                }
+                // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 적용한다 — 범위 아래 티어는 뺀다.
+                // '아래 전부'면 그대로, 표에 직접 넣은 목록은 사용자가 고른 것이라 그대로, 전부 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
+                if (!ownList && c.TierRange != "all" && wl.Count > 0)
+                {
+                    int floor = RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown);
+                    var under = wl.Keys.Where(m => TierOfMed(m) < floor).ToList();
+                    if (under.Count < wl.Count) foreach (var m in under) wl.Remove(m);
                 }
             }
             if (!table.Gen.TryGetValue(key, out var mm)) return;
