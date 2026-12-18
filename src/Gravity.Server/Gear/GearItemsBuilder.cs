@@ -10,6 +10,7 @@ public static class GearItemsBuilder
 {
     private const string WeaponBase = "5422acb9af1c889c16000029";
     private const string StationaryWeaponBase = "6ae86457db4fb4804a063189"; // 거치 무기(AGS-30·NSV·PKTM) — 봇 장비 후보에서 뺀다
+    internal static readonly System.Text.RegularExpressions.Regex DoNotUseName = new(@"DO[ _]NOT[ _]USE", System.Text.RegularExpressions.RegexOptions.CultureInvariant); // 게임 표시는 대문자 — 보통 문장의 'Do not use'는 거르지 않는다
     private const string ThermalBase = "5d21f59b6dbe99052b54ef83"; // 열화상 고글(T-7)
     // 2.0.0(외부 제보: 해독된 플래시 드라이브·백신·일기를 든 봇): 퀘스트 분류(QuestItem·Completable 노드) 아래에는
     // QuestItem 표시가 꺼진 아이템이 있다(QuestItem 노드 19개, 쪽지·테이프 대부분). 표시와 분류 둘 다 퀘스트로 본다.
@@ -223,6 +224,11 @@ public static class GearItemsBuilder
     {
         var tpls = templates.Items;
         var prices = templates.Prices;
+        // 2.0.0 #209: 게임이 이름에 '!!!DO NOT USE!!!'를 붙여 막아 둔 아이템(40x46 M716 연막탄, 23x75 Cheremukha-7M, AXMC 10발 탄창 등)은 봇 후보에서 뺀다.
+        // 내부 이름(_name)에는 표시가 없어 영어 이름표로 본다. 이름표를 못 읽으면 거르지 않는다.
+        Dictionary<string, string>? enNames = null;
+        try { enNames = GearRuntime.Locale?.Invoke("en"); } catch { enNames = null; }
+        bool DoNotUse(string id) => enNames != null && enNames.TryGetValue(id + " Name", out var en) && DoNotUseName.IsMatch(en);
         var hb = templates.Handbook.Items.Where(h => h.Price.HasValue).GroupBy(h => h.Id.ToString()).ToDictionary(g => g.Key, g => g.First().Price!.Value);
         double PriceOf(string id) => prices.TryGetValue(new MongoId(id), out var pp) ? pp : hb.GetValueOrDefault(id);
         var hbCat = templates.Handbook.Items.GroupBy(h => h.Id.ToString()).ToDictionary(g => g.Key, g => g.First().ParentId.ToString());
@@ -299,6 +305,7 @@ public static class GearItemsBuilder
                 Available = string.Equals(t.Type, "Item", StringComparison.OrdinalIgnoreCase)
                             && !(t.Name ?? "").StartsWith("shrapnel", StringComparison.OrdinalIgnoreCase)
                             && !IsA(id, StationaryWeaponBase)
+                            && !DoNotUse(id)
             };
         }
         var pools = new List<(string, string)>();
