@@ -58,6 +58,9 @@ namespace Gravity.Client
             AbpsPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(AbpsGuid);
             FikaPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHost.Guid);
             AddComponent<DevViewRunner>();
+            // AppleTree: 탭이 부탁한 아이템 사진 그리기·조끼 격자 재기(메인 메뉴에서만, 꺼져 있으면 30초마다 묻기만)
+            AddComponent<AppleTree.IconRunner>();
+            AddComponent<AppleTree.LayoutRunner>();
             EnablePatches();
         }
 #else
@@ -70,6 +73,8 @@ namespace Gravity.Client
             GLog.Init(Logger);
             AbpsPresent = Chainloader.PluginInfos.ContainsKey(AbpsGuid);
             FikaPresent = Chainloader.PluginInfos.ContainsKey(FikaHost.Guid);
+            gameObject.AddComponent<AppleTree.IconRunner>();
+            gameObject.AddComponent<AppleTree.LayoutRunner>();
             EnablePatches();
         }
 #endif

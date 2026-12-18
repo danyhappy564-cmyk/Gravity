@@ -30,16 +30,12 @@ namespace Gravity.Client
 
         /// <summary>
         /// 되풀이 요청용: SPT RequestHandler.PostJsonAsync는 부를 때마다 BepInEx 콘솔에 [REQUEST]·[REQUEST SUCCESSFUL] 두 줄을 찍는다.
-        /// 5.0은 같은 전송 객체(RequestHandler.HttpClient — 세션·압축·재시도 같음)로 직접 보내 그 두 줄만 뺀다. 4.1 빌드는 원래대로.
+        /// 같은 전송 객체(RequestHandler.HttpClient — 세션·압축·재시도 같음)로 직접 보내 그 두 줄만 뺀다.
         /// </summary>
         internal static async Task<string> QuietPostAsync(string path, string json)
         {
-#if SPT5
             var data = await RequestHandler.HttpClient.PostAsync(path, System.Text.Encoding.UTF8.GetBytes(json)).ConfigureAwait(false);
             return System.Text.Encoding.UTF8.GetString(data);
-#else
-            return await RequestHandler.PostJsonAsync(path, json).ConfigureAwait(false);
-#endif
         }
 
         /// <summary>조용한 주소가 없는 옛 서버면 한 번 실패한 뒤 옛 주소로 돌아간다.</summary>

@@ -12,11 +12,11 @@ public sealed record AddonRequest(string Method, string Path, JsonNode? Body, IR
 public sealed record AddonReply(int Status, object? Body);
 
 /// <summary>
-/// Gravity에 붙는 애드온(예: AppleTree). WwwRoot = 애드온 웹 파일 폴더(/gravity/addon/&lt;id&gt;/…로 나감),
+/// Gravity에 붙는 애드온. BuiltIn = Gravity에 들어 있는 것(AppleTree) — 같은 Id의 다른 모드가 바꿔 끼우지 못한다. WwwRoot = 애드온 웹 파일 폴더(/gravity/addon/&lt;id&gt;/…로 나감),
 /// Script·Style = 관리 페이지가 불러 붙일 파일 이름, Api = /gravity/addon/&lt;id&gt;/api/… 처리(없으면 404).
 /// </summary>
 public sealed record GravityAddon(string Id, string Name, string Version, string WwwRoot, string? Script, string? Style,
-    Func<AddonRequest, Task<AddonReply>>? Api);
+    Func<AddonRequest, Task<AddonReply>>? Api, bool BuiltIn = false);
 
 /// <summary>애드온 등록부. 애드온 서버 모드가 IOnLoad에서 Register를 부른다. 애드온이 없으면 목록이 비고 Gravity는 그대로.</summary>
 public static class GravityAddons
@@ -28,6 +28,7 @@ public static class GravityAddons
     public static bool Register(GravityAddon addon)
     {
         if (addon == null || !IdRule.IsMatch(addon.Id ?? "")) return false;
+        if (!addon.BuiltIn && Map.TryGetValue(addon.Id!, out var cur) && cur.BuiltIn) return false;
         Map[addon.Id!] = addon;
         return true;
     }
