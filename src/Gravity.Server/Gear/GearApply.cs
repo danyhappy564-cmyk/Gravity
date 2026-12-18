@@ -396,6 +396,14 @@ public static class GearApply
         // 다른 봇 표에서 빌려 온 칸(BlackDiv 표의 Wilcox L4G24 (Coyote) → PVS-31A 등)이 그대로 달려 게임에서 빨간(맞지 않는) 부품으로 보였다.
         int outside = parentId == null ? 0 : DropOutsideSlotFilter(set, parentId, slotName, c, required);
         unknown += outside;
+        // 1.2.2(#209): 헬멧 패치 칸은 스위치를 켰을 때만 채운다(c11-tn-4 패치 아이콘·겉모습이 빨강·하양으로 보여 제보됨).
+        if (!c.Settings.HelmetPatches && !required && slotName.StartsWith("mod_patch", StringComparison.OrdinalIgnoreCase) && set.Count > 0)
+        {
+            int n = set.Count; set.Clear();
+            return (n + unknown, false);
+        }
+        // 1.2.2(#209): 고르면 다른 필수 칸에 맞는 부품이 하나도 없게 되는 후보(막다른 핸드가드 등)는 뺀다. SPT는 그 필수 칸을 충돌 부품으로라도 채운다.
+        if (parentId != null && GearRuntime.Templates is { } tpd) unknown += DropDeadEnds(set, parentId, slotName, c.Items, (a, b) => Clash(tpd, a, b));
         var before = set.ToList();
         var res = FilterCore(set, slotName, c);
         if (unknown > 0) res = (res.Removed + unknown, res.Restored);
@@ -491,6 +499,59 @@ public static class GearApply
         else set.ExceptWith(bad);
         NoteOutside(parentId, slotName, bad);
         return bad.Count;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GearItems, System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<string, HashSet<string>>?>> DeadEndCache = new();
+
+    private static bool Clash(IReadOnlyDictionary<MongoId, TemplateItem> tp, string a, string b)
+    {
+        MongoId ma = new(a), mb = new(b);
+        return tp.TryGetValue(ma, out var ta) && ta.Properties?.ConflictingItems?.Contains(mb) == true
+            || tp.TryGetValue(mb, out var tb) && tb.Properties?.ConflictingItems?.Contains(ma) == true;
+    }
+
+    /// <summary>
+    /// 1.2.2(#209): 부모의 칸 S 후보 X가 그 부모의 다른 필수 칸 R이 받는 부품 전부와 충돌하면 X를 뺀다(다른 후보가 남을 때만).
+    /// SPT는 필수 칸에 맞는 부품이 없으면 DB에서 아무거나(충돌해도) 끼운다 — NL545 상부 + DD RIS II 핸드가드 → 충돌 총열(4.1 게임 DB 35건·부모 8개,
+    /// 바닐라 STM-9 + Lone Star Ion Lite는 SPT가 코드로 따로 막음). 부모마다 한 번 계산해 둔다.
+    /// </summary>
+    internal static int DropDeadEnds(HashSet<MongoId> set, string parentId, string slotName, GearItems items, Func<string, string, bool> clash)
+    {
+        if (set.Count < 2) return 0;
+        var cache = DeadEndCache.GetValue(items, _ => new());
+        var dead = cache.GetOrAdd(parentId, p => FindDeadEnds(p, items, clash));
+        if (dead == null) return 0;
+        var key = dead.Keys.FirstOrDefault(k => string.Equals(k, slotName, StringComparison.OrdinalIgnoreCase));
+        if (key == null) return 0;
+        var drop = set.Where(m => dead[key].Contains(m.ToString())).ToList();
+        if (drop.Count == 0 || drop.Count == set.Count) return 0;
+        set.ExceptWith(drop);
+        if (OutsideNoted.Count <= 500 && OutsideNoted.TryAdd("dead/" + parentId + "/" + slotName, 0))
+        {
+            var line = $"맞는 필수 부품이 없게 되는 후보를 뺌 / Dropped parts that leave a required slot with no compatible part: parent={parentId} slot={slotName} items={string.Join(",", drop.Take(8))}";
+            DiagLog.Remember("WARN", line);
+            DiagLog.GearLine(line);
+        }
+        return drop.Count;
+    }
+
+    private static Dictionary<string, HashSet<string>>? FindDeadEnds(string parentId, GearItems items, Func<string, string, bool> clash)
+    {
+        if (!items.CompatibleMods.TryGetValue(parentId, out var compat) || items.Info.GetValueOrDefault(parentId)?.RequiredSlots is not { Count: > 0 } req) return null;
+        var reqSlots = compat.Where(kv => req.Contains(kv.Key.ToLowerInvariant()) && kv.Value.Length > 0).ToList();
+        if (reqSlots.Count == 0) return null;
+        Dictionary<string, HashSet<string>>? res = null;
+        foreach (var (slot, cands) in compat)
+            foreach (var x in cands)
+                foreach (var (rName, rCands) in reqSlots)
+                {
+                    if (string.Equals(rName, slot, StringComparison.OrdinalIgnoreCase) || !rCands.All(y => clash(x, y))) continue;
+                    res ??= new(StringComparer.OrdinalIgnoreCase);
+                    if (!res.TryGetValue(slot, out var hs)) res[slot] = hs = new(StringComparer.Ordinal);
+                    hs.Add(x);
+                    break;
+                }
+        return res;
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> OutsideNoted = new();
