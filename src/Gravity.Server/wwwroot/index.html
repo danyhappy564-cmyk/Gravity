@@ -4598,7 +4598,11 @@ function animAfter(){syncIntroBtn();{const tb=$('#tourBtn');if(tb&&tb.setAttribu
   const key=page+'|'+(typeof subTab!=='undefined'?subTab:'')+'|'+(typeof spawnTab!=='undefined'?spawnTab:'')+'|'+(typeof roleSel!=='undefined'?roleSel:'')+'|'+(typeof bossSel!=='undefined'?bossSel:'');
   if(key!==animKey){animKey=key;if(m.classList){m.classList.remove('navin');void m.offsetWidth;m.classList.add('navin');}clearTimeout(animTimer);animTimer=setTimeout(()=>{if(m.classList)m.classList.remove('navin');},1100);}
   animWarnScan([...m.querySelectorAll('.notice.warn,.captip,.needbad,.gapbad,.pill.warn,.badge.warn')]);}
-function rerender(){const y=window.scrollY;render();window.scrollTo(0,y);if(tlPopKey)openPop(tlPopKey,null,true);libSync();}
+/* 2.0.0 외부 제보 #209: 블랙리스트 검색은 치고 0.25초 뒤 서버 결과(blFetch)가 오면 다시 그리는데, 그때 검색창 포커스가 빠져
+   이어서 칠 수 없었다. 다시 그리기 전에 포커스가 있던 글 입력 칸(id 있는 것)을 기억해 커서 자리까지 되돌린다. */
+function rerender(){const a=document.activeElement,fid=a&&a.id&&/^(INPUT|TEXTAREA)$/.test(a.tagName)?a.id:'';let s0=null,s1=null;if(fid){try{s0=a.selectionStart;s1=a.selectionEnd;}catch(e){}}
+  const y=window.scrollY;render();window.scrollTo(0,y);if(tlPopKey)openPop(tlPopKey,null,true);libSync();
+  if(fid){const n=document.getElementById(fid);if(n&&n!==document.activeElement){n.focus({preventScroll:true});if(s0!=null)try{n.setSelectionRange(s0,s1);}catch(e){}}}}
 /* 내 프리셋 서버 저장(0.6): libReady = 서버 목록을 읽었음(못 읽었으면 덮어쓰지 않게 저장을 막음). 저장은 한 번에 하나, 도는 동안 바뀐 것은 끝난 뒤 마지막 상태로 한 번 더. */
 let libReady=false,libSaved='',libBusy=false,libLoadErr='';
 const libObj=()=>({raid:customPresets,gear:customTierPresets,spawn:customSpawnPresets});
@@ -4707,7 +4711,11 @@ if(d.itbl){const ids=[...itSel].filter(id=>blIdx(id)<0);ids.forEach(id=>state.bl
   if(d.tbot){tBot=d.tbot;if(tCopyTo===tBot)tCopyTo=TBOTS.find(x=>x[0]!==tBot)[0];rerender();return;}
   if(d.tsec){tSec=d.tsec;iq='';pickOpen='';pq='';rerender();return;}
   if(d.iadd2){const[p,id]=d.iadd2.split('|');get(p)[id]=10;toast(tr(T('추가했습니다','Added')));rerender();return;}
-  if(d.irm){const k=d.irm.split('.'),id=k.pop(),o=get(k.join('.'));/* 2.0.0 #178: 부착물 칸(야투경 포함)은 목록이 자동 후보 + 직접 정한 값이라 지우면 자동으로 되살아난다 → 무게 0(=빼기)으로 */if(k[0]==='tierData'&&k[3]==='parts'){o[id]=0;presetTouched('tierData');}else delete o[id];rerender();return;}
+  if(d.irm){const k=d.irm.split('.'),id=k.pop(),o=get(k.join('.'));/* 2.0.0 #178: 부착물 칸(야투경 포함)은 목록이 자동 후보 + 직접 정한 값이라 지우면 자동으로 되살아난다 → 무게 0(=빼기)으로 */if(k[0]==='tierData'&&k[3]==='parts'){o[id]=0;presetTouched('tierData');}
+    /* 2.0.0 외부 제보 #209: 자동 목록 칸은 아직 직접 지정 표가 없어(o 없음) X가 아무 일도 안 했다 — 가중치를 먼저 고쳐야만 됐음.
+       가중치 칸처럼 자동 목록을 먼저 직접 지정 표로 옮기고 뺀다. 마지막 하나를 지우면 칸이 다시 자동 목록이 되므로 그때는 무게 0으로 둔다. */
+    else if(k[0]==='tierData'&&k.length===5){const m=materialize(k[1],+k[2],k[3],k[4]);delete m[id];if(!Object.keys(m).length)m[id]=0;presetTouched('tierData');}
+    else if(o)delete o[id];rerender();return;}
   if(d.roster){rosterToggle(d.roster);rerender();return;}
   if(d.specmap){const [k,sid]=d.specmap.split('|'),cur=specMapSel[sid]||[];
     specMapSel[sid]=k==='all'?(cur.includes('all')?[]:['all']):cur.includes('all')?[k]:cur.includes(k)?cur.filter(x=>x!==k):[...cur,k];rerender();return;}
