@@ -9,6 +9,7 @@ namespace Gravity.Gear;
 public static class GearItemsBuilder
 {
     private const string WeaponBase = "5422acb9af1c889c16000029";
+    private const string StationaryWeaponBase = "6ae86457db4fb4804a063189"; // 거치 무기(AGS-30·NSV·PKTM) — 봇 장비 후보에서 뺀다
     private const string ThermalBase = "5d21f59b6dbe99052b54ef83"; // 열화상 고글(T-7)
     // 2.0.0(외부 제보: 해독된 플래시 드라이브·백신·일기를 든 봇): 퀘스트 분류(QuestItem·Completable 노드) 아래에는
     // QuestItem 표시가 꺼진 아이템이 있다(QuestItem 노드 19개, 쪽지·테이프 대부분). 표시와 분류 둘 다 퀘스트로 본다.
@@ -293,8 +294,11 @@ public static class GearItemsBuilder
                 TraderLevel = traderLevels?.GetValueOrDefault(id) ?? 0,
                 // 1.1.5(1차 하네스): 수류탄·지뢰 파편 템플릿(shrapnel_F1 등)은 구경이 9x18PM인 '탄'이라 저티어 9x18 탄으로 뽑혔다. 실제 탄이 아니므로 뺀다.
                 // KS-23 Shrapnel-10/25(patron_23x75_shrapnel_*)는 진짜 탄이라 이름이 shrapnel로 '시작'하는 것만 뺀다.
+                // 2.0.0 외부 제보 #209: 거치 무기(StationaryWeapon — AGS-30·NSV 우툐스·PKTM)는 무기 클래스 표에 없어 'special' 주무기로 떨어져
+                // 봇이 AGS를 들고 나왔다(상점 가격 0이라 자동 티어 '가격 모름' 가운데 구간). 맵에 박힌 거치대 전용이라 봇 장비 후보에서 아예 뺀다.
                 Available = string.Equals(t.Type, "Item", StringComparison.OrdinalIgnoreCase)
                             && !(t.Name ?? "").StartsWith("shrapnel", StringComparison.OrdinalIgnoreCase)
+                            && !IsA(id, StationaryWeaponBase)
             };
         }
         var pools = new List<(string, string)>();
