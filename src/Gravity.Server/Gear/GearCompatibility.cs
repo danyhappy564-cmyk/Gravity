@@ -72,6 +72,23 @@ public static class GearCompatibility
         return added;
     }
 
+    /// <summary>부품 표는 있는데 개머리판 칸(mod_stock*)이 하나도 없는 총에, 그 총이 받는 개머리판 칸을 더한다. 더한 칸 수를 돌려준다.</summary>
+    public static int AddStockSlots(Dictionary<MongoId,Dictionary<string,HashSet<MongoId>>> mods, IEnumerable<string> guns, GearItems items)
+    {
+        static bool Stock(string s)=>s.StartsWith("mod_stock",StringComparison.OrdinalIgnoreCase);
+        int added=0;
+        foreach(var id in guns.Distinct())
+        {
+            if(!mods.TryGetValue(id,out var slots)||slots==null||slots.Keys.Any(Stock)||!items.CompatibleMods.TryGetValue(id,out var compat))continue;
+            foreach(var(slot,ids) in compat)
+            {
+                if(!Stock(slot)||ids.Length==0)continue;
+                slots[slot]=ids.Select(x=>(MongoId)x).ToHashSet();added++;
+            }
+        }
+        return added;
+    }
+
     private static IReadOnlyDictionary<string,string[]> WithRequired(IReadOnlyDictionary<string,string[]> donor,
         IReadOnlyDictionary<string,string[]>? compat, IReadOnlySet<string>? required)
     {
