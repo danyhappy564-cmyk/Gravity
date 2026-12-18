@@ -392,6 +392,10 @@ public static class GearApply
         // 1.1.5(1차 하네스 A-slot): 총의 약실이 받는 탄과 하나도 겹치지 않는 탄창은 뺀다(다른 후보가 남을 때만).
         // SalcosArmory는 .300 BLK AK 탄창을 5.45 AK 탄창 칸에도 넣어, 봇이 .300 탄창에 5.45 탄을 채운 채 들고 나왔다.
         if (slotName == "mod_magazine" && parentId != null && GearRuntime.Templates is { } tp) DropWrongCaliberMags(set, parentId, tp);
+        // 1.2.2(#209): 그 칸 필터가 받지 않는 후보는 뺀다. SPT는 봇 표만 믿고 칸 필터를 다시 보지 않는다.
+        // 다른 봇 표에서 빌려 온 칸(BlackDiv 표의 Wilcox L4G24 (Coyote) → PVS-31A 등)이 그대로 달려 게임에서 빨간(맞지 않는) 부품으로 보였다.
+        int outside = parentId == null ? 0 : DropOutsideSlotFilter(set, parentId, slotName, c, required);
+        unknown += outside;
         var before = set.ToList();
         var res = FilterCore(set, slotName, c);
         if (unknown > 0) res = (res.Removed + unknown, res.Restored);
@@ -456,6 +460,47 @@ public static class GearApply
         if (GearRuntime.Templates is not { } tp || !MongoId.IsValidMongoId(parentId) || !tp.TryGetValue(new MongoId(parentId), out var p)) return [];
         var slot = p.Properties?.Slots?.FirstOrDefault(x => string.Equals(x.Name, slotName, StringComparison.OrdinalIgnoreCase));
         return slot?.Properties?.Filters?.SelectMany(f => f.Filter ?? []) ?? [];
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string[], HashSet<string>> AllowedSets = new();
+
+    /// <summary>
+    /// 1.2.2(#209): 칸 필터(부모 클래스 필터는 실제 아이템으로 펼친 CompatibleMods) 밖 후보를 뺀다. 부모나 칸을 모르면 그대로 둔다.
+    /// 다 빠지면: 필수 칸은 그 칸이 받는 막히지 않은 아이템으로 바꾸고(빈 필수 칸은 SPT가 null로 멈춤), 그런 것도 없으면 원래대로 둔다.
+    /// </summary>
+    internal static int DropOutsideSlotFilter(HashSet<MongoId> set, string parentId, string slotName, GearContext c, bool required)
+    {
+        if (set.Count == 0 || !c.Items.CompatibleMods.TryGetValue(parentId, out var compat)) return 0;
+        if (!compat.TryGetValue(slotName, out var allowed))
+        {
+            var key = compat.Keys.FirstOrDefault(k => string.Equals(k, slotName, StringComparison.OrdinalIgnoreCase));
+            if (key == null) return 0;
+            allowed = compat[key];
+        }
+        if (allowed.Length == 0) return 0;
+        var ok = AllowedSets.GetValue(allowed, a => new HashSet<string>(a, StringComparer.Ordinal));
+        var bad = set.Where(m => !ok.Contains(m.ToString())).ToList();
+        if (bad.Count == 0) return 0;
+        if (bad.Count == set.Count && required)
+        {
+            var repl = allowed.Where(id => !c.Blocked(id)).ToList();
+            if (repl.Count == 0) return 0;
+            set.Clear();
+            foreach (var id in repl) set.Add(new MongoId(id));
+        }
+        else set.ExceptWith(bad);
+        NoteOutside(parentId, slotName, bad);
+        return bad.Count;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> OutsideNoted = new();
+
+    private static void NoteOutside(string parentId, string slotName, List<MongoId> bad)
+    {
+        if (OutsideNoted.Count > 500 || !OutsideNoted.TryAdd(parentId + "/" + slotName, 0)) return;
+        var line = $"칸 필터 밖 부품을 후보에서 뺌 / Dropped parts the slot does not accept: parent={parentId} slot={slotName} items={string.Join(",", bad.Take(8))}";
+        DiagLog.Remember("WARN", line);
+        DiagLog.GearLine(line);
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> UnknownNoted = new();
