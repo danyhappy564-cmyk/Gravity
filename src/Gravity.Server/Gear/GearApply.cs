@@ -54,7 +54,11 @@ public sealed class GearContext
     public bool LootBlocked(string id) => Blocked(id) || (!Role.Keys && Items.Info.TryGetValue(id, out var x) && x.Cat == "key");
 
     /// <summary>블랙리스트·퀘스트 템·이번 판 묶음 밖 모드 아이템(1.1.0: 탄약은 무기를 따라가므로 묶음 검사 안 함)·PMC 전용 모드 아이템. 어떤 경우에도 되살리지 않는다.</summary>
-    public bool Blocked(string id)
+    public bool Blocked(string id) => Blocked(id, false, false);
+
+    /// <param name="anySample">참이면 '이번 판에 뽑힌 모드 아이템 묶음'은 따지지 않는다.</param>
+    /// <param name="ownPart">참이면 그 모드의 부착물을 꺼 둔 것·모드 아이템 PMC 전용도 따지지 않는다(이미 든 그 모드 총의 자기 부품일 때만 쓴다).</param>
+    public bool Blocked(string id, bool anySample, bool ownPart)
     {
         if (Black.Contains(id)) return true;
         if (Info(id) is not { } info) return false;
@@ -63,7 +67,7 @@ public sealed class GearContext
         if (info.Quest && (Settings.NoQuest || Settings.BlockQuest || !Role.Quest)) return true;
         // 1.0.9: 모드 아이템 전체 스위치가 꺼지면 모드 아이템은 막는다. PackNStrap 벨트는 따로 있는 벨트 설정(pns.on)을 따른다.
         if (info.Mod && !Settings.ModsOn && !GearBelts.IsBelt(Items, id)) return true;
-        if (info.Mod && (Settings.ModDisabled(info) || (info.Section != "ammo" && !Raid.ModAllowed(id)) || (Settings.ModPmcOnly && !Pick.Pmc))) return true;
+        if (info.Mod && ((!ownPart && Settings.ModDisabled(info)) || (!anySample && info.Section != "ammo" && !Raid.ModAllowed(id)) || (!ownPart && Settings.ModPmcOnly && !Pick.Pmc))) return true;
         // 가져온 원작 프리셋 표(only): 모드 아이템은 어느 칸에서도 쓰지 않는다(부착물·탄약·소모품 포함, 모드 설정과 무관).
         // 1.1.6 #106: 모드 자동 끼우기(기본 켬)가 켜져 있으면 목록 전용 표에도 모드 아이템을 끼워 넣는다(그 총의 모드 부품도 허용). 끄면 예전처럼 막는다.
         if (info.Mod && !Settings.ModAutoFill && Settings.TableFor(Pick.RoleId, Pick.Tier).Only) return true;
@@ -318,6 +322,10 @@ public static class GearApply
         }
         // 1.1.0: 표 안 부품 중 칸 표가 없는 것은 다른 봇 표로 메운다(TRG M10 조준경 마운트 등).
         if(inv?.Mods!=null)GearCompatibility.FillHoles(inv.Mods,c.Items,c.Blocked);
+        // 2.0.0 외부 제보 #209: 빌려 온 봇 표에 그 총의 개머리판 칸이 아예 없으면 '개머리판 항상'이 닿지 않는다 → 총이 받는 개머리판 목록으로 칸을 만든다.
+        if (c.Settings.ForceStock && inv?.Mods != null && inv.Equipment != null)
+            GearCompatibility.AddStockSlots(inv.Mods, inv.Equipment.Where(kv => kv.Key is EquipmentSlots.FirstPrimaryWeapon or EquipmentSlots.SecondPrimaryWeapon && kv.Value != null)
+                .SelectMany(kv => kv.Value.Keys).Select(m => m.ToString()), c.Items);
         // 1.1.5(1차 하네스 F-plate): 봇 원래 표의 판 칸에 이 티어 등급 범위 판이 하나도 없으면(SPT 레이더 Kirasa-N 앞판 = AR500 LP 3급뿐 등),
         // 그 방탄복이 실제로 받는 판 중 범위 안 것을 더한다. 안 그러면 거르기가 '가장 가까운 등급'으로 대체해 T5 레이더가 3급 판을 단다.
         if (inv?.Mods != null)
@@ -407,6 +415,17 @@ public static class GearApply
         var before = set.ToList();
         var res = FilterCore(set, slotName, c);
         if (unknown > 0) res = (res.Removed + unknown, res.Restored);
+        // 2.0.0 외부 제보 #209(모드 아이템을 켜면 개머리판 없는 총): 다른 모드 총의 전용 개머리판이 이번 판에 안 뽑혔거나 그 모드의 부착물을 꺼 두면
+        // 칸이 통째로 비었다. '개머리판 항상'이 켜져 있으면 뽑기에서 빠진 것과 그 총과 같은 모드의 개머리판을 되살린다(블랙리스트·모드 아이템 끔은 그대로 막음).
+        if (set.Count == 0 && !required && c.Settings.ForceStock && slotName.StartsWith("mod_stock", StringComparison.OrdinalIgnoreCase))
+        {
+            var table = c.Settings.TableFor(c.Pick.RoleId, c.Pick.Tier);
+            var gun = parentId == null ? null : c.Info(parentId);
+            bool Own(MongoId m) => gun is { Mod: true } && c.Info(m.ToString())?.Source == gun.Source;
+            foreach (var m in before)
+                if (!c.Blocked(m.ToString(), true, Own(m)) && (c.Info(m.ToString()) is not { } i || GearPools.Weight(table, i, m.ToString()) is not <= 0)) set.Add(m);
+            return set.Count > 0 ? (before.Count - set.Count + unknown, true) : res;
+        }
         if (set.Count > 0 || !required || before.Count == 0) return res;
         // 2.0.0(SPT 5.0): 5.0 봇 종류의 부품 후보가 좁아(예: 스캐브 AK 손잡이 후보 1개) 그 하나를 블랙리스트에 넣으면
         // 예전엔 블랙리스트 예외로 되살아났다(1차 하네스 bl-grip F-black 12.4%). 먼저 부모 칸의 게임 DB 호환 목록에서
@@ -424,7 +443,8 @@ public static class GearApply
                 return (before.Count + unknown, true);
             }
         }
-        var soft = before.Where(m => !c.Black.Contains(m.ToString())).ToList();
+        // 게임이 막은 아이템(DO NOT USE 등)은 되살리지 않는다 — AXMC .338의 노리쇠 칸에서 막힌 7.62 노리쇠가 함께 살아나 총열과 충돌했다.
+        var soft = before.Where(m => !c.Black.Contains(m.ToString()) && c.Info(m.ToString())?.Available != false).ToList();
         foreach (var m in soft.Count > 0 ? soft : before) set.Add(m);
         var line = $"필수 칸 복원 / Required slot restored: {c.Pick.RoleId} T{c.Pick.Tier + 1} parent={parentId ?? "?"} slot={slotName} items={string.Join(",", set)} blacklistException={soft.Count == 0}";
         DiagLog.Remember("WARN", line);
