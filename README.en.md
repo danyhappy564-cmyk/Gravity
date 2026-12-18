@@ -17,9 +17,9 @@
 
 ## Changelog
 
-The full changelog (93 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-010.md`](changelog/CHANGELOG-010.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (97 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-010.md`](changelog/CHANGELOG-010.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 1.2.1
+# Gravity 1.3.0
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
@@ -54,6 +54,14 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 - **Clothing** (Mod items → Clothing tab): PMCs and scavs wear clothes only from checked mods (matching their side; chosen per mod). Until you save it once, bot outfits are left untouched.
 - Loadout presets: **Gravity auto** and **Realistic Live-like** (see Credits) are built in; you can save your own.
 
+**AppleTree (1.3.0)**
+
+![AppleTree](https://raw.githubusercontent.com/danyhappy564-cmyk/Gravity/main/release-notes/images/appletree-en.gif)
+
+- Build **sets** piece by piece and give them to bots by type and tier (off by default).
+- Set the chance to wear a set and try it with Raid roll. Bots without a set are built by the loadout module.
+- Import equipment and weapon builds saved in the game, and trade sets with share codes.
+
 ## Install
 
 1. Extract the archive into your SPT 4.1 folder. You should get `BepInEx\plugins\Gravity` and `SPT_Runtime\user\mods\Gravity`.
@@ -62,7 +70,9 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
-Keep both server and client on **1.2.x**. Mixing with 1.1.x or older is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+Keep both server and client on **1.3.x**. Mixing with 1.2.x or older is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**1.3.0:** **AppleTree** is built in (off by default). Make **gear sets** down to the attachments, magazines and clothes, then give them to bots by type and tier. There is nothing extra to download: turn it on under *Advanced settings › AppleTree*. Bots no longer carry stationary weapons (AGS-30 and the like) or items the game marks DO NOT USE, and no longer get parts that do not fit or conflict. Boss escort and Rogue counts now reach the raid, the Realistic Live-like preset's per-bot tables are saved again, and Factory's late starting PMCs are fixed. New options: **Best-penetration ammo only** per role, **Separate squad sizes for starting PMCs**, modded armor inheriting vanilla tiers (off by default) and a night vision slot. Right after updating, meds and loose rounds go to the container that suits them first, consumables follow the gear tier range, and mod helmets no longer get patches (turn them on with *Mod items › Put patches on mod helmets*). The minor version went up: update server and client together to 1.3.0.
 
 **1.2.1:** PMCs held in the game queue by the map cap **no longer block scav refills**. They no longer count as pending scavs, and PMC squads or members that wait more than **3 minutes** at the cap are dropped to free their slots (30 seconds for members whose leader is dead). PMCs with map-wide placement no longer spawn at sniper spots, and a lone near-refill scav spawns as a regular scav (groups of two or more stay group scavs, as in vanilla). Weapon build › Mags · ammo gains **At least 1 spare mag** (off by default) and **Large mag size** (default 60 rounds, 31–100). Item tiers split carbines and assault rifles the way traders do (SAG AK-545, ADAR, TX-15, VPO-136 and VPO-209 are carbines; AS VAL is an assault rifle; only display and filters change), and you can pick several blacklist entries at once to set their scope and tiers or remove them. Mod names on the Clothing tab are no longer cut off. Also fixed PMCs failing to generate when mod items are on and another mod's weapon points to magazines or parts that do not exist in the game (missing items are now skipped). The spawn fixes and the spare-mag switch come from rootdarkarchon's pull requests (#6, #7). 1.2.1 mixes with 1.2.0.
 
