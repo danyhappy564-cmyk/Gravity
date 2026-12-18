@@ -320,6 +320,9 @@ public class GearModPoolPatch : AbstractPatch
             var set = new HashSet<MongoId>(__result);
             var req = c.Required(parent, slot);
             GearApply.FilterModSet(set, slot, c, req, parent);
+            if (request.Weapon?.FirstOrDefault()?.Template.ToString() is { } gun && GearRuntime.Templates is { } tp)
+                GearApply.DropGunDeadEnds(set, gun, c.Items, (a, b) => GearApply.Clash(tp, a, b),
+                    () => GearApply.DbSlotCandidates(parent, slot).Where(m => tp.ContainsKey(m) && !c.Blocked(m.ToString())));
             GearApply.DropOddWeaponParts(set, req, request.Weapon?.Select(i => i.Template.ToString()) ?? [],
                 request.ConflictingItemTpls?.Select(m => m.ToString()) ?? [], GearApply.IsDotSight);
             __result = set;
@@ -341,16 +344,22 @@ public class GearItemDbModPatch : AbstractPatch
     {
         var c = GearRuntime.Current;
         var tpls = GearRuntime.Templates;
-        if (c == null || tpls == null || __result == null || !c.Blocked(__result.Value.ToString())) return;
+        if (c == null || tpls == null || __result == null) return;
         try
         {
+            // 봇 표에 칸이 비어 SPT가 DB에서 고른 부품도 총의 필수 칸을 막는지 본다(AXMC .338 + .300WM 위 총몸).
+            var gun = items?.FirstOrDefault()?.Template.ToString();
+            bool Dead(MongoId m) => gun != null && GearApply.GunDead(gun, m.ToString(), c.Items, (a, b) => GearApply.Clash(tpls, a, b));
+            if (!c.Blocked(__result.Value.ToString()) && !Dead(__result.Value)) return;
             var filter = parentSlot?.Properties?.Filters?.FirstOrDefault()?.Filter;
             if (filter == null || filter.Count == 0) return;
             var set = new HashSet<MongoId>(filter.Where(m => !c.Blocked(m.ToString())));
             if (set.Count == 0) return;
             GearApply.FilterModSet(set, modSlot ?? "", c, true);
             var have = items?.Select(i => i.Template).ToList() ?? [];
-            var ok = set.Where(m => !c.Blocked(m.ToString()) && tpls.TryGetValue(m, out var t) && !Conflicts(t, have, tpls)).ToList();
+            bool Fits(MongoId m) => !c.Blocked(m.ToString()) && tpls.TryGetValue(m, out var t) && !Conflicts(t, have, tpls) && !Dead(m);
+            var ok = set.Where(Fits).ToList();
+            if (ok.Count == 0) ok = filter.Where(Fits).ToList(); // 티어 거르기에 맞는 부품이 다 빠졌으면 티어보다 쏠 수 있는 총이 먼저
             if (ok.Count > 0) __result = ok[Random.Shared.Next(ok.Count)];
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }

@@ -137,6 +137,8 @@ public class GravityLoader(
             var vanillaCustom = Gravity.Gear.GearItemsBuilder.VanillaCustomizationIds(sptData);
             var suitLevels = Gravity.Gear.GearItemsBuilder.VanillaSuitLevels(sptData);
             var suitPrices = Gravity.Gear.GearItemsBuilder.VanillaSuitPrices(sptData);
+            // 이름표는 아이템 목록보다 먼저: 목록을 만들 때 'DO NOT USE' 이름을 읽어 막는다(나중에 넣으면 첫 목록에서 하나도 안 막힘)
+            Gravity.Gear.GearRuntime.Locale = lang => locales.GetLocaleDb(lang);
             Gravity.Gear.GearRuntime.Builder = () => Gravity.Gear.GearItemsBuilder.Build(templates, bots, vanilla, GravityBoot.ModsDir,
                 globals.ItemPresets.Values.Where(x => x.Encyclopedia.HasValue && x.Items != null).Select(x => (x.Encyclopedia!.Value.ToString(), x.Items!.Select(i => i.Template.ToString()))),
                 vanillaCustom, suitLevels, Gravity.Gear.GearItemsBuilder.SuitOffers(traders.Values, templates), suitPrices,
@@ -150,7 +152,6 @@ public class GravityLoader(
             Gravity.Gear.GearRuntime.CustomizationIds = (templates.Customization ?? new()).Keys.ToHashSet();
             Gravity.Gear.GearRuntime.BuildExtraPools(templates.Items);
             Gravity.Gear.GearRuntime.Containers = containers;
-            Gravity.Gear.GearRuntime.Locale = lang => locales.GetLocaleDb(lang);
             // APBS가 있으면 장비 패치를 아예 걸지 않는다. 걸어만 둬도 Harmony_Profiles(PBT)가 봇 레벨 함수에
             // 다른 모드 패치가 있다고 보고 APBS 커리어 연동을 끈다(1.0.1).
             if (!detect.GearLocked)

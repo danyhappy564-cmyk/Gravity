@@ -523,7 +523,7 @@ public static class GearApply
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GearItems, System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<string, HashSet<string>>?>> DeadEndCache = new();
 
-    private static bool Clash(IReadOnlyDictionary<MongoId, TemplateItem> tp, string a, string b)
+    internal static bool Clash(IReadOnlyDictionary<MongoId, TemplateItem> tp, string a, string b)
     {
         MongoId ma = new(a), mb = new(b);
         return tp.TryGetValue(ma, out var ta) && ta.Properties?.ConflictingItems?.Contains(mb) == true
@@ -573,6 +573,48 @@ public static class GearApply
                 }
         return res;
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GearItems, System.Collections.Concurrent.ConcurrentDictionary<(string Gun, string Part), bool>> GunDeadCache = new();
+
+    /// <summary>
+    /// 1.3.0: 총 안쪽 부품 X(위 총몸 등)를 고르면 총의 필수 칸(노리쇠 등)에 맞는 부품이 하나도 없게 되는 경우 X를 뺀다.
+    /// 남은 후보가 전부 막다른 것이면(티어 거르기 뒤 .300WM 총몸만 남은 경우) 그 칸이 받는 맞는 부품으로 바꾸고, 그것도 없으면 그대로 둔다.
+    /// AXMC .338에 .300WM 위 총몸이 끼면 그 총열이 정상 노리쇠와 모두 충돌해, 게임이 막은 노리쇠가 들어가고 탄창도 빠졌다(PMC AXMC 12정 중 8정).
+    /// DropDeadEnds는 같은 부모의 칸끼리만 보므로 여기서는 총 뿌리의 필수 칸과 X의 필수 칸을 견준다.
+    /// </summary>
+    /// <param name="others">그 칸이 받는, 이 봇에 막히지 않은 부품 전부(전부 막다른 부품일 때만 부른다).</param>
+    internal static int DropGunDeadEnds(HashSet<MongoId> set, string gun, GearItems items, Func<string, string, bool> clash, Func<IEnumerable<MongoId>>? others = null)
+    {
+        if (set.Count == 0 || !items.CompatibleMods.ContainsKey(gun)) return 0;
+        bool Dead(MongoId m) => GunDead(gun, m.ToString(), items, clash);
+        var drop = set.Where(Dead).ToList();
+        if (drop.Count == 0) return 0;
+        if (drop.Count == set.Count)
+        {
+            var alt = others?.Invoke().Where(m => !Dead(m)).ToList() ?? [];
+            if (alt.Count == 0) return 0;
+            set.UnionWith(alt);
+        }
+        set.ExceptWith(drop);
+        return drop.Count;
+    }
+
+    /// <summary>이 총에 이 부품을 달면 총의 필수 칸 하나가 맞는 부품 없이 남는지(총·부품마다 한 번 계산).</summary>
+    internal static bool GunDead(string gun, string part, GearItems items, Func<string, string, bool> clash) =>
+        GunDeadCache.GetValue(items, _ => new()).GetOrAdd((gun, part), k => IsGunDeadEnd(k.Gun, k.Part, items, clash));
+
+    private static bool IsGunDeadEnd(string gun, string part, GearItems items, Func<string, string, bool> clash)
+    {
+        var need = RequiredLists(gun, items);
+        // 부품 y가 총의 필수 칸 하나를 통째로 막는지. 부품 자신이 그 칸의 후보면(노리쇠끼리) 따지지 않는다.
+        bool Kills(string y) => need.Any(list => !list.Contains(y) && list.All(z => clash(y, z)));
+        // 부품 자신이 막거나(.300WM 총열), 부품의 필수 칸에 무엇을 달아도 막으면(.300WM 위 총몸) 막다른 부품
+        return need.Count > 0 && (Kills(part) || RequiredLists(part, items).Any(own => own.All(Kills)));
+    }
+
+    private static List<string[]> RequiredLists(string id, GearItems items) =>
+        items.CompatibleMods.TryGetValue(id, out var compat) && items.Info.GetValueOrDefault(id)?.RequiredSlots is { Count: > 0 } req
+            ? compat.Where(kv => kv.Value.Length > 0 && req.Contains(kv.Key.ToLowerInvariant())).Select(kv => kv.Value).ToList() : [];
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> OutsideNoted = new();
 
