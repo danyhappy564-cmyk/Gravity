@@ -146,6 +146,8 @@ public sealed record GearSettings(
     public int PartsShift { get; init; }
     /// <summary>2.0.0 #176 모드 아이템 등급 물려받기(웹 gear.inheritTier, 기본 끔): 직접 티어가 없는 모드 방어구가 방호 수치(등급·내구도·재질·무게·칸)가 같은 바닐라 아이템의 자동 티어를 쓴다.</summary>
     public bool InheritTier { get; init; }
+    /// <summary>AppleTree를 쓰는지(addons.appletree, 기본 꺼짐). 이 칸이 없는 저장본은 세트가 들어 있을 때만 켜진 것으로 본다.</summary>
+    public bool AppleTreeOn { get; init; }
     /// <summary>AppleTree 세트(설정·장비 프리셋의 appletree 칸). 꺼져 있거나 세트가 없으면 지금 Gravity와 같음.</summary>
     public Gravity.Gear.LoadoutConfig Loadouts { get; init; } = Gravity.Gear.LoadoutConfig.Off;
     /// <summary>1.1.0 무기 화면의 낱개 탄약·대용량 탄창·부품 개수·밤 손전등·맵별 무기 성향.</summary>
@@ -416,6 +418,9 @@ public static partial class ConfigModel
             Belts = new BeltSettings(r.Bool(g + "pns.on", true), r.Bool(g + "pns.pmcOnly", true), r.Bool(g + "pns.unlootable", true)),
             Weapons = Gravity.Gear.WeaponExtras.Read(r), SplitAmmo = v110 && r.Bool(g + "splitAmmo", true), Seasonal = r.Bool(g + "seasonal", true), ClothingLevel = r.Bool(g + "clothingLevel", true), ClothingRange = r.Str(g + "clothingRange", "near", "exact", "near", "all"), ModClothUnlockTier = (int)r.Num(g + "modClothUnlockTier", 4, 1, 7), ModClothCheap = r.Bool(g + "modClothCheap", false),
             TierRange = r.Str(g + "tierRange", "near", "exact", "near", "all"), PartsShift = (int)Math.Round(r.Num(g + "partsShift", 0, -3, 3)), InheritTier = r.Bool(g + "inheritTier", false),
-            Loadouts = Gravity.Gear.LoadoutConfig.Parse(r.Node("appletree"), r.Clamped) };
+            AppleTreeOn = AppleTreeFlag(r), Loadouts = AppleTreeFlag(r) ? Gravity.Gear.LoadoutConfig.Parse(r.Node("appletree"), r.Clamped) : Gravity.Gear.LoadoutConfig.Off };
     }
+
+    private static bool AppleTreeFlag(ConfigModel.Reader r) =>
+        r.Bool("addons.appletree", r.Node("appletree.sets") is JsonArray { Count: > 0 });
 }

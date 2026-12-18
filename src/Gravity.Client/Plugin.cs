@@ -49,6 +49,9 @@ namespace Gravity.Client
             Log.Init(Logger);
             AbpsPresent = Chainloader.PluginInfos.ContainsKey(AbpsGuid);
             FikaPresent = Chainloader.PluginInfos.ContainsKey(FikaHost.Guid);
+            // AppleTree: 탭이 부탁한 아이템 사진 그리기·조끼 격자 재기(메인 메뉴에서만, 꺼져 있으면 30초마다 묻기만)
+            gameObject.AddComponent<AppleTree.IconRunner>();
+            gameObject.AddComponent<AppleTree.LayoutRunner>();
 
             // 메뉴 진입 때 Hello, 레이드 시작·끝, 맵 상한. ABPS 유무와 무관하게 연결은 한다(서버에 ABPS를 알리려고).
             Enable(new MenuHelloPatch());
