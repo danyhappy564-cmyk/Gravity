@@ -277,6 +277,8 @@ public class GearFilterPatch : AbstractPatch
     /// 2.0.0(SPT 5.0): 5.0 봇 형식에는 '기록된 무기·장비 빌드'가 있어, 그 총·방어구를 뽑으면 SPT가 부품을 빌드 그대로 붙이고
     /// 부품 고르기(GetModPoolForSlot·FilterPlateModsForSlotByLevel 등 Gravity 패치)를 거치지 않는다(1차 하네스 12-08: 무기 85%·방어구 49%가 빌드 그대로,
     /// 방탄판 등급 범위 밖 1.0%). Gravity가 장비를 맡은 봇은 4.1처럼 부품을 새로 고르게 이 봇의 복제본에서만 빌드를 뗀다.
+    /// 칸별 실제 비율 표(ModWeights)도 뗀다: 있으면 SPT가 확률표(WeaponModsChances)를 안 보고 그 비율로 채워 '개머리판 항상'·조준경·소염기·부착물 확률이
+    /// 그 칸에서 무시된다(12-19: AS VAL Rotor 43 손잡이의 개머리판이 8정 중 8정 빈칸).
     /// 복제본의 목록 칸은 DB 원본 사전을 가리키므로 사전을 고치지 않고 칸만 비운다(다른 봇·장비 꺼진 역할은 그대로 빌드를 씀).
     /// </summary>
     internal static void DropRecordedBuilds(BotType bot)
@@ -284,6 +286,7 @@ public class GearFilterPatch : AbstractPatch
         if (bot.BotInventory is not { } inv) return;
         inv.WeaponBuilds = null;
         inv.EquipmentBuilds = null;
+        inv.ModWeights = null;
     }
 }
 
