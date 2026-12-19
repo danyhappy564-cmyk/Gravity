@@ -88,7 +88,7 @@ public static class ClientSettingsBuilder
             s.MaxRespawnPmc > 0 ? s.MaxRespawnPmc : -1, s.MaxRespawnScav > 0 ? s.MaxRespawnScav : -1,
             cfg.ClientOpts.PerFrame, Preload(plan, refill, cfg.ClientOpts.Preload), cfg.ClientOpts.PmcAnywhere,
             cfg.ClientOpts is { Markers: false, Zones: false, Overlay: false } ? null : new DevDto(cfg.ClientOpts.Markers, cfg.ClientOpts.Zones, cfg.ClientOpts.Overlay),
-            plan.Groups.Select(g => Math.Max(0, g.TimeSec - sim)).ToArray());
+            plan.Groups.Select(g => Math.Max(0, g.TimeSec - sim)).ToArray(), s.KillHoldSec);
     }
 
     /// <summary>

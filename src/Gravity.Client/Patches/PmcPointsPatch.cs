@@ -135,13 +135,18 @@ namespace Gravity.Client.Patches
             var reserved = new List<Vec3>(c.Reserved.Count);
             for (int i = 0; i < c.Reserved.Count; i++) reserved.Add(c.Reserved[i].pos);
             int inFlight = AddInFlight(c, ctx, reserved, now);
+            // 12-19: PMC가 방금 죽은 자리 둘레(PMC 사이 거리)는 잠깐 비워 둔다. 전에는 죽는 순간 거리 규칙이 풀려 기다리던 분대가 3초 안에 나왔다.
+            if (c.Started) c.Deaths.PmcSpots(UnityEngine.Time.time, c.S.KillHoldSec, reserved);
 
             var s = c.S;
             var actors = PmcZones.Actors();
             bool protect = s.ProtectOn && (!c.Started || c.Elapsed < s.ProtectSec);
             var rules = new PickRules(
                 PmcDist: s.PmcDist, BotDist: s.SpacingBots, ReserveDist: s.PmcDist,
-                ProtectActive: protect, ProtectRadius: s.ProtectRadius, PlayerFirst: !spread);
+                ProtectActive: protect, ProtectRadius: s.ProtectRadius, PlayerFirst: !spread,
+                // 레이드 중에는 사람 눈에 보이는 지점을 피한다. 1분 넘게 기다린 분대만 보이는 지점도 쓴다(안 나오는 것 방지).
+                Visible: c.Started ? ScavPointFilter.SeenByHuman : (Func<Vec3, bool>?)null,
+                AllowVisible: c.FirstFail.TryGetValue(ctx.Wave, out var waited) && UnityEngine.Time.time - waited.Value >= 60f);
             if (protect && !AnyOutsideProtect(c, actors, reserved, rules, playerOnly)) rules = rules with { ProtectFallback = true };
             var r = PointPicker.PickSquad(cands, actors, reserved, size, rules, c.Rng);
             if (r.Ids.Count == 0) { PickDiag.Fail(c, z, all.Count, cands, (actors, reserved, rules), now); return false; }

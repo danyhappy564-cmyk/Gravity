@@ -53,7 +53,17 @@ namespace Gravity.Client.Directors
                     c.Extracted[key]++;
                     OnExtracted(c, settings.Role);
                 }
-                else c.Killed[key]++;
+                else
+                {
+                    c.Killed[key]++;
+                    var pl = bot.GetPlayer;
+                    if (pl != null)
+                    {
+                        var at = Patches.PmcZones.V(pl.Position);
+                        c.Deaths.Add(at, UnityEngine.Time.time, settings.Role.IsPmcBot(), !c.IsCapExcluded(pl));
+                        if (settings.Role.IsPmcBot()) Log.Verbose($"{c.S.MapId} PMC 사망 ({at.X:0},{at.Z:0}), 경과 {c.Elapsed:0}초, 비워 두는 자리 {c.DeadSeats()}");
+                    }
+                }
             }
             catch (Exception ex)
             {

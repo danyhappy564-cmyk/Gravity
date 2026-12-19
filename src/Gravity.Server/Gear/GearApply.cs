@@ -770,8 +770,10 @@ public static class GearApply
     internal static void RangeFilter(Dictionary<MongoId, double> pool, string slot, GearTable table, GearContext c, bool onlyHere = true)
     {
         int lo = RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown);
+        // 12-19: 표를 쓰는 칸에서 표에 없는 아이템의 무게는 null이 아니라 0이다. 여기 남은 0은 자동으로 끼운 모드 아이템이므로 범위를 지켜야 한다
+        // (전에는 '사람이 정한 값'으로 보고 건너뛰어 T7 봇 열에 넷이 T1~T5 모드 총을 들었다, 1.1.6부터).
         var below = pool.Where(kv => kv.Value > 0).Select(kv => kv.Key)
-            .Where(m => c.Info(m.ToString()) is { } inf && GearPools.Weight(table, inf, m.ToString(), slot, onlyHere) == null && c.TierOf(slot, m.ToString()) < lo).ToList();
+            .Where(m => c.Info(m.ToString()) is { } inf && GearPools.Weight(table, inf, m.ToString(), slot, onlyHere) is not > 0 && c.TierOf(slot, m.ToString()) < lo).ToList();
         if (below.Count == 0) return;
         int kept = pool.Count(kv => kv.Value > 0) - below.Count;
         // 아래 티어를 가까운 것부터 묶음째 되살려 후보가 MinRangeCandidates 이상(또는 하나라도 있게) 되게 한다.
@@ -801,6 +803,7 @@ public static class GearApply
     internal static bool PlateRangeFits(MongoId carrier, TierCaps caps, IReadOnlyDictionary<MongoId, TemplateItem> tpls, GearContext c)
     {
         if (!tpls.TryGetValue(carrier, out var t) || t.Properties?.Slots == null) return true;
+        bool plates = false;
         foreach (var slot in t.Properties.Slots)
         {
             var n = slot.Name?.ToLowerInvariant();
@@ -816,10 +819,18 @@ public static class GearApply
                     anyPlate = true;
                     if (info.ArmorClass >= lo && info.ArmorClass <= hi) { any = true; break; }
                 }
+            if (anyPlate) plates = true;
             if (anyPlate && !any) return false;
         }
-        return true;
+        // 12-19: 판 칸이 하나도 없는 연질 방탄복(LVS OVERT·PACA 등)은 높은 티어에서 뺀다. 등급은 본체가 아니라 안감(soft_armor_*)에 있다.
+        if (plates) return true;
+        double soft = t.Properties.Slots.Where(s => s.Name?.StartsWith("soft_armor", StringComparison.OrdinalIgnoreCase) == true)
+            .SelectMany(s => s.Properties?.Filters ?? []).SelectMany(f => f.Filter ?? []).Select(m => (double)(c.Info(m.ToString())?.ArmorClass ?? 0)).DefaultIfEmpty(-1).Max();
+        return soft < 0 || SoftVestFits(c.Pick.Tier, soft, caps.FMin);
     }
+
+    /// <summary>판 칸 없는 방탄복을 이 티어가 입어도 되는지: T1~T3은 그대로, T4부터는 안감 등급이 그 티어 앞판 최소 등급 이상일 때만.</summary>
+    public static bool SoftVestFits(int tier, double softClass, double fMin) => tier < 3 || softClass >= fMin;
 
     /// <summary>1.1.0: 판 목록을 이 등급 이하로. 다 빠지면 가장 낮은 등급 판만 남긴다.</summary>
     internal static void CapPlateClass(HashSet<MongoId> set, double max, GearItems items)

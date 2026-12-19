@@ -116,7 +116,7 @@ namespace Gravity.Client.Directors
                 Log.Verbose($"{c.S.MapId} 스캐브 강도 ×{k:0.##}: 살아 있는 스캐브 {aliveScavs}/{(int)Math.Round(c.S.Scav.SoftCap * k)} (경과 {now / 60f:0.0}분)");
             }
             // 맵 상한 판정용 점유: 게임 집계(생존·로딩·대기) − 상한 제외 팩션 + 아직 집계에 안 잡힌 Gravity 예약(Codex 검토 1번).
-            int alive = Math.Max(0, RaidContext.Occupied(spawner) - excluded) + c.Ledger.Held(Time.time);
+            int alive = Math.Max(0, RaidContext.Occupied(spawner) - excluded) + c.Ledger.Held(Time.time) + c.DeadSeats();
             int pending = SpawnQueue.ScavPending(spawner);
 
             // 상한 표 PMC 예약 자리(1.0): 스캐브는 아직 PMC가 안 채운 예약 몫만큼 덜 쓴다(PMC 차례 판정은 전체 상한 그대로).
