@@ -20,7 +20,7 @@ namespace Gravity.Client.Directors
     ///   1마리씩 BotsController.ActivateBotsByWave(SpawnWave)(BotsController.cs:499). 구역 안의 실제 지점은 바닐라가 고른다.
     /// - PMC 차례(무한 방식, pmcTurn): RefillGroups의 다음 분대를 BotsController.ActivateBotsByWave(BossLocationSpawn)(BotsController.cs:507)로.
     ///   지점·동시 그룹 제한·대기열 만료·Spawned 기록은 Task 5 패치가 한다. 분대가 맵 상한에 안 들어가면(1.0: RaidContext.TryReserve —
-    ///   생존·로딩·대기·Gravity 예약, 상한 제외 팩션 뺌) 그 차례는 건너뛰고 분대는 다음 PMC 차례로 남긴다(대기열에 쌓지 않음, 설계 4.6).
+    ///   생존·로딩·대기·Gravity 예약, 상한 제외 팩션 뺌) 뒤의 들어가는 분대를 먼저 내고(RefillOrder), 없으면 다음 PMC 차례로 남긴다(대기열에 쌓지 않음, 설계 4.6).
     ///   "레이드 전체" 그룹 제한(RaidContext.Groups)에 걸린 분대는 버리고 Dropped["groupCap"](1.0).
     ///   목록을 다 썼거나 PMC 하드 스톱이 지났거나 미궁 PMC가 꺼져 있으면(allowPmcLabyrinth=false, 결정 12) 그 차례는 스캐브 차례로 쓴다
     ///   (스캐브 판정을 거친 수만큼).
@@ -59,6 +59,9 @@ namespace Gravity.Client.Directors
             public readonly object PendingKey = new object();
             public readonly RefillPriority Priority = new RefillPriority();
             public int LastSize;
+            /// <summary>막힌 이유가 무리 수 제한이면 자리를 잡아 두지 않는다(자리가 나도 못 나오므로 스캐브가 쓴다).</summary>
+            public bool HoldSeats;
+            public readonly RefillWait Wait = new RefillWait();
 
             /// <summary>저격 아닌 구역과 그 구역 지점 위치(레이드에서 한 번 만든다).</summary>
             public readonly List<KeyValuePair<BotZone, Vec3[]>> Zones = new List<KeyValuePair<BotZone, Vec3[]>>();
@@ -274,11 +277,12 @@ namespace Gravity.Client.Directors
             if (!st.Priority.TryAttempt(extractOnly)) return PmcResult.Unavailable;
             c.Ledger.Release(st.PendingKey);
             st.LastSize = 0;
+            st.HoldSeats = true;
             var r = TryPmcCore(c, st, bc, spawner, now, extractOnly);
             if (r == PmcResult.NoRoom && st.LastSize > 0)
             {
                 st.Priority.Wait(st.LastSize, extractOnly && c.ExtractQueue.Count > 0);
-                c.Ledger.Hold(st.PendingKey, st.Priority.Size, true, Time.time);
+                c.Ledger.Hold(st.PendingKey, st.HoldSeats ? st.Priority.Size : 0, true, Time.time);
             }
             else
             {
@@ -348,11 +352,28 @@ namespace Gravity.Client.Directors
                 return PmcResult.Unavailable;
             }
             // 상한 표 "PMC 동시 무리 최대"(1.0): 꽉 찼으면 자리가 없는 것과 같이 기다린다(우선 줄에 남음).
-            if (c.PmcGroupsFull()) { st.LastSize = size; return PmcResult.NoRoom; }
+            if (c.PmcGroupsFull()) { st.LastSize = size; st.HoldSeats = false; return PmcResult.NoRoom; }
             // 맵 상한: 생존·로딩·대기·예약을 모두 세고 제외 팩션을 뺀 빈자리에 분대가 들어가야 예약하고 요청한다(Codex 검토 1번).
             var wave = WaveFactory.Pmc(g, "");
             st.LastSize = size;
-            if (!c.TryReserve(bc, wave, size)) return PmcResult.NoRoom;
+            if (!c.TryReserve(bc, wave, size))
+            {
+                if (extra) return PmcResult.NoRoom;
+                // 큰 분대가 막혀도 뒤의 작은 분대는 지금 빈자리로 먼저 나온다(웨이브 방식과 같게, 12-19). 막힌 분대는 다음 차례 맨 앞.
+                int room = c.Room(bc);
+                if (!RefillOrder.Overtake(groups, st.RefillIndex, room, c.Groups.CanAdd))
+                {
+                    if (!st.Wait.GiveWay(g, room, now)) return PmcResult.NoRoom;
+                    Log.Verbose($"{c.S.MapId} 보충 분대({size}명)가 빈자리 {room}개로 3분을 기다림: 들어갈 작은 분대가 없어 이번 차례는 스캐브에게");
+                    return PmcResult.Unavailable;
+                }
+                int blocked = size;
+                g = groups[st.RefillIndex];
+                size = Math.Max(1, g.Size);
+                wave = WaveFactory.Pmc(g, "");
+                if (!c.TryReserve(bc, wave, size)) return PmcResult.NoRoom;
+                Log.Verbose($"{c.S.MapId} 보충 분대({blocked}명)가 상한에 막혀 뒤의 {size}명 분대를 먼저 냄(빈자리 {room}, 경과 {now:0}초)");
+            }
             c.Owned.Add(wave, wave);
 
             c.Groups.TryUse(size);

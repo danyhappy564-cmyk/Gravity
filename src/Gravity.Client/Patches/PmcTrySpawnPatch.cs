@@ -327,6 +327,7 @@ namespace Gravity.Client.Patches
         /// 사용자가 상한 무시를 켠 분대는 상한 밖이므로 잡지 않는다.</summary>
         private static void Wait(RaidContext c, BossLocationSpawn wave)
         {
+            c.Requests.Wait(wave); // 기다리는 분대는 맵에 없으므로 뒤 분대의 무리·인원 제한에 안 셈(12-19)
             if (wave.IgnoreMaxBots) c.Ledger.Release(wave);
             else c.Ledger.Hold(wave, Math.Max(0, wave.EscortCount), true, Time.time);
         }
