@@ -1426,7 +1426,7 @@ function makeDefaults(){
   return {preset:'default',modules:{spawn:true,gear:true},
     spawn:{botCap:0,capAutoExtra:0,capAutoFloor:false,totalCap:0,placement:'mixed',wavePoints:'pmc',hotspotShare:60,hotspotBoost:false,startPmcPct:35,startMode:'pct',startPmcMin:8,startPmcMax:12,startPlayerOnly:false,startGroup:{maxSize:4,maxCount:4},startSquad:{own:true,s1:64,s2:18,s3:12,s4:6,s5:0},firstDelay:120,interval:6,randomPct:30,minGap:60,dist:{wave:0,bots:0,smooth:true},waveMin:2,waveMax:4,
       stopBeforeEnd:10,hardStop:{mode:'percent',pmcPct:15,scavPct:5},maxRespawn:{pmc:0,scav:0},ignoreCap:{start:false,waves:false},allowPmcLabyrinth:false,allowScavLab:false,
-      raid:{mode:'detect'},intensity:{early:1.2,mid:1,late:.6},protect:{on:true,sec:90,radius:120},spacing:{player:80,bots:25},
+      raid:{mode:'detect'},intensity:{early:1.2,mid:1,late:.6},protect:{on:true,sec:90,radius:120},spacing:{player:80,bots:25},killHold:45,
       usecPct:50,squad:{s1:40,s2:30,s3:20,s4:10,s5:0},caps:{pmcReserve:0,pmcGroups:0,boss:{mode:'separate',max:0},special:{mode:'separate',max:0},faction:{mode:'separate',max:0},event:{mode:'separate',max:0}},groupCap:{on:false,scope:'raid',over:'split',rules:[{size:5,cmp:'eq',count:1},{size:3,cmp:'eq',count:1}]},diff:{easy:10,normal:50,hard:30,imp:10},diffPerMember:false,levelMode:'relative',lvRelMin:-10,lvRelMax:15,lvFixMin:15,lvFixMax:45,
       scav:{curve:{early:1,mid:1,late:1},dist:{wave:0,bots:0},startOn:true,startPct:20,startMode:'pct',startMin:3,startMax:6,remainMode:'pct',remainMin:2,remainMax:4,separateStart:true,delay:4,activeMin:3,activeMax:7,quietMin:1,quietMax:3,refill:45,pending:3,softCap:18,perPlayer:20,pscavChance:10,playerScavRemain:60,startMarksman:true,lateRaiders:true}},
     near:{on:false,firstDelay:15,interval:180,botDelay:5,minDist:200,maxDist:300,spacing:15,waveMin:3,waveMax:8,slotChance:50,useDefault:true,pmcChance:30,
@@ -1572,7 +1572,7 @@ const raidOf=m=>tlRaidFix&&tlRaidFix[0]===m.id?tlRaidFix[1]:state.spawn.raid.mod
 const CARD_FIELDS={
   flow:['startPmcPct','startMode','startPmcMin','startPmcMax','startPlayerOnly','firstDelay','interval','waveMin','waveMax','randomPct','minGap','dist.wave','dist.bots','dist.smooth','intensity.early','intensity.mid','intensity.late','hardStop.mode','hardStop.pmcPct','stopBeforeEnd','ignoreCap.start','ignoreCap.waves'],
   scav:['scav.startOn','scav.startPct','scav.startMode','scav.startMin','scav.startMax','scav.remainMode','scav.remainMin','scav.remainMax','scav.separateStart','scav.delay','scav.activeMin','scav.activeMax','scav.quietMin','scav.quietMax','scav.refill','scav.pending','scav.softCap','scav.perPlayer','scav.pscavChance','scav.playerScavRemain','scav.startMarksman','hardStop.scavPct','scav.curve.early','scav.curve.mid','scav.curve.late','scav.dist.wave','scav.dist.bots'],
-  near:['near'],dist:['protect','spacing','pmcDist','scavDist'],hotspot:['placement','hotspotShare','hotspotBoost','wavePoints'],limits:['groupCap','caps','totalCap']
+  near:['near'],dist:['protect','spacing','pmcDist','scavDist','killHold'],hotspot:['placement','hotspotShare','hotspotBoost','wavePoints'],limits:['groupCap','caps','totalCap']
 };
 const CARD_NAMES={flow:T('PMC 흐름','PMC flow'),scav:T('스캐브','Scavs'),near:T('근처 보충','Near-player refill'),dist:T('시작 보호 · 스폰 거리','Protection & distances'),hotspot:T('핫스팟 비중','Hotspot share'),limits:T('그룹 제한 · 맵 동시 상한','Group limits & map cap')};
 function commonPath(p){return p.startsWith('near.')||p==='near'?p:'spawn.'+p;}
@@ -2814,7 +2814,8 @@ const spawnCommon={desc:T('모든 맵에 적용되는 기본 흐름입니다.','
     +slider(s+'protect.radius',T('금지 반경','No-spawn radius'),'',{min:5,max:1000,step:5,unit:UI.m,dis:!c.protect.on})
     +slider(s+'pmcDist',MAPF.pmcDist,T('공통 값이 없으면 작은 맵 40m·랩 (연구소) 80m·나머지 120m입니다.','Without an explicit shared value: small maps 40m, Lab 80m, others 120m.'),{min:5,max:1000,step:5,unit:UI.m})
     +slider(s+'scavDist',MAPF.scavDist,T('공통 값이 없으면 작은 맵 30m·나머지 80m입니다.','Without an explicit shared value: small maps 30m, others 80m.'),{min:5,max:1000,step:5,unit:UI.m})
-    +slider(s+'spacing.bots',T('다른 봇과 최소 거리','Min distance from other bots'),'',{min:5,max:1000,step:5,unit:UI.m});
+    +slider(s+'spacing.bots',T('다른 봇과 최소 거리','Min distance from other bots'),'',{min:5,max:1000,step:5,unit:UI.m})
+    +slider(s+'killHold',T('죽은 자리 비워 두기','Keep a dead bot’s slot empty'),T('봇이 죽으면 그 자리를 이 시간 동안 다시 채우지 않고, PMC가 죽은 곳 둘레에도 PMC를 내지 않습니다. 잡자마자 줄 서 있던 PMC가 나오는 것을 막습니다. 0이면 바로 채웁니다.','After a bot dies its slot stays empty for this long, and no PMC spawns around the spot where a PMC died. This stops waiting PMCs from appearing the moment you get a kill. 0 refills at once.'),{max:300,step:5,unit:UI.sec});
   const hotspot=choice(s+'placement',T('스폰 위치 방식','Spawn placement'),'',[['vanilla','◎',T('바닐라 지점','Vanilla points'),T('게임 기본 지점','Game default points')],['hotspot','✸',T('핫스팟 위주','Hotspots'),T('구역 비중을 따릅니다.','Uses zone weights.')],['mixed','◐',T('섞기','Mixed'),T('비율로 섞습니다.','Blends both.')]])
     +slider(s+'hotspotShare',T('핫스팟 비중','Hotspot share'),'',{dis:c.placement!=='mixed'})
     +sw(s+'hotspotBoost',T('핫스팟 부스트','Hotspot boost'),T('구역 비중 차이를 제곱으로 키웁니다.\n· 100 → 100\n· 200 → 400\n· 50 → 25\n비중 높은 구역에 더 몰립니다.','Squares the zone-weight differences:\n· 100 → 100\n· 200 → 400\n· 50 → 25\nHigh-weight zones get even more spawns.'),{adv:true,dis:c.placement==='vanilla'})
@@ -3939,7 +3940,13 @@ function tierGapHtml(){
 /* 프리셋 정보 */
 let tierInfoDraft={author:'',version:'',note:''};
 function tierInfoCur(){const cp=customTierPresets.find(x=>x.id===state.tierPreset);if(cp){if(!cp.info)cp.info={author:'',version:'',note:''};return cp.info;}return tierInfoDraft;}
-function tierInfoMods(){const src={},ci=catIndex();Object.keys(state.gear.itemTier||{}).forEach(id=>{const x=ci[id];if(x&&x.mod)src[id]=x.source;});Object.entries(tierModItems(state.tierData||{})).forEach(([id,o])=>{if(o&&o.source)src[id]=o.source;});const out={};Object.values(src).forEach(s=>{out[s]=(out[s]||0)+1;});return out;}
+/** AppleTree 세트가 쓰는 아이템·옷 id 전부(칸·부착물·후보·탄·탄창·약·투척물·옷) — 세트는 장비 프리셋과 같이 나가므로 '필요한 모드'에도 센다(사용자 12-19). */
+function atreeIds(){const ids=new Set(),add=x=>{if(typeof x==='string'&&x)ids.add(x);},its=a=>(Array.isArray(a)?a:[]).forEach(i=>i&&add(i._tpl));
+  ((state.appletree&&state.appletree.sets)||[]).forEach(s=>{if(!s)return;Object.values(s.slots||{}).forEach(v=>{if(!v||typeof v!=='object')return;its(v.items);(Array.isArray(v.alt)?v.alt:[]).forEach(a=>a&&its(a.items));});
+    const c=s.contents||{};Object.values(c.ammo||{}).forEach(add);Object.values(c.mags||{}).forEach(add);[c.meds,c.grenades].forEach(l=>(Array.isArray(l)?l:[]).forEach(x=>x&&add(x.tpl)));const w=s.clothes||{};add(w.body);add(w.feet);});
+  return ids;}
+function tierInfoMods(){const src={},ci=catIndex();Object.keys(state.gear.itemTier||{}).forEach(id=>{const x=ci[id];if(x&&x.mod)src[id]=x.source;});Object.entries(tierModItems(state.tierData||{})).forEach(([id,o])=>{if(o&&o.source)src[id]=o.source;});
+  const cl=Object.fromEntries((GEAR_CLOTHING||[]).map(x=>[x.id,x.source]));atreeIds().forEach(id=>{const x=ci[id],s=x?(x.mod?x.source:null):cl[id];if(s&&s!=='vanilla')src[id]=s;});const out={};Object.values(src).forEach(s=>{out[s]=(out[s]||0)+1;});return out;}
 function tierInfoClean(i){if(!i||typeof i!=='object')return undefined;const s=(v,n)=>String(v==null?'':v).slice(0,n);const mods={};Object.entries(i.mods||{}).slice(0,100).forEach(([k,v])=>{mods[s(k,80)]=Math.max(0,+v|0);});return {author:s(i.author,60),version:s(i.version,30),note:s(i.note,300),mods};}
 function tierInfoForm(){const i=tierInfoCur(),mods=Object.entries(tierInfoMods());
   return `<div class="sw-row"><input id="tpAuthor" placeholder="${esc(tr(T('만든 사람','Author')))}" value="${esc(i.author||'')}"><input id="tpVersion" placeholder="${esc(tr(T('버전','Version')))}" value="${esc(i.version||'')}" style="width:7em"></div>
@@ -3948,7 +3955,7 @@ function tierInfoForm(){const i=tierInfoCur(),mods=Object.entries(tierInfoMods()
 function tierImportWarn(j){
   const it=(j.settings&&j.settings.gear&&j.settings.gear.itemTier)||{},ci=catIndex();
   const missT=GEAR_CATALOG?Object.keys(it).filter(id=>!ci[id]).length:0;
-  const need=j.info&&j.info.mods?Object.keys(j.info.mods).filter(k=>!INSTALLED[k]):[];
+  const need=j.info&&j.info.mods?Object.keys(j.info.mods).filter(k=>!INSTALLED[k]&&!(GEAR_CLOTHING||[]).some(x=>x.source===k)):[];
   const w=[];if(missT)w.push(fmt(tr(T('아이템 티어 중 이 PC에 없는 아이템 {n}개','{n} item-tier items not installed here')),{n:missT}));
   if(need.length)w.push(fmt(tr(T('필요한 모드 중 없는 것: {m}','Missing required mods: {m}')),{m:need.join(', ')}));
   return w.join(' · ');

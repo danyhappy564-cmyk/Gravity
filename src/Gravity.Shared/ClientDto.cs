@@ -71,7 +71,9 @@ namespace Gravity.Shared
         IReadOnlyList<int>? PlannedGroups = null, string? WaveMark = null, CapTableDto? Caps = null,
         IReadOnlyList<int>? StartGroups = null, bool StartPlayerOnly = false, string? WavePoints = null, int TotalCap = 0,
         int RespawnPmcLeft = -1, int RespawnScavLeft = -1,
-        int PerFrame = 0, IReadOnlyList<PreloadDto>? Preload = null, bool PmcAnywhere = false, DevDto? Dev = null, IReadOnlyList<int>? PlannedTimes = null);
+        int PerFrame = 0, IReadOnlyList<PreloadDto>? Preload = null, bool PmcAnywhere = false, DevDto? Dev = null, IReadOnlyList<int>? PlannedTimes = null,
+        double KillHoldSec = 0);
+    // 1.3.0 KillHoldSec: 봇이 죽은 뒤 그 상한 자리와 PMC가 죽은 지점 둘레를 비워 두는 시간(초, 0 = 끔, 옛 서버도 0).
     // 1.1.0 클라이언트 화면: PerFrame = Gravity 스캐브 요청을 한 프레임에 이만큼까지(0 = 제한 없음, 옛 서버),
     // Preload = 레이드 시작 때 게임 예비 프로필 목표(BotSpawner.AddToTargetBackup)로 미리 만들어 둘 역할·난이도·수,
     // PmcAnywhere = 시작 분대까지 맵 전체(저격 제외) 지점 사용, Dev = 게임 화면 표시, PlannedTimes = 계획 PMC 분대 시각(초, 화면 표시용).

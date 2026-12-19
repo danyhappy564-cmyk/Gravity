@@ -106,7 +106,7 @@ public class GearMagPatch : AbstractPatch
     }
 
     [PatchPostfix]
-    public static void Postfix(MongoId botId, GenerateWeaponResult generatedWeaponResult, BotBaseInventory inventory,
+    public static void Postfix(MongoId botId, GenerateWeaponResult generatedWeaponResult, GenerationData magWeights, BotBaseInventory inventory,
         HashSet<EquipmentSlots>? magazineContainers, LooseAmmoGeneration? looseAmmo)
     {
         try
@@ -118,7 +118,10 @@ public class GearMagPatch : AbstractPatch
             MagSlots = PlacementOrder(magazineContainers, [EquipmentSlots.TacticalVest, EquipmentSlots.Pockets]);
             LooseSlots = PlacementOrder(looseAmmo?.Containers, [EquipmentSlots.Pockets, EquipmentSlots.TacticalVest]);
             // 여분 탄창 최소 1개: 총마다(주무기 → 보조무기 → 권총 순서) 불리므로, 앞 총에서 못 넣었으면 다음 탄창식 총 차례에 넣는다.
-            if (w.SpareMagOn && MagHelper is { } magHelper) EnsureSpareMag(helper, magHelper, botId, generatedWeaponResult, inventory, ctx);
+            // 12-19: 이 봇의 예비 탄창 수에 0개가 없으면(늘 1개 이상이어야 하면) 스위치와 상관없이 주무기에 하나는 넣는다.
+            // SPT는 조끼·주머니에 안 들어가는 100~200발 상자 탄창을 그냥 버려, 기관총 봇이 여분 탄 없이 나왔다(PMC 1800명 중 2%).
+            bool must = AlwaysSpare(magWeights?.Weights) && ctx.Caps.Mags > 0 && generatedWeaponResult.Weapon.FirstOrDefault()?.SlotId == "FirstPrimaryWeapon";
+            if ((w.SpareMagOn || must) && MagHelper is { } magHelper) EnsureSpareMag(helper, magHelper, botId, generatedWeaponResult, inventory, ctx);
             if (generatedWeaponResult.Weapon.FirstOrDefault()?.SlotId != "FirstPrimaryWeapon") return;
             // 1.1.0 상탄 따로 넣기: 총·여분 탄창 위쪽 일부를 더 좋은 탄으로(주무기 차례에 한 번).
             GearExtras.TopLoad(inventory.Items, ctx, Random.Shared);
@@ -143,6 +146,10 @@ public class GearMagPatch : AbstractPatch
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
     }
+
+    /// <summary>예비 탄창 수 가중치에 0개가 없는지(비었으면 거짓).</summary>
+    public static bool AlwaysSpare(IReadOnlyDictionary<double, double>? weights) =>
+        weights != null && weights.Any(kv => kv.Key >= 1 && kv.Value > 0) && !weights.Any(kv => kv.Key < 1 && kv.Value > 0);
 
     public static int ExtrasAdded;
 

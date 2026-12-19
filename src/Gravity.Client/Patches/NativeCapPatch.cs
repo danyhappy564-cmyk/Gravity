@@ -220,7 +220,7 @@ namespace Gravity.Client.Patches
             {
                 var c = RaidContext.Current;
                 int others = c?.Ledger.HeldInFlight(Time.time, NativeScope.Own) ?? 0;
-                int occupied = Math.Max(0, Math.Max(__instance.AllBotsWithLoaded, __instance.AliveAndLoadingBotsCount) - excluded) + others;
+                int occupied = Math.Max(0, Math.Max(__instance.AllBotsWithLoaded, __instance.AliveAndLoadingBotsCount) - excluded) + others + (c?.DeadSeats() ?? 0);
                 int room = __instance.MaxBots <= 0 ? int.MaxValue : __instance.MaxBots - occupied;
                 // 상한 표 "PMC 동시 무리 최대"(1.0): 서버 계획 분대도 꽉 찼으면 게임 대기열에서 기다린다
                 if (NativeScope.Blocked) room = 0;

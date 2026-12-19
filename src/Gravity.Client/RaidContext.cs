@@ -290,6 +290,12 @@ namespace Gravity.Client
 
         internal readonly SpawnRequestLedger Requests = new SpawnRequestLedger();
 
+        /// <summary>최근 사망(DeathCounter가 적음). 죽은 자리를 S.KillHoldSec 동안 비워 둔다.</summary>
+        internal readonly DeathMarks Deaths = new DeathMarks();
+
+        /// <summary>아직 다시 채우지 않을 상한 자리 수(Gravity가 내는 봇에만 적용).</summary>
+        internal int DeadSeats() => Started && S.KillHoldSec > 0 ? Deaths.Seats(Time.time, S.KillHoldSec) : 0;
+
         /// <summary>생존 목록으로 넘어간 예약만 빼며 버퍼를 재사용합니다. 프레임 루프에서는 호출하지 않습니다.</summary>
         internal void SyncRequests()
         {
@@ -413,14 +419,14 @@ namespace Gravity.Client
 
         /// <summary>맵 상한 빈자리 = 상한 − (점유 − 상한 제외 팩션) − 예약. 상한이 없으면 int.MaxValue.</summary>
         internal int Room(EFT.BotsController bc) =>
-            CapLedger.Room(bc._maxCount, Occupied(bc.BotSpawner), CountCapExcluded(), Ledger.Held(Time.time));
+            CapLedger.Room(bc._maxCount, Occupied(bc.BotSpawner), CountCapExcluded(), Ledger.Held(Time.time) + DeadSeats());
 
         /// <summary>자리가 있으면 size명을 예약한다(key = 생성 요청: 분대 웨이브 또는 스캐브 요청 표식).</summary>
         internal bool TryReserve(EFT.BotsController bc, object key, int size) =>
-            Ledger.TryReserve(key, size, bc._maxCount, Occupied(bc.BotSpawner), CountCapExcluded(), Time.time);
+            Room(bc) >= size && Ledger.TryReserve(key, size, bc._maxCount, Occupied(bc.BotSpawner), CountCapExcluded(), Time.time);
 
         internal int ScavRoom(EFT.BotsController bc) => SpawnCapacity.RoomForScavs(bc._maxCount,
-            Occupied(bc.BotSpawner), CountCapExcluded(), Ledger.Held(Time.time), PmcReserveLeft());
+            Occupied(bc.BotSpawner), CountCapExcluded(), Ledger.Held(Time.time) + DeadSeats(), PmcReserveLeft());
 
         internal bool TryReserveScav(EFT.BotsController bc, object key, int size) =>
             ScavRoom(bc) >= size && TryReserve(bc, key, size);

@@ -39,6 +39,8 @@ public sealed record SpawnSettings(
     // 1.1.0 시작 분대(spawn.startGroup.*): 시작 PMC가 분대(2명 이상)로 나올 확률·최대 인원·최대 분대 수(0 = 제한 없음).
     // 100·5·0이면 1.0.9와 같다(분대 크기 비율 그대로). 설정 판 110 전 저장본은 이 값으로 읽는다.
     public double StartGroupChance { get; init; } = 100;
+    /// <summary>1.3.0 봇이 죽은 뒤 그 자리를 비워 두는 시간(초, spawn.killHold). 0이면 1.2.x처럼 바로 다시 채운다.</summary>
+    public double KillHoldSec { get; init; } = 45;
     public int StartGroupMaxSize { get; init; } = 5;
     public int StartGroupMaxCount { get; init; }
     // 2.0.0(#184) 시작 PMC 분대 비율(spawn.startSquad.s1~s5, own이 켜졌을 때): 시작 PMC는 분대 크기를 이 비율로 한 번만 굴린다.
@@ -293,7 +295,7 @@ public sealed record GravityConfig(
         if (v != null)
         {
             if (m.Cards?.Scav == true) s = s with { Scav = v.Scav, HardStop = s.HardStop with { ScavPct = v.HardStop.ScavPct } };
-            if (m.Cards?.Dist == true) s = s with { Protect = v.Protect, Spacing = v.Spacing };
+            if (m.Cards?.Dist == true) s = s with { Protect = v.Protect, Spacing = v.Spacing, KillHoldSec = v.KillHoldSec };
             if (m.Cards?.Hotspot == true) s = s with { Placement = v.Placement, HotspotShare = v.HotspotShare, HotspotBoost = v.HotspotBoost, WavePoints = v.WavePoints };
             if (m.Cards?.Limits == true) s = s with { GroupCap = v.GroupCap, Caps = v.Caps, TotalCap = v.TotalCap };
         }
@@ -772,7 +774,8 @@ public static partial class ConfigModel
             StartGroupMaxCount = v110 ? (int)r.Num(sp + "startGroup.maxCount", 0, 0, 10) : 0,
             MaxRespawnPmc = (int)r.Num(sp + "maxRespawn.pmc", 0, 0, 200),
             MaxRespawnScav = (int)r.Num(sp + "maxRespawn.scav", 0, 0, 500),
-            DiffPerMember = r.Bool(sp + "diffPerMember", false)
+            DiffPerMember = r.Bool(sp + "diffPerMember", false),
+            KillHoldSec = r.Num(sp + "killHold", 45, 0, 300)
         };
         var startSquad = Squad(r, sp + "startSquad.", 5);
         spawn = spawn with { StartSquad = r.Bool(sp + "startSquad.own", false) && startSquad != null ? startSquad : StartFromChance(spawn.Squad, spawn.StartGroupChance) };
@@ -894,7 +897,7 @@ public static partial class ConfigModel
         {
             var p when p.StartsWith("near.", StringComparison.Ordinal) => "near",
             var p when p.StartsWith("spawn.scav.", StringComparison.Ordinal) || p == "spawn.hardStop.scavPct" => "scav",
-            var p when p.StartsWith("spawn.protect.", StringComparison.Ordinal) || p.StartsWith("spawn.spacing.", StringComparison.Ordinal) || p is "spawn.pmcDist" or "spawn.scavDist" => "dist",
+            var p when p.StartsWith("spawn.protect.", StringComparison.Ordinal) || p.StartsWith("spawn.spacing.", StringComparison.Ordinal) || p is "spawn.pmcDist" or "spawn.scavDist" or "spawn.killHold" => "dist",
             "spawn.placement" or "spawn.hotspotShare" or "spawn.hotspotBoost" or "spawn.wavePoints" => "hotspot",
             var p when p.StartsWith("spawn.groupCap.", StringComparison.Ordinal) || p.StartsWith("spawn.caps.", StringComparison.Ordinal) || p == "spawn.totalCap" => "limits",
             var p when p.StartsWith("spawn.squad.", StringComparison.Ordinal) || p.StartsWith("spawn.startSquad.", StringComparison.Ordinal) || p.StartsWith("spawn.diff.", StringComparison.Ordinal) || p is "spawn.usecPct" or "spawn.diffPerMember" or "spawn.allowPmcLabyrinth" or "spawn.allowScavLab" => "common",

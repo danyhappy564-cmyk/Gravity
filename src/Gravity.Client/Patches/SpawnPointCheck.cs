@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Comfort.Common;
 using EFT;
+using Gravity.Shared;
 using EFT.Game.Spawning;
 using SPT.Reflection.Patching;
 using UnityEngine;
@@ -413,6 +414,25 @@ namespace Gravity.Client.Patches
             Pass(p, near, 0, true, out var why);
             return $"{PointNav.Short(p.Id)}({p.Position.x:0},{p.Position.z:0}) 사람 {(human == double.MaxValue ? "-" : human.ToString("0"))}m"
                 + (why == "보임" ? "·보임" : why == "길" ? "·길 검사 걸림" : "");
+        }
+
+        private static readonly Dictionary<Vec3, (float Until, bool Seen)> SeenCache = new Dictionary<Vec3, (float, bool)>();
+        private static int _seenFrame = -1;
+
+        /// <summary>PMC 지점용: 사람 눈에서 200m 안이고 벽에 안 가리면 true. 줄 선 분대들이 3초마다 같은 지점을 물으므로 2초 동안 기억한다.</summary>
+        internal static bool SeenByHuman(Vec3 p)
+        {
+            float now = Time.time;
+            if (SeenCache.TryGetValue(p, out var hit) && hit.Until > now && hit.Until <= now + 2f) return hit.Seen;
+            if (_seenFrame != Time.frameCount) { CollectHumans(); _seenFrame = Time.frameCount; }
+            var pos = new Vector3(p.X, p.Y, p.Z);
+            var target = pos + Vector3.up * TargetLift;
+            bool seen = false;
+            for (int i = 0; i < Humans.Count && !seen; i++)
+                seen = (Humans[i].pos - pos).sqrMagnitude < SightRange * SightRange && !Physics.Linecast(Humans[i].eye, target, LayersMaskController.HighPolyWithTerrainMask);
+            if (SeenCache.Count > 2000) SeenCache.Clear();
+            SeenCache[p] = (now + 2f, seen);
+            return seen;
         }
 
         private static void CollectHumans()
