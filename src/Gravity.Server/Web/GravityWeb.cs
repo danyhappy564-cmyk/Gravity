@@ -121,7 +121,8 @@ public class GravityWeb : IHttpListener
                             {
                                 owner = Gravity.Events.GravityEventLoader.ResolvedOwner,
                                 svm = Gravity.Events.GravityEventLoader.Svm,
-                                applied = Gravity.Events.GravityEventLoader.Applied
+                                applied = Gravity.Events.GravityEventLoader.Applied,
+                                active = Gravity.Events.GravityEventLoader.ActiveNow()
                             },
                             factions = new
                             {

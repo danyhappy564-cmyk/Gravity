@@ -163,6 +163,14 @@ public static class RaidSpawnApplier
         foreach (var e in loc.BossLocationSpawn)
             foreach (var z in (e.BossZone ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                 valid.Add(z);
+        // 1.3.0: 원래 항목이 없는 보스·특수 봇을 새로 넣을 구역 = 이 맵 보스형 항목(PMC·Gravity가 넣은 항목·즈랴치 섬 빼고)의 구역 중 Boss 지점이 있는 곳.
+        // 전에는 PMC 출발 구역까지 다 모아, Boss 지점이 없는 길가 등에서 오류 기록과 함께 나올 수 있었다. 자료가 없거나 남는 게 없으면 예전 목록.
+        var bossPoints = MapCatalog.BossPointZones(loc);
+        var auto = bossPoints == null ? valid.ToArray()
+            : MapCatalog.Split(loc.BossLocationSpawn.Where(e => !MapCatalog.IsPmc(e) && e.SptId != "gravity"
+                    && e.BossName?.Contains("Zryachiy", StringComparison.OrdinalIgnoreCase) != true).Select(e => e.BossZone))
+                .Where(bossPoints.Contains).ToArray();
+        if (auto.Length == 0) auto = MapCatalog.BossCapable(loc, valid.ToArray());
         var specialByRole = (cfg.Specials ?? new Dictionary<string, SpecialSettings>())
             .Where(kv => ConfigModel.SpecialRoles.ContainsKey(kv.Key))
             .ToDictionary(kv => ConfigModel.SpecialRoles[kv.Key], kv => kv.Value, StringComparer.OrdinalIgnoreCase);
@@ -230,15 +238,15 @@ public static class RaidSpawnApplier
                 var chance = BossChanceFor(cfg, id, b, mapId);
                 if (chance <= 0) continue;
                 if (progress != null && cfg.BossProg.On && rolled.Add(id)) { chance = Progress(progress, cfg.BossProg, id, mapId, chance, rnd); if (chance <= 0) continue; }
-                var zones = valid.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
-                var n = Detail(tpl with { BossChance = chance, BossZone = string.Join(",", zones.Length > 0 ? zones : valid), TriggerId = "", TriggerName = "", SptId = "gravity" }, b);
+                var zones = auto.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
+                var n = Detail(tpl with { BossChance = chance, BossZone = string.Join(",", zones.Length > 0 ? zones : auto), TriggerId = "", TriggerName = "", SptId = "gravity" }, b);
                 result.Add(n);
                 if (b.Extra) result.Add(n with { });
             }
         result.AddRange(extra);
         // 1.0.6 #39: 원래 무리가 없는 맵에 켠 특수 봇은 다른 맵 항목을 본보기로 넣는다(구역 = 이 맵 보스 구역, 저격 구역 제외).
-        var newZones = valid.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (newZones.Length == 0) newZones = valid.ToArray();
+        var newZones = auto.Where(z => !z.StartsWith("ZoneSniper", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (newZones.Length == 0) newZones = auto;
         if (templates != null)
             foreach (var (sr, sp) in specialByRole)
             {

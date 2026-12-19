@@ -266,6 +266,26 @@ public sealed class MapCatalog
         return v.Count == 0 ? 0 : v.Average();
     }
 
+    /// <summary>
+    /// 1.3.0: 원래 항목이 없는 보스·특수 봇·팩션을 새로 넣을 구역 = 보스(Boss) 분류 스폰 지점이 있는 구역만. 게임은 보스형 항목을
+    /// Boss 지점에서만 내보내고, 없으면 오류를 남기고 아무 지점에서나 내보낸다(세관 주유소·해안선 버스 정류장 등). 남는 게 없으면 원래 목록.
+    /// </summary>
+    internal static string[] BossCapable(LocationBase b, string[] zones)
+    {
+        var withBoss = BossPointZones(b);
+        if (withBoss == null) return zones;
+        var keep = zones.Where(withBoss.Contains).ToArray();
+        return keep.Length > 0 ? keep : zones;
+    }
+
+    /// <summary>1.3.0: Boss 분류 스폰 지점이 있는 구역 이름. 맵에 스폰 지점 자료가 없으면 null(판단 못 함 — 거르지 않는다).</summary>
+    internal static HashSet<string>? BossPointZones(LocationBase b)
+    {
+        if (b.SpawnPointParams is not { } sp || !sp.Any()) return null;
+        return sp.Where(p => !string.IsNullOrWhiteSpace(p.BotZoneName) && p.Categories?.Contains("Boss") == true)
+            .Select(p => p.BotZoneName!).ToHashSet(StringComparer.Ordinal);
+    }
+
     internal static string[] Split(IEnumerable<string?> lists) =>
         lists.Where(s => !string.IsNullOrWhiteSpace(s))
             .SelectMany(s => s!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
