@@ -15,6 +15,8 @@ namespace Gravity.Shared
             public string Kind = "";
             public int Pending, Live;
             public bool PmcGroup;
+            /// <summary>게임 대기열에서 기다리는 중: 아직 맵에 없으므로 다른 분대의 무리·인원 제한에는 안 센다.</summary>
+            public bool Waiting;
         }
 
         private sealed class Member
@@ -31,23 +33,30 @@ namespace Gravity.Shared
 
         public bool Contains(object key) { lock (_gate) return _requests.ContainsKey(key); }
 
-        /// <summary>승인된 요청만 기록합니다. 재시도는 같은 키의 기존 몫을 유지합니다.</summary>
+        /// <summary>승인된 요청만 기록합니다. 재시도는 같은 키의 기존 몫을 유지하고, 기다리던 것이면 다시 셉니다.</summary>
         public void Claim(object key, string kind, int size, bool pmcGroup)
         {
             lock (_gate)
             {
-                if (!_requests.ContainsKey(key))
-                    _requests.Add(key, new Request { Kind = kind, Pending = Math.Max(0, size), PmcGroup = pmcGroup });
+                if (_requests.TryGetValue(key, out var r)) r.Waiting = false;
+                else _requests.Add(key, new Request { Kind = kind, Pending = Math.Max(0, size), PmcGroup = pmcGroup });
             }
         }
 
-        public int Pending(string kind, object? except = null)
+        /// <summary>맵 상한·지점 때문에 게임 대기열로 돌아간 요청. 다시 승인되면(Claim) 풀린다.</summary>
+        public void Wait(object key)
+        {
+            lock (_gate)
+                if (_requests.TryGetValue(key, out var r)) r.Waiting = true;
+        }
+
+        public int Pending(string kind, object? except = null, bool withWaiting = false)
         {
             lock (_gate)
             {
                 int n = 0;
                 foreach (var kv in _requests)
-                    if (!ReferenceEquals(kv.Key, except) && kv.Value.Kind == kind) n += kv.Value.Pending;
+                    if (!ReferenceEquals(kv.Key, except) && kv.Value.Kind == kind && (withWaiting || !kv.Value.Waiting)) n += kv.Value.Pending;
                 return n;
             }
         }
@@ -58,7 +67,7 @@ namespace Gravity.Shared
             {
                 int n = 0;
                 foreach (var kv in _requests)
-                    if (!ReferenceEquals(kv.Key, except) && kv.Value.PmcGroup && kv.Value.Pending > 0 && kv.Value.Live == 0) n++;
+                    if (!ReferenceEquals(kv.Key, except) && kv.Value.PmcGroup && !kv.Value.Waiting && kv.Value.Pending > 0 && kv.Value.Live == 0) n++;
                 return n;
             }
         }
@@ -163,6 +172,50 @@ namespace Gravity.Shared
         }
         public void Wait(int size, bool extract) { Size = Math.Max(0, size); Extract = extract; }
         public void Clear() { Size = 0; Extract = false; }
+    }
+
+    /// <summary>
+    /// 보충 PMC 차례 바꾸기(12-19 사용자: 상한 15에 12명일 때 4명 분대가 맨 앞이면 뒤의 3명·2명 분대까지 멈춤).
+    /// 맨 앞 분대가 상한에 안 들어가면, 목록에서 지금 빈자리에 들어가는 첫 분대를 앞으로 당긴다. 막힌 분대는 바로 다음에 남아 다음 차례에 먼저 본다.
+    /// </summary>
+    public static class RefillOrder
+    {
+        public static int NextFit(IList<RefillGroup> groups, int index, int room, Func<int, bool> canAdd)
+        {
+            if (room <= 0) return -1;
+            for (int i = index + 1; i < groups.Count; i++)
+                if (groups[i].Size <= room && canAdd(Math.Max(1, groups[i].Size))) return i;
+            return -1;
+        }
+
+        public static bool Overtake(IList<RefillGroup> groups, int index, int room, Func<int, bool> canAdd)
+        {
+            int i = NextFit(groups, index, room, canAdd);
+            if (i < 0) return false;
+            var g = groups[i];
+            groups.RemoveAt(i);
+            groups.Insert(index, g);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// 당겨 올 분대도 없이 빈자리를 잡아 둔 시간(예: 4명 분대만 쓰는 설정에 빈자리 3개). 3분이 지나면 그 차례는 스캐브에게 넘긴다(분대는 목록에 남음).
+    /// 빈자리가 0이면 놀리는 자리가 없으므로 시계를 돌리지 않는다.
+    /// </summary>
+    public sealed class RefillWait
+    {
+        private RefillGroup? _group;
+        private float _since;
+
+        public bool GiveWay(RefillGroup group, int room, float now, float maxWaitSec = 180)
+        {
+            if (room <= 0) { _group = null; return false; }
+            if (!ReferenceEquals(_group, group)) { _group = group; _since = now; return false; }
+            if (now - _since < maxWaitSec) return false;
+            _group = null;
+            return true;
+        }
     }
 
     public static class SpawnCapacity

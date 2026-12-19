@@ -275,7 +275,7 @@ namespace Gravity.Client
             int reserve = S.Caps?.PmcReserve ?? 0;
             if (reserve <= 0) return 0;
             SyncRequests();
-            return CapKinds.ReserveLeft(reserve, CountPmc(out _) + Requests.Pending(CapKinds.Pmc) + (ScavState?.Priority.Size ?? 0));
+            return CapKinds.ReserveLeft(reserve, CountPmc(out _) + Requests.Pending(CapKinds.Pmc, withWaiting: true) + (ScavState?.Priority.Size ?? 0));
         }
 
         /// <summary>PMC 동시 무리 최대에 닿았는지(상한 표, 0이면 제한 없음).</summary>
