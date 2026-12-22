@@ -112,6 +112,10 @@ public sealed class FactionData
 
     public static string PmcSig(BossLocationSpawn e) => PmcSig(e.BossName, e.BossZone, e.BossChance, e.BossEscortAmount, e.TriggerId);
 
+    /// <summary>맵 표에 걸린 항목에서 PMC 지문을 센다(같은 줄이 여럿이면 개수).</summary>
+    public static Dictionary<string, int> PmcSigs(IEnumerable<BossLocationSpawn>? entries) =>
+        (entries ?? []).Where(e => e.BossName is "pmcUSEC" or "pmcBEAR").GroupBy(PmcSig).ToDictionary(g => g.Key, g => g.Count());
+
     /// <summary>확률을 뺀 지문(PmcSig에서 셋째 칸 제거). SPT 할로윈 이벤트가 감염 맵(기본 6%)의 모든 보스·PMC 확률을
     /// 서버 시작 때 낮추므로(ScaleBossChancesByInfection) 디스크 원본 지문과 확률이 달라진다 — 12-10 인게임에서 세관 원본 PMC 8개가
     /// 다른 모드 것으로 남아 Gravity PMC와 겹쳐 나옴. 정확한 지문이 없을 때만 이것으로 다시 맞춘다.</summary>

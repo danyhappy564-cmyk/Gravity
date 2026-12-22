@@ -219,7 +219,11 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         }
         // 2.0.0: 미궁에 Gravity PMC를 넣지 않는 판(pmcWhy)은 원본 PMC를 남긴다 — SPT 5.0 미궁은 게임 기본 이벤트 PMC가 있다.
         // 공장(클라 없음)은 4.1과 같이 PMC를 비운다.
-        var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, Factions.SptPmc.GetValueOrDefault(id),
+        // 2.0.0 Classic Maps: 클래식 판에는 그 시절 PMC 줄이 따로 들어 있다 → 원본 목록은 지금 걸린 판에서 읽는다(안 그러면 다른 모드 것으로 남아 겹쳐 나옴).
+        var ownPmc = Factions.SptPmc.GetValueOrDefault(id);
+        if (ownPmc != null && Catalog.IsSwapped(id) && CurrentBase?.Invoke(id) is { } worn && IsVariant(id, worn))
+            ownPmc = Gravity.Factions.FactionData.PmcSigs(worn.BossLocationSpawn);
+        var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, ownPmc,
             keepVanillaPmc: pmcWhy != null && id == "labyrinth");
         // 팩션을 보스보다 먼저: 되살린 랩 (연구소) 게이트 레이더도 특수 봇 설정을 받게 한다.
         // 2.0.0: 팩션·스커지 대체 구역은 보스 지점이 있는 PMC 구역만(보스형 봇은 Boss 지점에서만 나온다).
