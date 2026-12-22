@@ -347,10 +347,7 @@ public static partial class ConfigModel
     public static MapSettings DefaultMap(string id) => new(
         false, id == "labyrinth" ? "infinite" : "waves", new InfSettings(45, 2, 50, 30), 35, 6, 2, 4,
         new Intensity(1.2, 1, 0.6), true, DefaultCap(id), new Dictionary<string, bool>(),
-        DefaultPmcDist(id), DefaultScavDist(id), true, new Dictionary<string, double>(), DefaultVariant(id));
-
-    /// <summary>변형 맵 적용 기본값(웹 makeDefaults와 같음): 등대만 끔(1.x 때 등대 변형 모드가 스폰 모드를 스스로 껐던 기본값을 그대로 둠 — 변형 모드가 감지될 때만 쓰임).</summary>
-    public static bool DefaultVariant(string id) => id != "lighthouse";
+        DefaultPmcDist(id), DefaultScavDist(id), true, new Dictionary<string, double>(), true);
 
     /// <summary>설정 파일이 없을 때(새 설치). 1.0.9: 모드 아이템은 새 설치만 꺼짐으로 시작한다(기존 파일은 값이 없으면 켜짐).</summary>
     public static GravityConfig Default()
@@ -401,7 +398,7 @@ public static partial class ConfigModel
                 effective.Intensity,
                 r.Bool(p + "original", true), EffectiveCap(r, p, d.Cap), zones,
                 mr.Num("spawn.pmcDist", d.PmcDist, 5, 1000), mr.Num("spawn.scavDist", d.ScavDist, 5, 1000),
-                mr.Bool("spawn.scav.startOn", true), zoneW, r.Bool(p + "variant", DefaultVariant(id)),
+                mr.Bool("spawn.scav.startOn", true), zoneW, r.Bool(p + "variant", true),
                 r.Str(p + "scavStyle", "waves", "waves", "infinite", "start", "list"), scavZoneW, new ZoneLayout(altOn, altPmc, altScav),
                 new CardOverrides(mr.CardOn("scav"), mr.CardOn("near"), mr.CardOn("dist"), mr.CardOn("hotspot"), mr.CardOn("limits")),
                 effective, ReadNear(mr), ReadScavList(r, p), r.Num(p + "scavListJitter", 20, 0, 120),

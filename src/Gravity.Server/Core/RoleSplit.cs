@@ -26,6 +26,16 @@ public static class RoleSplit
             if (bosses[id] is JsonObject b && Num(b["escMin"]) == min && Num(b["escMax"]) == max) { b["escMin"] = (double)nMin; b["escMax"] = (double)nMax; }
     }
 
+    /// <summary>
+    /// 2.0.0: 등대만 '변형 맵 적용'이 꺼진 채 시작하던 것은 옛 등대 변형 모드가 스폰 모드를 스스로 껐기 때문이다.
+    /// Classic Maps는 그렇지 않으므로 전에 저장된 끔도 한 번 켠다. 그 뒤에 사용자가 끈 값은 그대로. 웹 migrateLighthouse와 같은 규칙.
+    /// </summary>
+    private static void LighthouseVariant(JsonObject s)
+    {
+        if (s["settingsVer"] is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number && v.GetValue<double>() >= 201) return;
+        if (s["maps"] is JsonObject maps && maps["lighthouse"] is JsonObject m && m["variant"]?.GetValueKind() == System.Text.Json.JsonValueKind.False) m["variant"] = true;
+    }
+
     public static JsonNode? Migrate(JsonNode? state)
     {
         if (state is not JsonObject src) return state;
@@ -36,6 +46,7 @@ public static class RoleSplit
             foreach (var id in to) if (roles[id] == null) roles[id] = old.DeepClone();
         }
         BossEscorts(s);
+        LighthouseVariant(s);
         CopyRole("boss_goons", Goons);
         CopyRole("cultist", Cults);
 
