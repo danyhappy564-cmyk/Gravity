@@ -74,7 +74,20 @@
     const empty = document.getElementById('faqEmpty'); if (empty) empty.hidden = !(words.length && !shown);
   }
 
+  // 1.3.0: AppleTree 움직이는 화면 — 멈추기 단추, '움직임 줄이기'면 처음부터 멈춘 화면(appletree-still-*)
+  let demoStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function setDemo(still) {
+    const img = document.getElementById('atDemo'), b = document.getElementById('atDemoToggle'); if (!img || !b) return;
+    demoStill = still;
+    for (const l of ['ko', 'en']) img.setAttribute(`data-src-${l}`, img.getAttribute(`data-src-${l}`).replace(/appletree-(still-)?/, still ? 'appletree-still-' : 'appletree-'));
+    img.setAttribute('src', img.getAttribute(`data-src-${lang}`));
+    b.setAttribute('aria-pressed', String(still));
+    b.querySelector('.ko').textContent = still ? '재생' : '멈추기'; b.querySelector('.en').textContent = still ? 'Play' : 'Pause';
+  }
+
   function init() {
+    document.getElementById('atDemoToggle')?.addEventListener('click', () => setDemo(!demoStill));
+    if (demoStill) setDemo(true);
     document.querySelectorAll('[data-language]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.language, true)));
     setLang(lang);
 
