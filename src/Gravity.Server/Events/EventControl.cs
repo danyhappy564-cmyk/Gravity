@@ -22,11 +22,54 @@ public sealed record SvmEvents(bool DisableEvents, bool Christmas, bool Hallowee
 public static class EventControl
 {
     /// <summary>웹 eventsOwner → 실제 담당(gravity·spt·svm·ppes).</summary>
+    /// 2.0.0: PPES는 5.0판이 없어 담당을 맡길 수 없다(저장값 ppes는 Gravity). SVM은 5.0판이 깔려 있고(svm != null — 로더가 5.0판일 때만 읽음)
+    /// 프리셋이 이벤트 칸을 쓸 때만 자동·SVM이 SVM으로(4.1과 같은 규칙), 아니면 Gravity. SPT는 그대로.
     public static string ResolveOwner(string owner, bool ppes, SvmEvents? svm) => owner switch
     {
-        "auto" => ppes ? "ppes" : svm is { TouchesEvents: true } ? "svm" : "gravity",
-        _ => owner
+        "spt" => "spt",
+        "auto" or "svm" when svm is { TouchesEvents: true } => "svm",
+        _ => "gravity"
     };
+
+    /// <summary>2.0.0: 폴더의 DLL이 SPT 5.0(SPTushonka) 서버를 참조하는지. 4.1판 모드를 5.0에 넣으면 로드되지 않으므로
+    /// 그 폴더 설정을 믿고 담당을 넘기면 이벤트가 아무도 안 켜진다 — 5.0판일 때만 SVM 설정을 읽는다.</summary>
+    public static bool IsSpt50Build(string? dir)
+    {
+        try
+        {
+            if (dir == null || !Directory.Exists(dir)) return false;
+            var mark = System.Text.Encoding.ASCII.GetBytes("SPTushonka.Server.Core");
+            foreach (var f in Directory.EnumerateFiles(dir, "*.dll", SearchOption.TopDirectoryOnly))
+                if (File.ReadAllBytes(f).AsSpan().IndexOf(mark) >= 0) return true;
+        }
+        catch { /* 못 읽으면 5.0판으로 보지 않음 */ }
+        return false;
+    }
+
+    /// <summary>2.0.0 SPT 5.0 베타 버그 우회: 서버는 이름에 "event"가 든 역할을 eventBotMapping으로 기본 역할로 바꾸는데
+    /// 스커지 두 역할(자기 봇 자료가 있음)이 표에 없어 역할이 null → BotHelper.GetBotTemplate NRE → 스커지 보스가 안 나온다.
+    /// SPT는 58e479e(2026-12-06)에서 "표에 없으면 자기 자신"으로 고침. 여기서는 빠진 칸만 자기 자신으로 채운다(있는 값은 그대로).</summary>
+    public static List<string> FixEventBotMapping(SeasonalEventConfig seasonal)
+    {
+        seasonal.EventBotMapping ??= new Dictionary<string, string>();
+        var added = new List<string>();
+        foreach (var role in new[] { "bossScourgeEventLab", "followerScourgeEventLab" })
+            if (seasonal.EventBotMapping.TryAdd(role, role)) added.Add(role);
+        return added;
+    }
+
+    /// <summary>2.0.0(#167) 일반 맵 감염(2024년 할로윈 방식) 빼기: 좀비는 좀비 공장·좀비 랩 (연구소)에만. SPT가 이벤트를 적용하기 전에
+    /// 일반 맵 감염 비율을 0으로 하면 비명 좀비·좀비 무리·보스 확률 줄이기(ScaleBossChancesByInfection)가 모두 없어진다.
+    /// 칸을 지우지 않고 0으로 두는 이유: SPT가 이 표를 globals.LocationInfection(맵 화면의 감염 표시)에도 옮긴다. 몇 칸 바꿨는지 돌려준다.</summary>
+    public static int DropMapInfection(SeasonalEventConfig cfg)
+    {
+        var n = 0;
+        foreach (var e in cfg.Events ?? [])
+            if (e.Settings?.ZombieSettings?.MapInfectionAmount is { } m)
+                foreach (var k in m.Keys.ToList())
+                    if (!k.EndsWith("_event", StringComparison.OrdinalIgnoreCase) && m[k] > 0) { m[k] = 0; n++; }
+        return n;
+    }
 
     /// <summary>담당이 Gravity일 때 SPT 이벤트 설정을 고친다. 바꾼 내용을 사람이 읽을 줄로 돌려준다.</summary>
     /// <param name="seasonalOutfits">1.1.0 장비 화면 '계절 외형'(gear.seasonal). 끄면 크리스마스 봇 외형 바꾸기를 하지 않는다.</param>
@@ -37,8 +80,11 @@ public static class EventControl
         {
             [SeasonalEventType.Halloween] = ev.Halloween,
             [SeasonalEventType.Christmas] = ev.Christmas,
-            [SeasonalEventType.NewYears] = ev.NewYears,
-            [SeasonalEventType.AprilFools] = ev.AprilFools
+            // 5.0: 할로윈 소환이 설정 칸(EnableSummoning)에서 따로 된 이벤트로 바뀌었다 — 소환 끔이면 이벤트를 끈다.
+            // 새해(NewYears)·만우절(AprilFools) 이벤트는 5.0에 없다.
+            [SeasonalEventType.HalloweenSummon] = ev.Summon ? ev.Halloween : "off",
+            // 2.0.0 스커지(5.0 새 이벤트): 켜면 랩 (연구소) 보스·호위와 스커지 퀘스트·퀘스트 아이템이 같이 켜진다.
+            [SeasonalEventType.Scourge] = ev.Scourge
         };
         bool anyOn = modes.Values.Any(m => m == "on");
         cfg.EnableSeasonalEventDetection = ev.Detect || anyOn;
@@ -54,23 +100,11 @@ public static class EventControl
                 e.StartMonth = 1; e.StartDay = 1; e.EndMonth = 12; e.EndDay = 31;
             }
             var st = e.Settings;
-            if (st != null && e.Type == SeasonalEventType.Halloween)
-            {
-                st.EnableSummoning = ev.Summon;
-                if (st.ZombieSettings != null) st.ZombieSettings.Enabled = ev.Zombies > 0;
-            }
             if (st != null && e.Type == SeasonalEventType.Christmas)
             {
                 st.EnableSanta = ev.Santa > 0;
                 st.EnableChristmasHideout = ev.Gifts;
                 st.AdjustBotAppearances = ev.Snow && seasonalOutfits;
-            }
-            if (st != null && e.Type == SeasonalEventType.NewYears)
-            {
-                // 1.1.0: 새해도 산타·장식·외형을 웹 칸대로(전에는 크리스마스 칸만 고쳐 새해엔 SPT 값 그대로였다)
-                st.EnableSanta = ev.Santa > 0;
-                st.EnableChristmasHideout = ev.NewYearsDecor;
-                if (!seasonalOutfits) st.AdjustBotAppearances = false;
             }
             log.Add($"{e.Name} {mode}{(e.Enabled ? "" : L.T("(꺼짐)", " (off)"))}");
         }
@@ -131,7 +165,7 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
     SPTarkov.Server.Core.Services.Locales.LocaleService locales, SPTarkov.Server.Core.Services.Server.SeasonalEventService seasonalService) : IOnLoad
 {
     private static SPTarkov.Server.Core.Services.Server.SeasonalEventService? _service;
-    /// <summary>1.3.0 웹: 지금 서버에서 켜진 이벤트(소문자 이름). SPT가 서버 시작 때 한 번 정하므로 켜는 방식을 바꾸면 서버를 다시 켜야 바뀐다.</summary>
+    /// <summary>#165 웹: 지금 서버에서 켜진 이벤트(소문자 이름). SPT가 서버 시작 때 한 번 정하므로 켜는 방식을 바꾸면 서버를 다시 켜야 바뀐다.</summary>
     public static string[]? ActiveNow()
     {
         try { return _service?.GetActiveEvents().Select(e => e.Type.ToString().ToLowerInvariant()).Distinct().ToArray(); }
@@ -145,16 +179,25 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        _service = seasonalService;
         // 이 로더가 GravityLoader보다 먼저 돈다: 콘솔 언어를 여기서도 정한다(사용자 11-10, 영어 서버에서 이 줄만 한글이던 것)
         try { L.Use(locales.GetDesiredServerLocale()); } catch { /* 윈도우 언어 그대로 */ }
+        _service = seasonalService;
         try
         {
             GravityBoot.Ensure(modHelper);
             var det = GravityBoot.Detect!;
+            // 2.0.0(#166) 타임라인 이벤트 보기용 원래 값(이벤트 설정을 고치기 전에)
+            try { EventBotsMeta.Capture(seasonal); } catch (Exception ex) { logger.Warning($"{GravityInfo.Tag} event bots meta: {ex.Message}"); }
+            // SPT 버그 우회는 담당·스폰 잠금과 상관없이(빠진 칸만 채움, 이미 고쳐진 SPT에서는 아무것도 안 함)
+            if (EventControl.FixEventBotMapping(seasonal) is { Count: > 0 } fixedRoles)
+                logger.Info($"{GravityInfo.Tag} {L.T("스커지 봇 생성 오류 우회(SPT 이벤트 역할 표에 추가)", "Scourge bot generation fix (added to SPT event role table)")}: {string.Join(", ", fixedRoles)}");
             if (det.SpawnLocked) return Task.CompletedTask;
+            // #167 담당이 누구든(스폰을 Gravity가 맡을 때): 일반 맵 감염은 쓰지 않는다
+            if (GravityBoot.Store!.Current.SpawnModule && EventControl.DropMapInfection(seasonal) is > 0 and var dropped)
+                logger.Info($"{GravityInfo.Tag} {L.T($"할로윈 일반 맵 감염 끔({dropped}칸) — 좀비는 좀비 공장·좀비 랩 (연구소)에만", $"Halloween infection on normal maps off ({dropped} entries) — zombies only on the infected Factory and Labs")}");
             var ev = GravityBoot.Store!.Current.Events ?? ConfigModel.Default().Events!;
-            Svm = det.SvmFolder == null ? null : EventControl.ReadSvm(Path.Combine(GravityBoot.ModsDir!, det.SvmFolder));
+            var svmDir = det.SvmFolder == null ? null : Path.Combine(GravityBoot.ModsDir!, det.SvmFolder);
+            Svm = EventControl.IsSpt50Build(svmDir) ? EventControl.ReadSvm(svmDir) : null;
             ResolvedOwner = EventControl.ResolveOwner(ev.Owner, det.Ppes, Svm);
             if (ResolvedOwner != "gravity")
             {

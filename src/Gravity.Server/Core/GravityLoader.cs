@@ -61,6 +61,7 @@ public class GravityLoader(
             BossProgress = Gravity.Spawn.BossProgress.Load(Path.Combine(paths.ConfigDir, "boss-progress.json")),
             Verbose = DiagLog.Verbose(m => logger.Info(m)),
             CurrentBase = id => locations.GetLocation(id)?.Base,
+            GameBotCap = (int)globals.Configuration.MaxBotsAliveOnMap,
             BtrTable = templates.LocationServices?.BtrServerSettings?.ServerMapBTRSettings,
             CloneBase = id => locations.GetLocation(id)?.Base is { } b ? cloner.Clone(b) : null,
             MaxBotCap = botConfig.MaxBotCap,
@@ -68,8 +69,9 @@ public class GravityLoader(
             ActiveEvents = () =>
             {
                 var types = seasonal.GetActiveEvents().Select(e => e.Type).ToHashSet();
-                bool af = types.Contains(SeasonalEventType.AprilFools);
-                bool hw = types.Contains(SeasonalEventType.Halloween), xm = types.Contains(SeasonalEventType.Christmas), ny = types.Contains(SeasonalEventType.NewYears);
+                // 5.0: 새해·만우절 이벤트 종류가 없어졌다(크리스마스가 12/31까지) → 항상 꺼진 것으로 본다.
+                bool af = false, ny = false;
+                bool hw = types.Contains(SeasonalEventType.Halloween), xm = types.Contains(SeasonalEventType.Christmas);
                 return (af || hw, af || xm || ny, ny && !xm, af && !hw && !xm && !ny);
             }
         };
@@ -97,8 +99,18 @@ public class GravityLoader(
             },
             raw => json.Deserialize<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(raw));
         GravityRuntime.Instance.ActiveVariants = active;
+        // 2.0.0 Classic Maps: 원본이 걸린 채 시작하므로 위 비교로는 안 잡힌다 → 그 모드에 물어 판을 고를 수 있는 맵을 더한다(등록은 PostLoad, 여기는 그 다음).
+        if (detect.ClassicMaps)
+        {
+            ClassicMapsLink.Bind(services);
+            GravityRuntime.Instance.UseClassicMaps();
+            if (ClassicMapsLink.Status != "ok")
+                logger.Warning($"{GravityInfo.Tag} {L.T("Classic Maps 연결이 완전하지 않음(원본·클래식 구분은 됨)", "Classic Maps link is incomplete (shipped/classic is still told apart)")}: {ClassicMapsLink.Status}");
+        }
         // 1.0: SVM 추가 레이드 시간(사용 중인 프리셋)을 웹 맵 정보에 반영
-        var svmAdd = detect.SvmFolder == null ? 0 : Gravity.Events.EventControl.ReadSvmRaidMinutes(Path.Combine(GravityBoot.ModsDir!, detect.SvmFolder));
+        // 2.0.0: 5.0판 SVM일 때만(4.1판 폴더는 로드되지 않아 레이드 시간을 안 늘림)
+        var svmDir = detect.SvmFolder == null ? null : Path.Combine(GravityBoot.ModsDir!, detect.SvmFolder);
+        var svmAdd = Gravity.Events.EventControl.IsSpt50Build(svmDir) ? Gravity.Events.EventControl.ReadSvmRaidMinutes(svmDir) : 0;
         if (svmAdd > 0)
         {
             catalog.ApplySvmRaidTime(svmAdd, id =>
@@ -115,7 +127,7 @@ public class GravityLoader(
             logger.Info($"{GravityInfo.Tag} {L.T("자동 감지된 변형 맵", "Auto-detected map variants")}: {string.Join(", ", catalog.AutomaticVariants)}");
         foreach (var m in catalog.All.Where(m => m.HasVariant && m.OriginalPmcZones == null))
             logger.Warning($"{GravityInfo.Tag} {m.Id}: {L.T("SPT 원본 구역을 못 읽어 웹의 원본 배치 편집을 비활성화합니다", "could not read the SPT original zones; original-layout zone editing is disabled in the web UI")}");
-        if (sptData == null) logger.Warning($"{GravityInfo.Tag} {L.T("SPT_Data 폴더를 못 찾아 다른 모드 PMC 구분·연구소 게이트 복원을 끕니다", "SPT_Data folder not found; other-mod PMC detection and Labs gate restore are off")}");
+        if (sptData == null) logger.Warning($"{GravityInfo.Tag} {L.T("SPT_Data 폴더를 못 찾아 다른 모드 PMC 구분·랩 (연구소) 게이트 복원을 끕니다", "SPT_Data folder not found; other-mod PMC detection and Labs gate restore are off")}");
         // 1.1.0(#67) BTR 빈도: 켠 경우 서버 시작 때도 한 번(레이드마다 다시 맞춘다).
         Gravity.Spawn.BtrControl.Apply(GravityRuntime.Instance.BtrTable, store.Current.Btr);
         RaidStartPatch.Activity = activity;
@@ -127,6 +139,8 @@ public class GravityLoader(
                 logger.Info($"{GravityInfo.Tag} {L.T("RUAF 검문소 반경은 RUAF 값 그대로", "RUAF checkpoint radius left to RUAF")}: {Gravity.Factions.RuafLink.Status}");
         }
         new RaidStartPatch().Enable();
+        new DarkLabPatch().Enable();
+        GravityRuntime.Instance?.RollDarkLab(); // 서버 시작 직후 첫 목록도 설정을 따르게
 
         // 0.5 장비: 아이템 정보·자동 티어(읽기만)와 봇 생성 패치. APBS가 있으면 패치를 걸지 않는다(GearRuntime.Active도 잠금).
         try
@@ -165,9 +179,6 @@ public class GravityLoader(
                 new Gravity.Gear.GearItemDbModPatch().Enable();
                 new Gravity.Gear.GearDynamicGearPatch().Enable();
                 new Gravity.Gear.GearLootPatch().Enable();
-                new Gravity.Gear.GearPlacementPatch().Enable();
-                new Gravity.Gear.LoadoutEquipBuildPatch().Enable();
-                new Gravity.Gear.LoadoutWeaponBuildPatch().Enable();
                 new Gravity.Gear.GearUnheardPatch().Enable();
                 // 1.1.0 무기 화면: 부품 개수 제한·밤 손전등·대용량 탄창·낱개 탄약(설정이 꺼져 있으면 패치는 아무것도 안 바꿈)
                 Gravity.Gear.GearMagPatch.Helper = botHelper;
@@ -217,14 +228,11 @@ public class GravityLoader(
             found.Add(detect.SpawnLocked ? L.T("QuestingBots(설정에 따라 스폰 잠금)", "QuestingBots (spawns locked by setting)") : L.T("QuestingBots(중복 스폰 주의)", "QuestingBots (watch for double spawns)"));
             DiagLog.Warn(m => logger.Warning(m))($"{GravityInfo.Tag} {L.T("Questing Bots의 PMC/플레이어 스캐브 스폰을 끄지 않으면 봇이 두 배로 나올 수 있습니다", "Turn off Questing Bots' PMC/player-scav spawning or bots may spawn twice")}");
         }
-        if (detect.Blackout) found.Add("Blackout");
         if (detect.PackNStrap) found.Add(detect.GearLocked ? "PackNStrap" : L.T("PackNStrap(봇 벨트 연동)", "PackNStrap (bot belts)"));
-        if (detect.MapVariants) found.Add("MapVariants");
-        if (detect.Fums) found.Add(L.T("FumsCustoms(1.3 세관, PMC 표 정리)", "FumsCustoms (1.3 Customs, PMC table handled)"));
         if (detect.VariantMaps.Count > 0) found.Add(L.T("변형 맵 ", "map variants ") + string.Join(", ", detect.VariantMaps.Select(kv => $"{kv.Key}({string.Join("·", kv.Value)})")));
         if (found.Count > 0) { logger.Info($"{GravityInfo.Tag} {L.T("감지", "Detected")}: {string.Join(", ", found)}"); DiagLog.Remember("INFO", L.T("감지: ", "Detected: ") + string.Join(", ", found)); }
         if (detect.Ruaf || detect.BlackDiv)
-            logger.Info($"{GravityInfo.Tag} " + L.T($"팩션 자료: RUAF 맵 {fd.Ruaf.Count}개, BlackDiv 맵 {fd.BlackDivMaps.Count}개, 연구소 게이트 원본 {fd.LabGateVanilla.Values.Sum(v => v.Count)}개, PMC 지문 맵 {fd.SptPmc.Count}개",
+            logger.Info($"{GravityInfo.Tag} " + L.T($"팩션 자료: RUAF 맵 {fd.Ruaf.Count}개, BlackDiv 맵 {fd.BlackDivMaps.Count}개, 랩 (연구소) 게이트 원본 {fd.LabGateVanilla.Values.Sum(v => v.Count)}개, PMC 지문 맵 {fd.SptPmc.Count}개",
                 $"Faction data: RUAF {fd.Ruaf.Count} maps, BlackDiv {fd.BlackDivMaps.Count} maps, {fd.LabGateVanilla.Values.Sum(v => v.Count)} original Labs gate entries, PMC fingerprints {fd.SptPmc.Count} maps"));
         return Task.CompletedTask;
     }

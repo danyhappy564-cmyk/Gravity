@@ -64,7 +64,7 @@ public static class GearCatalog
     ];
     private static readonly (string Base, string Slot)[] Parts =
     [
-        // 1.3.0 #178: 야투경(NightVision)·열화상(ThermalVision)은 게임 계보에서 특수 조준경(SpecialScope 55818aeb…)의 자식이다.
+        // 2.0.0 #178: 야투경(NightVision)·열화상(ThermalVision)은 게임 계보에서 특수 조준경(SpecialScope 55818aeb…)의 자식이다.
         // 조준경보다 먼저 봐야 한다 — 뒤에 두었더니 전부 'scope'로 분류돼 야간 투시경 칸이 한 번도 쓰이지 않았다.
         ("5d21f59b6dbe99052b54ef83","nvg"),("5a2c3a9486f774688b05e574","nvg"),
         ("55818add4bdc2d5b648b456f","scope"),("55818ae44bdc2dde698b456c","scope"),("55818aeb4bdc2ddc698b456a","scope"),
@@ -87,7 +87,7 @@ public static class GearCatalog
                 null, i.ArmorClass, i.PlatePositions, i.Pen, i.Thermal, i.Price,
                 basis?.Group ?? "", (basis?.Rank ?? 0) + 1, basis?.Size ?? 0, i.TraderLevel,
                 basis is { } bs ? GearItems.WhyOf(bs.Group, i) : "",
-                // 1.3.0 #176: 바닐라 짝(웹은 gear.inheritTier가 켜졌을 때 이 티어와 이름을 보여 줌)
+                // 2.0.0 #176: 바닐라 짝(웹은 gear.inheritTier가 켜졌을 때 이 티어와 이름을 보여 줌)
                 items.TwinOf.GetValueOrDefault(id) ?? "", items.TwinOf.TryGetValue(id, out var tw) ? items.TierOf(slotKey, tw) + 1 : 0);
         }).ToArray();
 }

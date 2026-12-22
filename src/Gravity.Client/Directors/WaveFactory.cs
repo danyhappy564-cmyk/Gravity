@@ -82,9 +82,11 @@ namespace Gravity.Client.Directors
                 IgnoreMaxBots = false,
                 ForceSpawn = false,
                 DependKarma = false,
-                PerfectPos = perfectPos,
                 Supports = supports,
             };
+            // 2.0.0(SPT 5.0): IL2CPP 변환층은 Nullable 속성에 null을 쓰면 예외(StoreValue NRE) → 값이 있을 때만 넣는다(새 항목은 원래 비어 있음).
+            // 12-08 인게임: '지금 넣어 보기' PMC 분대·보스가 여기서 멈췄다. 보충 PMC 분대(Pmc)도 같은 길.
+            if (perfectPos.HasValue) w.PerfectPos = perfectPos;
             w.Init();
             return w;
         }

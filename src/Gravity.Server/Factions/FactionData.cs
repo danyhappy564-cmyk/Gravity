@@ -23,7 +23,7 @@ public sealed record UntarConfig(IReadOnlyDictionary<string, UntarMap> Maps, Unt
 
 /// <summary>
 /// 0.4 팩션 관리·다른 모드 PMC 구분에 쓰는 읽기 전용 자료. 서버 시작 때 한 번 채운다.
-/// 다른 모드의 설정 파일과 SPT 원본 파일을 읽기만 하고, 다른 모드의 코드는 부르지 않는다(Blackout 정전 여부만 리플렉션으로 읽음).
+/// 다른 모드의 설정 파일과 SPT 원본 파일을 읽기만 하고, 다른 모드의 코드는 부르지 않는다(Blackout 블랙아웃 여부만 리플렉션으로 읽음).
 /// </summary>
 public sealed class FactionData
 {
@@ -35,16 +35,16 @@ public sealed class FactionData
     public UntarConfig? Untar { get; init; }
     /// <summary>BlackDiv 설정의 사냥조 맵(=모드 기본 맵).</summary>
     public IReadOnlyList<string> BlackDivMaps { get; init; } = [];
-    /// <summary>Blackout 설정의 정전 확률(%). 없으면 null.</summary>
+    /// <summary>Blackout 설정의 블랙아웃 확률(%). 없으면 null.</summary>
     public double? BlackoutChance { get; init; }
-    /// <summary>이번 연구소 판이 정전인지(Blackout이 정해 둔 값). 모르면 null.</summary>
+    /// <summary>이번 랩 (연구소) 판이 블랙아웃인지(Blackout이 정해 둔 값). 모르면 null.</summary>
     public Func<bool?> BlackoutNow { get; init; } = () => null;
-    /// <summary>SPT 원본 연구소 데이터의 게이트 트리거 항목(트리거 id → 항목들). 게이트 복원·BlackDiv 게이트 본보기.</summary>
+    /// <summary>SPT 원본 랩 (연구소) 데이터의 게이트 트리거 항목(트리거 id → 항목들). 게이트 복원·BlackDiv 게이트 본보기.</summary>
     public IReadOnlyDictionary<string, List<BossLocationSpawn>> LabGateVanilla { get; init; } = new Dictionary<string, List<BossLocationSpawn>>();
     /// <summary>맵 → SPT 원본 PMC 항목 지문 개수(pmc.json 맞춤 웨이브 + 맵 base.json).</summary>
     public IReadOnlyDictionary<string, Dictionary<string, int>> SptPmc { get; init; } = new Dictionary<string, Dictionary<string, int>>();
 
-    /// <summary>연구소 게이트 트리거 → 게이트 구역(SPT 원본 데이터 기준).</summary>
+    /// <summary>랩 (연구소) 게이트 트리거 → 게이트 구역(SPT 원본 데이터 기준).</summary>
     public static readonly IReadOnlyDictionary<string, string> LabGates = new Dictionary<string, string>
     {
         ["autoId_00632_EXFIL"] = "BotZoneGate1", ["autoId_00014_EXFIL"] = "BotZoneGate2"
@@ -102,7 +102,7 @@ public sealed class FactionData
     public static string[] ReadBlackDivMaps(string jsonc) =>
         Strings(ParseJsonc(jsonc)?["spawns"]?["huntMaps"]).Select(x => x.ToLowerInvariant()).ToArray();
 
-    /// <summary>Blackout config.json → 정전 확률.</summary>
+    /// <summary>Blackout config.json → 블랙아웃 확률.</summary>
     public static double? ReadBlackoutChance(string jsonc) =>
         ParseJsonc(jsonc)?["blackoutChance"] is JsonValue v && v.GetValueKind() == JsonValueKind.Number ? v.GetValue<double>() : null;
 
@@ -111,6 +111,10 @@ public sealed class FactionData
         $"{name}|{zone}|{(chance ?? 100):0.###}|{escorts}|{trigger}";
 
     public static string PmcSig(BossLocationSpawn e) => PmcSig(e.BossName, e.BossZone, e.BossChance, e.BossEscortAmount, e.TriggerId);
+
+    /// <summary>맵 표에 걸린 항목에서 PMC 지문을 센다(같은 줄이 여럿이면 개수).</summary>
+    public static Dictionary<string, int> PmcSigs(IEnumerable<BossLocationSpawn>? entries) =>
+        (entries ?? []).Where(e => e.BossName is "pmcUSEC" or "pmcBEAR").GroupBy(PmcSig).ToDictionary(g => g.Key, g => g.Count());
 
     /// <summary>확률을 뺀 지문(PmcSig에서 셋째 칸 제거). SPT 할로윈 이벤트가 감염 맵(기본 6%)의 모든 보스·PMC 확률을
     /// 서버 시작 때 낮추므로(ScaleBossChancesByInfection) 디스크 원본 지문과 확률이 달라진다 — 12-10 인게임에서 세관 원본 PMC 8개가
@@ -184,20 +188,11 @@ public sealed class FactionData
                 if (pmcJson != null || bossNode != null) sptPmc[map] = bag;
                 if (map == "laboratory" && bossNode != null)
                 {
-                    var all = Try(L.T("SPT 연구소 항목", "SPT Labs entries"), () => deserialize(bossNode.ToJsonString())) ?? [];
+                    var all = Try(L.T("SPT 랩 (연구소) 항목", "SPT Labs entries"), () => deserialize(bossNode.ToJsonString())) ?? [];
                     foreach (var trig in LabGates.Keys)
                         gates[trig] = all.Where(e => e.TriggerId == trig).ToList();
                 }
             }
-        }
-
-        // 1.1.7 #109 fumscustoms(1.3 세관 백포트): Gravity가 그 모드의 스폰 모드 목록에 없어 세관에 1.x 보스·PMC 표를 넣는다.
-        // 그 PMC 줄도 원본 PMC로 알아봐야 Gravity PMC와 겹치지 않는다(다른 모드 PMC로 남기지 않음).
-        if (Folder("fumscustoms") is { } fumsDir && Read(modsDir, fumsDir, "db", "raid_1x.json") is { } fumsRaid
-            && Try("FumsCustoms raid_1x.json", () => JsonNode.Parse(fumsRaid)?["BossLocationSpawn"]) is { } fumsBoss)
-        {
-            if (!sptPmc.TryGetValue("bigmap", out var bag)) sptPmc["bigmap"] = bag = new Dictionary<string, int>();
-            AddPmcSigs(bag, fumsBoss);
         }
 
         return new FactionData
@@ -207,7 +202,7 @@ public sealed class FactionData
         };
     }
 
-    /// <summary>Blackout 모드의 이번 판 정전 여부를 읽는 함수(읽기만). 모드가 없거나 모양이 바뀌었으면 늘 null.</summary>
+    /// <summary>Blackout 모드의 이번 판 블랙아웃 여부를 읽는 함수(읽기만). 모드가 없거나 모양이 바뀌었으면 늘 null.</summary>
     private static Func<bool?> BlackoutReader()
     {
         try

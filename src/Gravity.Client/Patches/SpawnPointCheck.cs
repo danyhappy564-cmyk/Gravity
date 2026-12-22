@@ -39,14 +39,14 @@ namespace Gravity.Client.Patches
         internal static bool IsBad(ISpawnPoint? p)
         {
             if (p == null) return false;
-            if (_off || _owner == null || !ReferenceEquals(_owner, RaidContext.Current)) return false;
+            if (_off || _owner == null || !Cast.Same(_owner, RaidContext.Current)) return false;
             return Bad.TryGetValue(p, out var why) && why != null;
         }
 
         /// <summary>레이드에서 한 번: 봇·PMC·플레이어 시작 지점을 모두 검사한다(PmcZones.EnsurePoints가 부른다).</summary>
         internal static void Build(RaidContext c, IEnumerable<ISpawnPoint> all, List<AICorePoint>? cores)
         {
-            if (ReferenceEquals(_owner, c)) return;
+            if (Cast.Same(_owner, c)) return;
             _owner = c;
             _off = false;
             Bad.Clear();
@@ -215,7 +215,7 @@ namespace Gravity.Client.Patches
             try
             {
                 var spawner = Singleton<IBotGame>.Instance?.BotsController?.BotSpawner;
-                all = (spawner?.BossSpawner?._spawnSystem as SpawnSystem)?._spawnPoints;
+                all = Cast.As<SpawnSystem>(spawner?.BossSpawner?._spawnSystem)?._spawnPoints;
             }
             catch { }
             if (all == null) return "지점 모음 없음";
@@ -243,6 +243,31 @@ namespace Gravity.Client.Patches
     /// </summary>
     internal sealed class ScavPointFilterPatch : ModulePatch
     {
+#if SPT5
+        // IL2CPP: Vector3? → Il2CppSystem.Nullable<Vector3>(클래스), 결과 = Il2Cpp List. 관리 목록으로 복사해 같은 처리 → 바뀌었으면 게임 목록으로.
+        protected override MethodBase GetTargetMethod() =>
+            typeof(SpawnSystem).GetMethod(nameof(SpawnSystem.SelectAISpawnPoints), BindingFlags.Instance | BindingFlags.Public, null,
+                new[] { typeof(BotCreationData), typeof(BotZone), typeof(int), typeof(float), typeof(Il2CppSystem.Nullable<Vector3>), typeof(ActionIfNotEnoughPoints) }, null)!;
+
+        [PatchPostfix]
+        private static void Postfix(SpawnSystem __instance, BotCreationData profileData, BotZone zone, int maxCount, Il2CppSystem.Nullable<Vector3> closestBossPos,
+            ActionIfNotEnoughPoints mode, ref Il2CppSystem.Collections.Generic.List<ISpawnPoint> __result)
+        {
+            try
+            {
+                if (__result == null) return;
+                Vector3? pp = closestBossPos != null && closestBossPos.HasValue ? closestBossPos.Value : null;
+                var m = __result.ToManagedList();
+                var before = m;
+                ScavPointFilter.After(__instance, profileData, zone, maxCount, pp, mode, ref m);
+                if (!Cast.Same(m, before)) __result = m == null ? null! : m.ToIl2CppList();
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("ScavPointFilter", ex);
+            }
+        }
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(SpawnSystem).GetMethod(nameof(SpawnSystem.SelectAISpawnPoints), BindingFlags.Instance | BindingFlags.Public, null,
                 new[] { typeof(BotCreationData), typeof(BotZone), typeof(int), typeof(float), typeof(Vector3?), typeof(ActionIfNotEnoughPoints) }, null)!;
@@ -260,6 +285,7 @@ namespace Gravity.Client.Patches
                 Log.ErrorOnce("ScavPointFilter", ex);
             }
         }
+#endif
     }
 
     internal static class ScavPointFilter
@@ -280,7 +306,7 @@ namespace Gravity.Client.Patches
             if (result == null || result.Count == 0 || maxCount <= 0 || data == null || zone == null) return; // 바닐라가 못 고른 호출은 그대로
             var c = RaidContext.Current;
             if (c == null) return;
-            if (c.S.Scav == null || !c.S.Scav.Managed) return; // 1.1.4: 스캐브를 바닐라에 맡긴 맵(scavVanilla·연구소 기본)은 지점도 바닐라 그대로
+            if (c.S.Scav == null || !c.S.Scav.Managed) return; // 1.1.4: 스캐브를 바닐라에 맡긴 맵(scavVanilla·랩 (연구소) 기본)은 지점도 바닐라 그대로
             if (data._profileData == null || !data._profileData.TryGetRole(out var role, out _) || !ScavRole(role)) return;
             PmcZones.EnsurePoints(c);
 
@@ -351,7 +377,7 @@ namespace Gravity.Client.Patches
                 }
             }
             result = picked;
-            bool same = old != null && ReferenceEquals(old, picked[0]);
+            bool same = old != null && Cast.Same(old, picked[0]);
             Log.Info($"{c.S.MapId} 스캐브 지점 {(same ? "그대로" : "바꿈")}({stage}단계{(stage == 2 ? ", 거리 절반" : stage == 3 ? ", 보여도 멂" : "")}): {role} {maxCount}명, 구역 {zone.NameZone}, "
                 + (old != null ? $"바닐라 {Describe(old, near)} → " : "")
                 + $"{Describe(picked[0], near)}");

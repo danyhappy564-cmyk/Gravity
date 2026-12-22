@@ -14,7 +14,7 @@ namespace Gravity.Client.Directors
     /// 기준 사람(1.1.2): 살아 있는 사람(GameWorld.AllAlivePlayersList 중 IsAI 아님)을 차례마다 돌아가며 고른다. 혼자면 늘 그 사람(1.1.1의 MainPlayer와 같음).
     /// Fika 헤드리스는 MainPlayer가 없어(GitHub #6 로그 'MainPlayer is null') 1.1.1까지 근처 보충이 한 번도 돌지 않았다.
     /// NonWavesPatch가 매 프레임 부르지만 일은 레이드 시간 2초에 한 번만 한다(Ruling 9). 봇은 지우지 않는다(ORBIT 호환).
-    /// 스캐브 관리(Scav.Managed)와 상관없이 Near.On이면 돈다(연구소처럼 스캐브가 바닐라인 맵에서도).
+    /// 스캐브 관리(Scav.Managed)와 상관없이 Near.On이면 돈다(랩 (연구소)처럼 스캐브가 바닐라인 맵에서도).
     /// - 언제·무엇: NearSchedule.Tick(경과 초, BotsController._maxCount, AliveLoadingDelayedBotsCount)이 낸 자리(NearSlot) 목록.
     ///   역할 이름은 WildSpawnType으로 바꾸고(대소문자 무시) 모르는 이름은 assault.
     /// - 어디: 자리마다 PointPicker.PickRing(그 역할의 모든 후보, 플레이어 위치, MinDist, MaxDist, 이번 차례에 고른 지점, Spacing, 시야, Rng).

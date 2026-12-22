@@ -122,7 +122,11 @@ public class GravityWeb : IHttpListener
                                 owner = Gravity.Events.GravityEventLoader.ResolvedOwner,
                                 svm = Gravity.Events.GravityEventLoader.Svm,
                                 applied = Gravity.Events.GravityEventLoader.Applied,
-                                active = Gravity.Events.GravityEventLoader.ActiveNow()
+                                active = Gravity.Events.GravityEventLoader.ActiveNow(),
+                                darkTile = Gravity.Spawn.DarkLabGate.OwnTile,
+                                zombie = new { factory = rt.LastZombieRoll.Factory, lab = rt.LastZombieRoll.Lab },
+                                gameCap = rt.GameBotCap,
+                                bots = Gravity.Events.EventBotsMeta.Build(rt.CurrentBase)
                             },
                             factions = new
                             {

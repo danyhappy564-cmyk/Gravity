@@ -1,7 +1,7 @@
 namespace Gravity.Spawn;
 
 /// <summary>맵 기본 정보(서버 로드 때 DB에서 모음). BasePmc·BaseScav는 바닐라 레이드 한 판 기준 인원.
-/// ExtraZones = PMC·스캐브 목록 밖이지만 클라 스캐브 보충이 쓰는 구역, LairZones = 그중 보스 항목 구역(설정이 없으면 끔, 1.2.2).</summary>
+/// ExtraZones = PMC·스캐브 목록 밖이지만 클라 스캐브 보충이 쓰는 구역, LairZones = 그중 보스 항목 구역(설정이 없으면 끔, 2.0.0).</summary>
 public sealed record MapInfo(string Id, int BasePmc, int BaseScav, int DbRaidSec, string[] PmcZones, string[] ScavZones,
     string[]? ExtraZones = null, string[]? LairZones = null);
 

@@ -3,7 +3,6 @@ using Gravity.Client;
 using Gravity.Shared;
 using Gravity.Spawn;
 using SPTarkov.Server.Core.Models.Eft.Common;
-using SPTarkov.Server.Core.Models.Spt.Location;
 
 namespace Gravity.Core;
 
@@ -49,7 +48,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     }
 
     public ClientRaidSettings ClientRaidFor(string mapId) =>
-        LastClientSettings.TryGetValue((mapId ?? "").ToLowerInvariant(), out var s) && s.Managed ? s : ClientSettingsBuilder.Unmanaged(mapId ?? "");
+        LastClientSettings.TryGetValue((mapId ?? "").ToLowerInvariant(), out var s) && (s.Managed || s.Cap > 0) ? s : ClientSettingsBuilder.Unmanaged(mapId ?? "");
 
     public void OnReport(RaidReport r)
     {
@@ -103,8 +102,10 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     /// <summary>ORBIT 설정에서 읽은 값(0.6). 없으면 None.</summary>
     public OrbitInfo Orbit { get; set; } = OrbitInfo.None;
 
-    /// <summary>지금 맵 표에 걸린 Base(MapVariants가 판마다 바꿔 끼움, kb 1.28). 시험에서는 null.</summary>
+    /// <summary>지금 맵 표에 걸린 Base(Classic Maps가 판마다 바꿔 끼움). 시험에서는 null.</summary>
     public Func<string, LocationBase?>? CurrentBase { get; set; }
+    /// <summary>2.0.0(#167) 게임이 쓰는 맵 동시 봇 상한(globals MaxBotsAliveOnMap). 좀비판 화면에 보여 준다.</summary>
+    public int GameBotCap { get; set; }
     /// <summary>1.1.0(#67) SPT BTR 맵 표(templates.locationServices.BTRServerSettings.ServerMapBTRSettings).</summary>
     public Dictionary<string, SPTarkov.Server.Core.Models.Eft.Common.Tables.ServerMapBtrsettings>? BtrTable { get; set; }
 
@@ -117,9 +118,20 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     /// <summary>맵 id → 마지막 판이 원본(original)인지 변형(variant)인지(웹 표시용).</summary>
     public ConcurrentDictionary<string, string> LastLayout { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>이 맵의 지금 판이 변형 배치인지: 변형 모드가 있는 맵이고, 서버 시작 때 걸려 있던 Base가 그대로 걸려 있음(판정 54).</summary>
+    /// <summary>이 맵의 지금 판이 변형 배치인지: 변형 모드가 있는 맵이고, 걸린 Base가 변형 쪽임(MapCatalog.IsVariantBase, 판정 54).</summary>
     public bool IsVariant(string id, LocationBase? current) =>
-        (ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id)) && Catalog.IsLoadedBase(id, current);
+        (ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id)) && Catalog.IsVariantBase(id, current);
+
+    /// <summary>2.0.0 Classic Maps가 판을 바꿔 끼우는 맵을 등록한다(ClassicMapsLink.Bind 뒤, 서버 시작 때 한 번).</summary>
+    public void UseClassicMaps()
+    {
+        var known = Detect.VariantMaps.Where(kv => kv.Value.Contains(ClassicMapsLink.Label)).Select(kv => kv.Key);
+        foreach (var id in (ClassicMapsLink.Managed() ?? known).Where(m => ConfigModel.KnownMaps.Contains(m)))
+        {
+            Catalog.MarkSwapped(id, CurrentBase == null ? null : ClassicMapsLink.Peek(id, CurrentBase));
+            (ActiveVariants ??= new(StringComparer.OrdinalIgnoreCase)).Add(id);
+        }
+    }
 
     /// <summary>변형 모드가 실제로 배치를 바꾼 맵(서버 시작 때 SPT 원본과 비교). null이면 감지 목록 그대로(시험).</summary>
     public HashSet<string>? ActiveVariants { get; set; }
@@ -148,8 +160,11 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     public GravityConfig ConfigForLayout(GravityConfig cfg, string id, LocationBase? current)
     {
         var variant = IsVariant(id, current);
-        var c = cfg.ForLayout(id, variant, ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id));
+        // 구역 칸: zones = 서버 시작 때 걸려 있던 배치, zonesAlt = 다른 배치. Classic Maps 맵은 원본이 걸려 있던 배치라 반대로 넘긴다.
+        var c = cfg.ForLayout(id, Catalog.IsSwapped(id) ? !variant : variant, ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id));
         if (!variant || Detect.VariantMaps.GetValueOrDefault(id) is not { } labels) return c;
+        // 다른 모드가 Classic Maps에 올린 판이면 그 판의 보스는 Classic Maps가 맡지 않는다.
+        if (Catalog.IsSwapped(id) && ClassicMapsLink.Installed(id) is { } word && word != ClassicMapsLink.Classic) return c;
         var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (label, map, roles) in ModDetector.VariantBossOwners)
             if (string.Equals(map, id, StringComparison.OrdinalIgnoreCase) && labels.Contains(label)) keep.UnionWith(roles);
@@ -202,15 +217,29 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             scavNote += " / " + L.T($"스캐브 웨이브 목록 {wl.Length}개(총 {wl.Sum(w => w.Min)}~{wl.Sum(w => w.Max)}마리)",
                 $"scav wave list {wl.Length} ({wl.Sum(w => w.Min)}–{wl.Sum(w => w.Max)})");
         }
-        var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, Factions.SptPmc.GetValueOrDefault(id));
-        // 팩션을 보스보다 먼저: 되살린 연구소 게이트 레이더도 특수 봇 설정을 받게 한다.
-        var facNote = Gravity.Factions.FactionRaid.Apply(loc, cfg, id, s, raidSec - simStart, Factions, Detect.Ruaf, Detect.BlackDiv, MapCatalog.BossCapable(loc, info.PmcZones), Detect.Untar); // 1.3.0: 팩션 대체 구역도 보스 지점이 있는 곳만
-        RaidSpawnApplier.ApplyBosses(loc, cfg, id, s, raidSec - simStart, Catalog.BossTemplates, Weekly, realRaid ? BossProgress : null);
+        // 2.0.0: 미궁에 Gravity PMC를 넣지 않는 판(pmcWhy)은 원본 PMC를 남긴다 — SPT 5.0 미궁은 게임 기본 이벤트 PMC가 있다.
+        // 공장(클라 없음)은 4.1과 같이 PMC를 비운다.
+        // 2.0.0 Classic Maps: 클래식 판에는 그 시절 PMC 줄이 따로 들어 있다 → 원본 목록은 지금 걸린 판에서 읽는다(안 그러면 다른 모드 것으로 남아 겹쳐 나옴).
+        var ownPmc = Factions.SptPmc.GetValueOrDefault(id);
+        if (ownPmc != null && Catalog.IsSwapped(id) && CurrentBase?.Invoke(id) is { } worn && IsVariant(id, worn))
+            ownPmc = Gravity.Factions.FactionData.PmcSigs(worn.BossLocationSpawn);
+        var otherPmc = RaidSpawnApplier.Apply(loc, plan, cfg, info, hasClient, ownPmc,
+            keepVanillaPmc: pmcWhy != null && id == "labyrinth");
+        // 팩션을 보스보다 먼저: 되살린 랩 (연구소) 게이트 레이더도 특수 봇 설정을 받게 한다.
+        // 2.0.0: 팩션·스커지 대체 구역은 보스 지점이 있는 PMC 구역만(보스형 봇은 Boss 지점에서만 나온다).
+        var bossPmcZones = MapCatalog.BossCapable(loc, info.PmcZones);
+        var facNote = Gravity.Factions.FactionRaid.Apply(loc, cfg, id, s, raidSec - simStart, Factions, Detect.Ruaf, Detect.BlackDiv, bossPmcZones, Detect.Untar);
+        // 2.0.0 스커지 무리(팩션 화면): 이벤트대로·Gravity 설정·끄기
+        if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, s, raidSec - simStart, bossPmcZones) is { } scNote)
+            facNote = (facNote != null ? facNote + " / " : "") + scNote;
+        var gs = BotCfg?.GoonSpawnSystem;
+        var goonsAway = GoonRotation.AwayHere(gs?.Enabled ?? false, gs?.LocationPool, id, loc);
+        RaidSpawnApplier.ApplyBosses(loc, cfg, id, s, raidSec - simStart, Catalog.BossTemplates, Weekly, realRaid ? BossProgress : null, goonsAway);
         if (realRaid && cfg.BossProg.On) BossProgress.Save();
         // 1.0.6: 트리거 스폰(레버·탈출구·게임 이벤트) 조절은 BlackDiv 게이트·특수 봇 처리 뒤에 남은 항목에만.
         var trigChanged = RaidSpawnApplier.ApplyTriggers(loc, cfg, id, Detect.BlackDiv, new Random(s ^ 0x7A19));
         var (hw, xm, ny, af) = ActiveEvents();
-        var evNote = Gravity.Events.EventRaid.Apply(loc, cfg, id, s, hw, xm, ny, af);
+        var evNote = Gravity.Events.EventRaid.Apply(loc, cfg, id, s, hw, xm, ny, af, raidSec - simStart);
         if (trigChanged > 0)
             evNote = (evNote != null ? evNote + " / " : "") + L.T($"트리거 스폰 {trigChanged}개 조절", $"adjusted {trigChanged} trigger spawns");
         // 1.0.6 진단: Gravity가 넣은 특수 봇 무리(추가 스폰·원래 없는 맵 복제) 수
@@ -219,13 +248,45 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         if (specAdded > 0)
             evNote = (evNote != null ? evNote + " / " : "") + L.T($"특수 봇 무리 {specAdded}개 넣음", $"added {specAdded} special-bot groups");
         // 상한 표(1.0): 모든 항목을 다 고친 뒤 종류별 상한 무시 표시를 맞춘다(팩션·이벤트·다른 모드 항목 포함)
-        Gravity.Spawn.CapApplier.Apply(loc, cfg.SpawnFor(id).CapsOrDefault, Gravity.Factions.FactionRaid.FactionRoleSet(Detect.Ruaf, Detect.BlackDiv, Detect.Untar));
+        Gravity.Spawn.CapApplier.Apply(loc, cfg.SpawnFor(id).CapsOrDefault, Gravity.Factions.FactionRaid.FactionRoleSet(Detect.Ruaf, Detect.BlackDiv, Detect.Untar, cfg));
         return new RaidBuild(plan, info, pmcWhy, scavNote, otherPmc, facNote, evNote);
     }
 
-    public bool TryApplyToRaid(string name, LocationBase loc, RaidChanges? changes, string? sessionId, int? seed = null, bool scavRaid = false)
+    private const string Lab = "laboratory";
+    private sealed record BlackoutPlan(List<BossLocationSpawn> Bots, LocationBase Base, bool Variant, GravityConfig Cfg);
+
+    /// <summary>
+    /// 2.0.0(#167) 블랙아웃판 복제본을 평소 랩 (연구소)처럼 계획할 준비: 블랙 디비전·웨지 항목을 따로 빼 두고, 나머지 항목·웨이브를 평소 랩 DB 것으로 바꾼다
+    /// (이벤트가 랩에 넣은 산타·스커지도 같이 온다). 랩이 Gravity 적용 꺼짐이거나 랩 자료가 없으면 null(복제본은 그대로).
+    /// </summary>
+    private BlackoutPlan? PlanBlackoutAsLab(LocationBase loc, bool abpsClient)
+    {
+        var now = CurrentBase?.Invoke(Lab);
+        var cfg = ConfigForLayout(EffectiveConfig(Store.Current), Lab, now);
+        if (now == null || SkipReason(cfg, Lab, now, abpsClient) != null || CloneBase?.Invoke(Lab) is not { } lab) return null;
+        var dark = (loc.BossLocationSpawn ?? []).Where(Gravity.Spawn.DarkLabRaid.IsBlackoutBot).ToList();
+        loc.BossLocationSpawn = lab.BossLocationSpawn ?? [];
+        loc.Waves = lab.Waves;
+        return new BlackoutPlan(dark, now, IsVariant(Lab, now), cfg);
+    }
+
+    /// <summary>평소 랩 계획이 끝난 블랙아웃판 복제본에 블랙 디비전·웨지를 설정대로 더한다. 로그 한 줄.</summary>
+    private string AddBlackoutBots(LocationBase loc, List<BossLocationSpawn> dark, GravityConfig cfg, int raidSec, int seed)
+    {
+        var normal = loc.BossLocationSpawn ?? [];
+        loc.BossLocationSpawn = dark;
+        var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, raidSec, seed);
+        // 블랙 디비전 팩션이 평소 랩에 넣은 웨지와 겹치면 블랙아웃 웨지만 남긴다
+        if (loc.BossLocationSpawn.Any(Gravity.Spawn.DarkLabRaid.IsWedge)) normal = normal.Where(e => !Gravity.Spawn.DarkLabRaid.IsWedge(e)).ToList();
+        loc.BossLocationSpawn = [.. normal, .. loc.BossLocationSpawn];
+        Gravity.Spawn.CapApplier.Apply(loc, cfg.SpawnFor(Lab).CapsOrDefault, Gravity.Factions.FactionRaid.FactionRoleSet(Detect.Ruaf, Detect.BlackDiv, Detect.Untar, cfg));
+        return note;
+    }
+
+    public bool TryApplyToRaid(string name, LocationBase loc, double? simulatedStartSeconds, string? sessionId, int? seed = null, bool scavRaid = false)
     {
         var id = name.ToLowerInvariant();
+        var (orgBosses, orgWaves, swapped) = (loc.BossLocationSpawn, loc.Waves, false); // 블랙아웃판 적용이 실패하면 되돌릴 게임 항목
         try
         {
             var cfg = EffectiveConfig(Store.Current);
@@ -239,6 +300,44 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var variant = IsVariant(id, current);
             cfg = ConfigForLayout(cfg, id, current);
             if (Catalog.TryGet(id, out _)) LastLayout[id] = variant ? "variant" : "original";
+            // 2.0.0 블랙아웃 랩 (연구소)(#167, 사용자 12-10 "평소 값 + 블랙아웃판"): 평소 랩 설정을 그대로 쓰고 그 위에 블랙 디비전·웨지를 더한다.
+            // 구역·지점 이름이 랩과 같아(kb 11.30) 랩의 항목·맵 정보로 계획하고, 레이드 길이(35분)는 블랙아웃판 것을 쓴다.
+            var key = id; // 클라가 설정을 묻는 맵 이름(블랙아웃판이면 laboratory_dark)
+            List<BossLocationSpawn>? darkBots = null;
+            var blackout = id == Gravity.Spawn.DarkLabRaid.MapId && cfg.DarkLab.On && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient;
+            if (blackout && PlanBlackoutAsLab(loc, abpsClient) is { } lab)
+            {
+                (darkBots, current, variant, cfg) = (lab.Bots, lab.Base, lab.Variant, lab.Cfg);
+                swapped = true;
+                id = Lab;
+            }
+            else if (blackout)
+            {
+                // 랩 (연구소)에 Gravity를 쓰지 않으면 게임 블랙아웃판 그대로 두고 블랙 디비전·웨지 값만.
+                var note = Gravity.Spawn.DarkLabRaid.Apply(loc, cfg.DarkLab, (int)Math.Round(loc.EscapeTimeLimit * 60), seed ?? Random.Shared.Next(1, int.MaxValue));
+                Gravity.Events.EventCaps.Apply(loc, Gravity.Events.EventCaps.ForRaid(cfg, true));
+                // 2.0.0 스커지(Gravity 설정·랩 (연구소) 켬): 블랙아웃판에도 원래 구역으로
+                if (Gravity.Factions.ScourgeRaid.Apply(loc, cfg.Scourge, id, seed ?? Random.Shared.Next(1, int.MaxValue),
+                        (int)Math.Round(loc.EscapeTimeLimit * 60), []) is { } scNote) note += " / " + scNote;
+                info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
+                Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
+                return false; // 클라는 관리하지 않는 레이드로 받는다(레이드 시작 응답의 항목은 그대로 들어감)
+            }
+            // 2.0.0 할로윈 좀비판: 평소 맵 계획은 쓰지 않고 게임 좀비판 그대로, 타임라인에서 정한 줄만 바꾼다(#167).
+            if ((id is Gravity.Events.ZombieMapGate.FactoryEvent or Gravity.Events.ZombieMapGate.LabEvent) && cfg.Events != null && cfg.SpawnModule && !Detect.SpawnLocked && !abpsClient)
+            {
+                var note = Gravity.Events.ZombieMapGate.ApplyRaid(loc, cfg.Events, seed ?? Random.Shared.Next(1, int.MaxValue), (int)Math.Round(loc.EscapeTimeLimit * 60),
+                    id == Gravity.Events.ZombieMapGate.FactoryEvent ? "factory4_day" : "laboratory");
+                var zcap = id == Gravity.Events.ZombieMapGate.FactoryEvent ? cfg.Events.ZFactoryCap : cfg.Events.ZLabCap;
+                if (zcap > 0)
+                {
+                    if (hasClient) LastClientSettings[id] = ClientSettingsBuilder.Unmanaged(id, zcap);
+                    note += hasClient ? L.T($" / 맵 동시 상한 {zcap}", $" / map bot cap {zcap}") : L.T(" / 맵 동시 상한은 게임 값(클라 플러그인 없음)", " / game bot cap (no client plugin)");
+                }
+                info_($"{GravityInfo.Tag} {id}: {note}" + (gearNote != null ? " / " + gearNote : ""));
+                Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
+                return false;
+            }
             if (SkipReason(cfg, id, current, abpsClient) is { } why) return Skip(id, why, gearNote);
             Catalog.TryGet(id, out var info);
             if (current != null && Catalog.InfoFor(id, current) is { } curInfo) info = curInfo;
@@ -246,17 +345,21 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
 
             // 복제본의 EscapeTimeLimit(분)는 SVM·스캐브 단축까지 반영된 "남은" 길이다.
             // 스캐브 레이드는 원래 길이(남은 시간 + 시작 지연)로 계획한 뒤 지연보다 이른 항목을 빼고 당긴다(Codex 검토 반영).
-            var simStart = (int)Math.Max(0, changes?.SimulatedRaidStartSeconds ?? 0);
-            var raidSec = (int)Math.Round((loc.EscapeTimeLimit ?? info.DbRaidSec / 60.0) * 60) + simStart;
+            var simStart = (int)Math.Max(0, simulatedStartSeconds ?? 0);
+            var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60) + simStart; // 5.0: double? → double
             var s = seed ?? Random.Shared.Next(1, int.MaxValue);
             var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true);
+            var darkNote = darkBots != null ? AddBlackoutBots(loc, darkBots, cfg, raidSec - simStart, s) : null;
+            // 2.0.0(#167) 이벤트 봇마다 정한 상한 방식(상한 표보다 나중에)
+            var roleCaps = Gravity.Events.EventCaps.ForRaid(cfg, darkBots != null);
+            Gravity.Events.EventCaps.Apply(loc, roleCaps);
             if (Detect.Ruaf) Gravity.Factions.RuafLink.ApplyRadius(cfg.Ruaf is { Managed: true } ru ? ru.CheckpointRadius : 0);
-            // 1.1.0(#67) BTR: 레이드 시작 응답이 이 표를 그대로 싣는다(삼림·스트리트만).
+            // 1.1.0(#67) BTR: 레이드 시작 응답이 이 표를 그대로 싣는다(삼림·스트리트·등대).
             Gravity.Spawn.BtrControl.Apply(BtrTable, cfg.Btr);
             var plan = b.Plan;
             LastOtherPmc = b.OtherPmc;
-            if (hasClient) LastClientSettings[id] = ClientSettingsBuilder.Build(cfg, info, plan, true, Detect.Ruaf, Detect.BlackDiv, Orbit, Detect.Untar);
-            var summary = plan.Summary + (variant ? L.T(" / 변형 맵", " / map variant") : "") + (b.PmcWhy != null ? L.T($" / PMC 항목 안 넣음({b.PmcWhy})", $" / no PMC entries ({b.PmcWhy})") : "") + b.ScavNote
+            if (hasClient) LastClientSettings[key] = ClientSettingsBuilder.Build(cfg, info, plan, true, Detect.Ruaf, Detect.BlackDiv, Orbit, Detect.Untar, roleCaps);
+            var summary = plan.Summary + (darkNote != null ? " / " + darkNote : "") + (variant ? L.T(" / 변형 맵", " / map variant") : "") + (b.PmcWhy != null ? L.T($" / PMC 항목 안 넣음({b.PmcWhy})", $" / no PMC entries ({b.PmcWhy})") : "") + b.ScavNote
                 + (b.OtherPmc > 0 ? L.T($" / 다른 모드 PMC 항목 {b.OtherPmc}개 유지", $" / kept {b.OtherPmc} other-mod PMC entries") : "")
                 + (b.FacNote != null ? " / " + b.FacNote : "") + (b.EvNote != null ? " / " + b.EvNote : "") + (gearNote != null ? " / " + gearNote : "");
             Last = new LastRaid(DateTime.Now, summary, plan, null);
@@ -272,6 +375,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         }
         catch (Exception ex)
         {
+            if (swapped) (loc.BossLocationSpawn, loc.Waves) = (orgBosses, orgWaves);
             warn($"{GravityInfo.Tag} {id} {L.T("스폰 적용 실패, 바닐라로 진행", "failed to apply spawns, raid runs vanilla")}: {ex.Message}");
             Last = new LastRaid(DateTime.Now, L.T("실패: ", "Failed: ") + ex.Message, null, ex.ToString());
             return false;
@@ -304,7 +408,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         {
             var loc = CloneBase(id);
             if (loc == null) return null;
-            var raidSec = (int)Math.Round((loc.EscapeTimeLimit ?? mi.DbRaidSec / 60.0) * 60);
+            var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60);
             var b = BuildRaid(id, loc, cfg, mi, raidSec, 0, rnd.Next(1, int.MaxValue), hasClient, false);
             rows.Add(Roll(loc, b, cfg, id, hasClient, layout, rnd));
         }
@@ -331,10 +435,10 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             else if (ConfigModel.SpecialRoles.FirstOrDefault(kv => kv.Value == bn).Key is { } sid) specials.Add(sid);
             else if (Gravity.Factions.FactionRaid.RuafRoles.Contains(bn)) specials.Add("ruaf");
             else if (Gravity.Factions.FactionRaid.UntarRoles.Contains(bn)) specials.Add("untar");
-            else if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(bn)) specials.Add(bn.Equals("bossWedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv");
+            else if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(bn)) specials.Add(bn.Contains("Wedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv");
             else specials.Add(bn);
         }
-        // 클라 스캐브 관리 조건은 ClientSettingsBuilder와 같다(연구소는 allowScavLab일 때만, 방식과 상관없이).
+        // 클라 스캐브 관리 조건은 ClientSettingsBuilder와 같다(랩 (연구소)은 allowScavLab일 때만, 방식과 상관없이).
         var scavManaged = hasClient && cfg.GravityScavs(id);
         var scav = b.Plan.ScavWaves.Sum(w => w.SlotsMax)
             + (!scavManaged ? 0 : cfg.MapFor(id).ScavStyle switch
@@ -353,7 +457,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         if (special is not null) return special;
         if (Gravity.Factions.FactionRaid.RuafRoles.Contains(role)) return "ruaf";
         if (Gravity.Factions.FactionRaid.UntarRoles.Contains(role)) return "untar";
-        if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(role)) return role.Equals("bossWedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv";
+        if (Gravity.Factions.FactionRaid.BlackDivRoles.Contains(role)) return role.Contains("Wedge", StringComparison.OrdinalIgnoreCase) ? "wedge" : "blackdiv";
         return role;
     }
 
@@ -368,7 +472,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         var current = CurrentBase?.Invoke(id);
         cfg = ConfigForLayout(cfg, id, current);
         var mi = current != null && Catalog.InfoFor(id, current) is { } ci ? ci : info;
-        var raidSec = (int)Math.Round((loc.EscapeTimeLimit ?? mi.DbRaidSec / 60.0) * 60);
+        var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60);
         var b = BuildRaid(id, loc, cfg, mi, raidSec, 0, seed, AnyCompatibleClient, false);
         return new
         {
@@ -421,6 +525,42 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         var gr = Gravity.Gear.GearRuntime.Raid;
         if (!gear.ModsOn) return L.T("장비: Gravity(모드 아이템 꺼짐)", "gear: Gravity (mod items off)");
         return gr.Allowed != null ? L.T($"장비: 모드 아이템 무기 {gr.Weapons}·장비 {gr.Equipment}·부품 {gr.Attachments}", $"gear: mod items {gr.Weapons} weapons · {gr.Equipment} gear · {gr.Attachments} attachments") : L.T("장비: Gravity", "gear: Gravity");
+    }
+
+    /// <summary>2.0.0 맵 목록을 보내기 전에 블랙아웃 랩 (연구소) 여부를 굴린다(DarkLabPatch). 바꾼 것은 서버 DB의 랩·블랙아웃판 레벨 칸 두 개뿐.</summary>
+    public bool? RollDarkLab()
+    {
+        try
+        {
+            var s = Store.Current.DarkLab;
+            var r = Gravity.Spawn.DarkLabGate.Roll(CurrentBase?.Invoke("laboratory"), CurrentBase?.Invoke(Gravity.Spawn.DarkLabRaid.MapId), s, Random.Shared);
+            if (r != null && s.On && s.Chance > 0)
+                Verbose($"{GravityInfo.Tag} " + (r.Value ? L.T($"다음 랩 (연구소) 판: 블랙아웃({s.Chance:0}%)", $"next Lab raid: blackout ({s.Chance:0}%)") : L.T($"다음 랩 (연구소) 판: 평소({s.Chance:0}%)", $"next Lab raid: normal ({s.Chance:0}%)")));
+            RollZombieMaps(r == true);
+            return r;
+        }
+        catch (Exception ex) { warn($"{GravityInfo.Tag} dark lab roll: {ex.Message}"); return null; }
+    }
+
+    /// <summary>웹 진단용: 좀비판 마지막 굴림.</summary>
+    public (bool? Factory, bool? Lab) LastZombieRoll { get; private set; }
+
+    /// <summary>2.0.0 할로윈 좀비판(#164): 블랙아웃 굴림 다음에 공장·랩 (연구소) 좀비판을 굴린다. 할로윈이 꺼졌으면 원래대로.</summary>
+    private void RollZombieMaps(bool darkOn)
+    {
+        try
+        {
+            var ev = Store.Current.Events;
+            if (ev == null) return;
+            var active = ActiveEvents().Halloween && !Detect.SpawnLocked;
+            var r = Gravity.Events.ZombieMapGate.Roll(CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Factory), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.FactoryEvent),
+                CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Lab), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.LabEvent), ev.ZFactory, ev.ZLab, active, darkOn, Random.Shared);
+            LastZombieRoll = r;
+            if (active)
+                Verbose($"{GravityInfo.Tag} " + L.T($"다음 판 좀비판: 공장 {(r.Factory == true ? "좀비" : "평소")}({ev.ZFactory:0}%), 랩 (연구소) {(r.Lab == true ? "좀비" : darkOn ? "블랙아웃" : "평소")}({ev.ZLab:0}%)",
+                    $"next infected maps: Factory {(r.Factory == true ? "infected" : "normal")} ({ev.ZFactory:0}%), Lab {(r.Lab == true ? "infected" : darkOn ? "blackout" : "normal")} ({ev.ZLab:0}%)"));
+        }
+        catch (Exception ex) { warn($"{GravityInfo.Tag} infected map roll: {ex.Message}"); }
     }
 
     private bool Skip(string id, string why, string? gearNote = null)

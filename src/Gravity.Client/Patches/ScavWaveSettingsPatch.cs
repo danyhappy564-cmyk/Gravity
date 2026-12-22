@@ -13,7 +13,12 @@ namespace Gravity.Client.Patches
             typeof(LocalGame).GetMethod(nameof(LocalGame.ModifySettings), BindingFlags.Static | BindingFlags.Public)!;
 
         [PatchPostfix]
+#if SPT5
+        // IL2CPP: 게임 배열은 Il2CppReferenceArray(관리 배열로 받으면 Harmony가 패치를 거부)
+        private static void Postfix(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<WildSpawnWave> __result)
+#else
         private static void Postfix(WildSpawnWave[] __result)
+#endif
         {
             if (__result == null) return;
             int count = 0, waves = 0;

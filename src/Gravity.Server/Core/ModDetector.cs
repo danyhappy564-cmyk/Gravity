@@ -13,9 +13,7 @@ public sealed record DetectResult(
 
     /// <summary>ORBIT 서버 모드 폴더 이름(설정 읽기용, 0.6). 없으면 null.</summary>
     public string? OrbitFolder { get; init; }
-    public bool MapVariants { get; init; }
-    /// <summary>1.1.7 #109 fumscustoms(1.3 세관 백포트).</summary>
-    public bool Fums { get; init; }
+    public bool ClassicMaps { get; init; }
     public bool Blackout { get; init; }
     /// <summary>SPT-Realism(체력·스킬을 스스로 바꿈, 1.0.6 봇 체력·스킬 안내용).</summary>
     public bool Realism { get; init; }
@@ -54,7 +52,7 @@ public static class ModDetector
             LockWithQuestingBots = compat?.LockWithQuestingBots ?? false,
             OrbitFolder = folders.FirstOrDefault(f => f.Equals("ORBIT", StringComparison.OrdinalIgnoreCase))
                 ?? folders.FirstOrDefault(f => f.Contains("orbit", StringComparison.OrdinalIgnoreCase)),
-            MapVariants = Has("mapvariants"), Fums = Has("fumscustoms"), Blackout = Has("blackout"), Realism = Has("realism"), Isb = Has("isbspecialforces"),
+            ClassicMaps = Has("classicmaps"), Blackout = Has("blackout"), Realism = Has("realism"), Isb = Has("isbspecialforces"),
             PackNStrap = Has("packnstrap", "wtt-packnstrapserver"),
             VariantMaps = variants.ToDictionary(kv => kv.Key, kv => kv.Value.Distinct().ToArray())
         };
@@ -63,21 +61,18 @@ public static class ModDetector
     /// <summary>알려진 변형 모드. 이 목록 밖의 변형은 MapCatalog의 SPT 원본 비교로 감지한다.</summary>
     /// <summary>
     /// 1.1.0 변형 판의 보스를 자기 설정으로 정하는 변형 모드: 라벨 → (맵, 역할). 그 판에서 Gravity는 이 역할 항목을 그대로 두고 새로 넣지도 않는다.
-    /// 세관 클래식은 레쇼트·굿즈·컬티스트를 기본 0%로 빼고, 켜면 클래식에서 지점이 남은 구역에만 넣는다.
+    /// 세관 클래식은 레쇼트·굿즈·컬티스트를 기본 0%로 빼고, 켜면 클래식에서 지점이 남은 구역에만 넣는다(config/customs-bosses.json).
     /// </summary>
     internal static readonly (string Label, string Map, string[] Roles)[] VariantBossOwners =
     [
-        ("CustomsClassic", "bigmap", ["bossBully", "followerBully", "bossKnight", "followerBigPipe", "followerBirdEye", "sectantPriest", "sectantWarrior"])
+        (ClassicMapsLink.Label, "bigmap", ["bossBully", "followerBully", "bossKnight", "followerBigPipe", "followerBirdEye", "sectantPriest", "sectantWarrior"])
     ];
 
     internal static readonly (string Key, string Label, string[] Maps)[] VariantMods =
     [
-        ("manimalinterchange", "Manimal", ["interchange"]),
-        ("manimallighthouse", "Manimal", ["lighthouse"]),
-        ("manimallabsboiler", "Manimal", ["laboratory"]),
-        ("factoryclassic", "FactoryClassic", ["factory4_day", "factory4_night"]),
-        // 1.1.0: 세관 클래식(LennoxP90-CustomsClassic, MapVariants 1.1.0+). 클래식 판의 보스는 그 모드 config/bosses.json이 맡는다(VariantBossOwners).
-        ("customsclassic", "CustomsClassic", ["bigmap"]),
+        // 2.0.0: Manimal 백포트(인터체인지·등대·랩 (연구소))·fumscustoms(1.3 세관)는 SPT 5.0(EFT 1.3)에 이미 들어간 맵이라 5.0판이 나오지 않는다 → 목록에서 뺐다.
+        // 2.0.0: MapVariants·FactoryClassic·CustomsClassic은 Classic Maps 하나로 바뀌었다(5.0에서 옛 셋이 있으면 서버가 모드를 하나도 안 부른다).
+        ("classicmaps", ClassicMapsLink.Label, ["bigmap", "factory4_day", "factory4_night", "interchange", "lighthouse", "laboratory"]),
         ("interchangerework", "Interchange Rework", ["interchange"])
     ];
 }

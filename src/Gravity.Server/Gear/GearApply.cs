@@ -62,7 +62,7 @@ public sealed class GearContext
     {
         if (Black.Contains(id)) return true;
         if (Info(id) is not { } info) return false;
-        // 1.3.0 #209: 봇이 쓸 수 없는 아이템(거치 무기, 게임이 'DO NOT USE'로 막은 것, 파편 템플릿)은 SPT 기본 목록에 있어도 늘 막는다 — 기본 블랙리스트처럼.
+        // 2.0.0 #209: 봇이 쓸 수 없는 아이템(거치 무기, 게임이 'DO NOT USE'로 막은 것, 파편 템플릿)은 SPT 기본 목록에 있어도 늘 막는다 — 기본 블랙리스트처럼.
         if (!info.Available) return true;
         if (info.Quest && (Settings.NoQuest || Settings.BlockQuest || !Role.Quest)) return true;
         // 1.0.9: 모드 아이템 전체 스위치가 꺼지면 모드 아이템은 막는다. PackNStrap 벨트는 따로 있는 벨트 설정(pns.on)을 따른다.
@@ -88,7 +88,7 @@ public static class GearApply
     public static double Factor(int d) => Math.Max(2, 30 - 6 * d) / 30.0;
 
     /// <summary>
-    /// 1.3.0 #177(외부 제보 12-12) 탄약만 최고 관통: 봇의 구경마다 그 구경에서 가장 관통이 센 탄 하나만 남긴다.
+    /// 2.0.0 #177(외부 제보 12-12) 탄약만 최고 관통: 봇의 구경마다 그 구경에서 가장 관통이 센 탄 하나만 남긴다.
     /// 장비 적용이 꺼진 봇(보스 기본값)도 쓸 수 있게 장비·무기 목록은 건드리지 않는다. 막힌 탄(블랙리스트·꺼진 모드·퀘스트)은 건너뛴다.
     /// 관통이 같으면 비싼 탄. 쓸 탄이 없는 구경은 그대로 둔다. 바꾼 구경 수를 돌려준다.
     /// </summary>
@@ -306,7 +306,7 @@ public static class GearApply
             }
         }
 
-        // 2-1) 1.3.0 #177 탄약만 최고 관통: 위에서 고른 탄 대신 구경마다 가장 관통이 센 탄 하나(장비·무기는 그대로).
+        // 2-1) 2.0.0 #177 탄약만 최고 관통: 위에서 고른 탄 대신 구경마다 가장 관통이 센 탄 하나(장비·무기는 그대로).
         if (c.Role.BestAmmo) BestAmmo(bot, c);
 
         // 3) 부품 목록
@@ -322,7 +322,7 @@ public static class GearApply
         }
         // 1.1.0: 표 안 부품 중 칸 표가 없는 것은 다른 봇 표로 메운다(TRG M10 조준경 마운트 등).
         if(inv?.Mods!=null)GearCompatibility.FillHoles(inv.Mods,c.Items,c.Blocked);
-        // 1.3.0 외부 제보 #209: 빌려 온 봇 표에 그 총의 개머리판 칸이 아예 없으면 '개머리판 항상'이 닿지 않는다 → 총이 받는 개머리판 목록으로 칸을 만든다.
+        // 2.0.0 외부 제보 #209: 빌려 온 봇 표에 그 총의 개머리판 칸이 아예 없으면 '개머리판 항상'이 닿지 않는다 → 총이 받는 개머리판 목록으로 칸을 만든다.
         if (c.Settings.ForceStock && inv?.Mods != null && inv.Equipment != null)
             GearCompatibility.AddStockSlots(inv.Mods, inv.Equipment.Where(kv => kv.Key is EquipmentSlots.FirstPrimaryWeapon or EquipmentSlots.SecondPrimaryWeapon && kv.Value != null)
                 .SelectMany(kv => kv.Value.Keys).Select(m => m.ToString()), c.Items);
@@ -398,7 +398,7 @@ public static class GearApply
         int unknown = known == null ? 0 : set.RemoveWhere(m => !known(m));
         if (unknown > 0) NoteUnknown(parentId, slotName, unknown);
         // 1.1.5(1차 하네스 A-slot): 총의 약실이 받는 탄과 하나도 겹치지 않는 탄창은 뺀다(다른 후보가 남을 때만).
-        // SalcosArmory는 .300 BLK AK 탄창을 5.45 AK 탄창 칸에도 넣어, 봇이 .300 탄창에 5.45 탄을 채운 채 들고 나왔다.
+        // 어떤 무기 모드는 .300 BLK AK 탄창을 5.45 AK 탄창 칸에도 넣어, 봇이 .300 탄창에 5.45 탄을 채운 채 들고 나왔다.
         if (slotName == "mod_magazine" && parentId != null && GearRuntime.Templates is { } tp) DropWrongCaliberMags(set, parentId, tp);
         // 1.2.2(#209): 그 칸 필터가 받지 않는 후보는 뺀다. SPT는 봇 표만 믿고 칸 필터를 다시 보지 않는다.
         // 다른 봇 표에서 빌려 온 칸(BlackDiv 표의 Wilcox L4G24 (Coyote) → PVS-31A 등)이 그대로 달려 게임에서 빨간(맞지 않는) 부품으로 보였다.
@@ -415,7 +415,7 @@ public static class GearApply
         var before = set.ToList();
         var res = FilterCore(set, slotName, c);
         if (unknown > 0) res = (res.Removed + unknown, res.Restored);
-        // 1.3.0 외부 제보 #209(모드 아이템을 켜면 개머리판 없는 총): 다른 모드 총의 전용 개머리판이 이번 판에 안 뽑혔거나 그 모드의 부착물을 꺼 두면
+        // 2.0.0 외부 제보 #209(모드 아이템을 켜면 개머리판 없는 총): 다른 모드 총의 전용 개머리판이 이번 판에 안 뽑혔거나 그 모드의 부착물을 꺼 두면
         // 칸이 통째로 비었다. '개머리판 항상'이 켜져 있으면 뽑기에서 빠진 것과 그 총과 같은 모드의 개머리판을 되살린다(블랙리스트·모드 아이템 끔은 그대로 막음).
         if (set.Count == 0 && !required && c.Settings.ForceStock && slotName.StartsWith("mod_stock", StringComparison.OrdinalIgnoreCase))
         {
@@ -427,7 +427,7 @@ public static class GearApply
             return set.Count > 0 ? (before.Count - set.Count + unknown, true) : res;
         }
         if (set.Count > 0 || !required || before.Count == 0) return res;
-        // 1.3.0: 봇 표의 부품 후보가 좁아(예: 스캐브 AK 손잡이 후보 1개) 그 하나를 블랙리스트에 넣으면
+        // 2.0.0(SPT 5.0): 5.0 봇 종류의 부품 후보가 좁아(예: 스캐브 AK 손잡이 후보 1개) 그 하나를 블랙리스트에 넣으면
         // 예전엔 블랙리스트 예외로 되살아났다(1차 하네스 bl-grip F-black 12.4%). 먼저 부모 칸의 게임 DB 호환 목록에서
         // 막히지 않은 것을 같은 거르기로 찾아 채운다. 그것도 없을 때만 아래처럼 원래 목록을 되살린다.
         if (parentId != null)
@@ -577,7 +577,7 @@ public static class GearApply
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GearItems, System.Collections.Concurrent.ConcurrentDictionary<(string Gun, string Part), bool>> GunDeadCache = new();
 
     /// <summary>
-    /// 1.3.0: 총 안쪽 부품 X(위 총몸 등)를 고르면 총의 필수 칸(노리쇠 등)에 맞는 부품이 하나도 없게 되는 경우 X를 뺀다.
+    /// 2.0.0: 총 안쪽 부품 X(위 총몸 등)를 고르면 총의 필수 칸(노리쇠 등)에 맞는 부품이 하나도 없게 되는 경우 X를 뺀다.
     /// 남은 후보가 전부 막다른 것이면(티어 거르기 뒤 .300WM 총몸만 남은 경우) 그 칸이 받는 맞는 부품으로 바꾸고, 그것도 없으면 그대로 둔다.
     /// AXMC .338에 .300WM 위 총몸이 끼면 그 총열이 정상 노리쇠와 모두 충돌해, 게임이 막은 노리쇠가 들어가고 탄창도 빠졌다(PMC AXMC 12정 중 8정).
     /// DropDeadEnds는 같은 부모의 칸끼리만 보므로 여기서는 총 뿌리의 필수 칸과 X의 필수 칸을 견준다.
@@ -677,7 +677,7 @@ public static class GearApply
             if (over.Count < list.Count)
             {
                 foreach (var m in over) { res.Remove(m); list.Remove(m); }
-                // 1.3.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 — 범위 아래 티어는 뺀다.
+                // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 — 범위 아래 티어는 뺀다.
                 // '아래 전부'면 그대로, 그 종류가 다 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
                 if (c.TierRange != "all")
                 {
@@ -929,7 +929,7 @@ public static class GearApply
                 bool force=prefix=="mod_scope"&&g.ForceScope||prefix=="mod_muzzle"&&g.ForceMuzzle||prefix=="mod_stock"&&g.ForceStock;
                 foreach (var key in wm.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList()) wm[key] = force ? v : table.PartChances.GetValueOrDefault(key,v);
                 wm[prefix] = v;
-                // 1.3.0 외부 제보 #209(개머리판 없는 총): SPT는 확률표에 칸 이름이 없으면 0%로 보고 건너뛴다(ShouldModBeSpawned → GetValueOrDefault).
+                // 2.0.0 외부 제보 #209(개머리판 없는 총): SPT는 확률표에 칸 이름이 없으면 0%로 보고 건너뛴다(ShouldModBeSpawned → GetValueOrDefault).
                 // 봇 표마다 있는 칸이 달라(BEAR에는 mod_stock_002·003·akms·axis 없음, 모드 총은 제 칸 이름) '항상'이어도 빠졌다 → 게임 DB의 같은 종류 칸을 모두 채운다.
                 if (force) foreach (var key in AllSlotNames().Where(k => k.StartsWith(prefix, StringComparison.Ordinal))) wm[key] = v;
             }
@@ -985,7 +985,7 @@ public static class GearApply
                     int lo = wl.Keys.Min(TierOfMed);
                     foreach (var m in wl.Keys.Where(m => TierOfMed(m) > lo).ToList()) wl.Remove(m);
                 }
-                // 1.3.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 적용한다 — 범위 아래 티어는 뺀다.
+                // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 적용한다 — 범위 아래 티어는 뺀다.
                 // '아래 전부'면 그대로, 표에 직접 넣은 목록은 사용자가 고른 것이라 그대로, 전부 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
                 if (!ownList && c.TierRange != "all" && wl.Count > 0)
                 {

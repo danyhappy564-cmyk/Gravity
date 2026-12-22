@@ -13,7 +13,7 @@ public static class RoleSplit
     public static readonly string[] Cults = ["cult_priest", "cult_warrior", "cult_predvestnik", "cult_prizrak", "cult_oni"];
 
     /// <summary>
-    /// 1.3.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다(Escorts). 이제 닿으므로, 고친 적 없는 옛 처음 값은
+    /// 2.0.0: 글루하르·카반·콜론타이·나이트의 호위 수는 전에 게임에 닿지 않았다(Escorts). 이제 닿으므로, 고친 적 없는 옛 처음 값은
     /// 지금까지 실제로 나오던 게임 인원으로 바꿔 둔다(0~0 = 게임 값). 사용자가 바꾼 숫자는 그대로. 웹 migrateEscorts와 같은 규칙.
     /// </summary>
     private static readonly (string Id, int Min, int Max, int NewMin, int NewMax)[] OldEscorts =
@@ -21,9 +21,19 @@ public static class RoleSplit
     private static void BossEscorts(JsonObject s)
     {
         static double Num(JsonNode? n) => n is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number ? v.GetValue<double>() : double.NaN;
-        if (Num(s["settingsVer"]) >= 130 || s["bosses"] is not JsonObject bosses) return;
+        if (Num(s["settingsVer"]) >= 200 || s["bosses"] is not JsonObject bosses) return;
         foreach (var (id, min, max, nMin, nMax) in OldEscorts)
             if (bosses[id] is JsonObject b && Num(b["escMin"]) == min && Num(b["escMax"]) == max) { b["escMin"] = (double)nMin; b["escMax"] = (double)nMax; }
+    }
+
+    /// <summary>
+    /// 2.0.0: 등대만 '변형 맵 적용'이 꺼진 채 시작하던 것은 옛 등대 변형 모드가 스폰 모드를 스스로 껐기 때문이다.
+    /// Classic Maps는 그렇지 않으므로 전에 저장된 끔도 한 번 켠다. 그 뒤에 사용자가 끈 값은 그대로. 웹 migrateLighthouse와 같은 규칙.
+    /// </summary>
+    private static void LighthouseVariant(JsonObject s)
+    {
+        if (s["settingsVer"] is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number && v.GetValue<double>() >= 201) return;
+        if (s["maps"] is JsonObject maps && maps["lighthouse"] is JsonObject m && m["variant"]?.GetValueKind() == System.Text.Json.JsonValueKind.False) m["variant"] = true;
     }
 
     public static JsonNode? Migrate(JsonNode? state)
@@ -36,6 +46,7 @@ public static class RoleSplit
             foreach (var id in to) if (roles[id] == null) roles[id] = old.DeepClone();
         }
         BossEscorts(s);
+        LighthouseVariant(s);
         CopyRole("boss_goons", Goons);
         CopyRole("cultist", Cults);
 

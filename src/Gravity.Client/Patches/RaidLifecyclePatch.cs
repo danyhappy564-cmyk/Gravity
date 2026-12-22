@@ -17,9 +17,16 @@ namespace Gravity.Client.Patches
         private static Task? _inFlight;
         private static string _lastState = "";
 
+#if SPT5
+        // 1.3.5: Show(MatchmakerPlayersController, ExpansionsPlayerInfo, GameModeDescriptor, Profile, SeasonalRewardController) — 인자 5개
+        protected override MethodBase GetTargetMethod() =>
+            typeof(MenuScreen).GetMethods(BindingFlags.Instance | BindingFlags.Public)
+                .First(m => m.Name == "Show" && m.GetParameters().Length == 5);
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(MenuScreen).GetMethods(BindingFlags.Instance | BindingFlags.Public)
                 .First(m => m.Name == "Show" && m.GetParameters().Length == 3);
+#endif
 
         [PatchPostfix]
         private static void Postfix()
@@ -59,6 +66,32 @@ namespace Gravity.Client.Patches
         protected override MethodBase GetTargetMethod() =>
             typeof(LocalGame).GetMethod(nameof(LocalGame.Create), BindingFlags.Static | BindingFlags.Public)!;
 
+#if SPT5
+        /// <summary>
+        /// 2.0.0(SPT 5.0): 1.3.5 게임은 레이드를 메뉴에서 받은 맵 자료(location)로 만들고, 레이드 시작 응답의 맵 자료(raidSettings.selectedLocation)
+        /// 웨이브는 쓰지 않는다(12-08 인게임: 응답엔 Gravity 웨이브 6개, 레이드엔 바닐라 PMC 4개). 그래서 서버가 이번 레이드에 맞춰 바꾼 세 항목
+        /// (보스·PMC 웨이브, 스캐브 웨이브, 역할별 최소·최대)을 레이드 생성 직전에 응답 쪽으로 맞춘다. Gravity 서버와 판이 맞을 때만.
+        /// </summary>
+        [PatchPrefix]
+        private static void Prefix(LocationSettings.Location location, LocalRaidSettings raidSettings)
+        {
+            try
+            {
+                var srv = raidSettings?.selectedLocation;
+                if (location == null || srv == null || Cast.Same(srv, location) || Plugin.LastHello is not { Compatible: true }) return;
+                int before = location.BossLocationSpawn?.Length ?? 0;
+                if (srv.BossLocationSpawn != null) location.BossLocationSpawn = srv.BossLocationSpawn;
+                if (srv.waves != null) location.waves = srv.waves;
+                if (srv.MinMaxBots != null) location.MinMaxBots = srv.MinMaxBots;
+                Log.Info($"SPT 5.0: 레이드 시작 응답의 웨이브를 레이드에 넣음(보스·PMC 웨이브 {before}→{location.BossLocationSpawn?.Length ?? 0}개, 스캐브 웨이브 {location.waves?.Length ?? 0}개)");
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("RaidCreate.Sync", ex);
+            }
+        }
+#endif
+
         [PatchPostfix]
         private static void Postfix(LocationSettings.Location location) => Begin(location, "RaidCreate");
 
@@ -94,6 +127,8 @@ namespace Gravity.Client.Patches
                 var c = RaidContext.Current;
                 if (c != null && !c.CapApplied && !Plugin.AbpsPresent && Singleton<IBotGame>.Instantiated)
                     CapPatch.Apply(Singleton<IBotGame>.Instance.BotsController, c);
+                if (c == null && RaidContext.CapOnly > 0 && !Plugin.AbpsPresent && Singleton<IBotGame>.Instantiated)
+                    CapPatch.ApplyCapOnly(Singleton<IBotGame>.Instance.BotsController);
             }
             catch (Exception ex)
             {

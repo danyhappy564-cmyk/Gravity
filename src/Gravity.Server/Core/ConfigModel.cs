@@ -43,7 +43,7 @@ public sealed record SpawnSettings(
     public double KillHoldSec { get; init; } = 45;
     public int StartGroupMaxSize { get; init; } = 5;
     public int StartGroupMaxCount { get; init; }
-    // 1.3.0(#184) 시작 PMC 분대 비율(spawn.startSquad.s1~s5, own이 켜졌을 때): 시작 PMC는 분대 크기를 이 비율로 한 번만 굴린다.
+    // 2.0.0(#184) 시작 PMC 분대 비율(spawn.startSquad.s1~s5, own이 켜졌을 때): 시작 PMC는 분대 크기를 이 비율로 한 번만 굴린다.
     // own이 꺼져 있으면 옛 '시작 분대 확률'을 결과가 같은 비율로 바꿔 쓰고(StartFromChance), 확률 100이면 null = 분대 크기 비율 그대로.
     public double[]? StartSquad { get; init; }
     // 1.1.0 보충 상한(spawn.maxRespawn.*): 시작 봇 뒤 Gravity가 레이드 중 다시 넣는 PMC·스캐브 최대 인원(0 = 제한 없음).
@@ -87,10 +87,21 @@ public sealed record NearSettings(
     public string CustomDiff { get; init; } = "normal";
 }
 
+/// <summary>
+/// 2.0.0(#166) 이벤트 봇 시각·구역(관리 페이지 타임라인의 이벤트 보기). 확률은 따로(기존 칸).
+/// To 0 = 원래 시각, Curve = 시각 창 초반·중반·후반 비중(null = 고르게), Zones에 그 맵이 없으면 원래 구역.
+/// </summary>
+public sealed record EventBotTime(double From = 0, double To = 0, double[]? Curve = null, IReadOnlyDictionary<string, string[]>? Zones = null)
+{
+    public static readonly EventBotTime None = new();
+    /// <summary>2.0.0(#167) 맵 동시 상한: table(상한 표대로, 좀비판은 게임 값)·ignore(무시하고 나옴)·respect(자리가 날 때까지 기다림).</summary>
+    public string Cap { get; init; } = "table";
+}
+
 /// <summary>시즌 이벤트(0.3). Mode: auto(날짜)·on(항상)·off. 확률은 %.</summary>
 public sealed record EventSettings(
     string Owner, bool Detect,
-    string Halloween, double Zombies, double NightCult, bool Summon, bool HalloweenGear,
+    string Halloween, double NightCult, bool Summon, bool HalloweenGear,
     string Christmas, double Santa, bool Gifts, bool Snow, bool ChristmasGear,
     string NewYears, string AprilFools)
 {
@@ -98,10 +109,31 @@ public sealed record EventSettings(
     public bool NewYearsDecor { get; init; } = true;
     /// <summary>1.1.0 만우절 이벤트 보스(events.aprilfools.gnomes): 산타·밤 컬티스트·즈랴치 소환 이벤트. 끄면 만우절에만 확률 0.</summary>
     public bool AprilBots { get; init; } = true;
-    /// <summary>1.1.6 좀비 타길라(infectedTagilla, 감염 판에만): default(게임 확률 그대로)·off·set.</summary>
+    /// <summary>1.1.6 좀비 타길라(infectedTagilla, 2.0.0부터 좀비판에만): default(게임 확률 그대로)·off·set.</summary>
     public string ZTagilla { get; init; } = "default";
-    /// <summary>1.1.6 ZTagilla=set일 때 감염 판의 좀비 타길라 확률(%).</summary>
+    /// <summary>1.1.6 ZTagilla=set일 때 좀비 타길라 확률(%).</summary>
     public double ZTagillaChance { get; init; } = 25;
+    /// <summary>2.0.0 스커지 이벤트(SPT 5.0 새 이벤트) 켜기: auto(날짜 10/16~10/20)·on·off. 퀘스트·퀘스트 아이템도 이것을 따른다.
+    /// 무리 스폰(확률·호위·맵)은 팩션 화면(factions.scourge → GravityConfig.Scourge).</summary>
+    public string Scourge { get; init; } = "auto";
+    /// <summary>2.0.0 할로윈 좀비판(#164): 공장을 고를 때 좀비판(factory_event)으로 들어갈 확률(%). 할로윈이 켜졌을 때만.</summary>
+    public double ZFactory { get; init; } = 25;
+    /// <summary>2.0.0 할로윈 좀비판(#164): 랩 (연구소)을 고를 때 좀비판(laboratory_event)으로 들어갈 확률(%). 블랙아웃판을 먼저 굴린다.</summary>
+    public double ZLab { get; init; } = 25;
+    /// <summary>2.0.0(#166) 산타 시각·구역(events.christmas.santaT).</summary>
+    public EventBotTime SantaT { get; init; } = EventBotTime.None;
+    /// <summary>2.0.0(#166) 좀비 타길라 시각·구역(events.halloween.ztagT) — 좀비판에서만.</summary>
+    public EventBotTime ZTagT { get; init; } = EventBotTime.None;
+    /// <summary>2.0.0(#167) 좀비 공장·좀비 랩 (연구소)의 일반 좀비·PMC 좀비·PMC 줄(events.halloween.zmap.*). 처음은 게임 값.</summary>
+    public Gravity.Events.ZombieMapRows ZFactoryRows { get; init; } = Gravity.Events.ZombieMapRows.Factory;
+    public Gravity.Events.ZombieMapRows ZLabRows { get; init; } = Gravity.Events.ZombieMapRows.Lab;
+    /// <summary>2.0.0(#167) 좀비판 맵 동시 상한(0 = 게임 값). 클라 플러그인이 건다.</summary>
+    public int ZFactoryCap { get; init; }
+    public int ZLabCap { get; init; }
+    /// <summary>2.0.0(#167) 할로윈 의식 봇의 상한 방식(평화로운 즈랴치·의식 컬티스트·복수의 즈랴치): table·ignore·respect.</summary>
+    public string RitualPeace { get; init; } = "table";
+    public string RitualCult { get; init; } = "table";
+    public string RitualRevenge { get; init; } = "table";
 }
 
 public sealed record InfSettings(double DelaySec, int Batch, double PmcShare, double Jitter);
@@ -186,12 +218,18 @@ public sealed record FactionSettings(bool Managed, bool ShareCap, IReadOnlyDicti
 {
     /// <summary>1.1.0 검문소 지키는 반경(m, RUAF 클라가 받는 값). 0 = RUAF 설정 값 그대로. 설정 판 110 전 저장본은 0.</summary>
     public double CheckpointRadius { get; init; }
+    /// <summary>2.0.0 모드가 없을 때 게임 기본 봇(러시아군 vsRF·평화유지군 peacemaker)으로 무리를 넣는다. 기본 꺼짐 — 모드가 있으면 안 씀.</summary>
+    public bool Native { get; init; }
 }
 
-/// <summary>블랙 디비전(0.4). TMin·TMax는 레이드 %, 연구소 웨지·게이트, 블랙아웃 연동.</summary>
+/// <summary>블랙 디비전(0.4). TMin·TMax는 레이드 %, 랩 (연구소) 웨지·게이트, 블랙아웃 연동.</summary>
 public sealed record BlackDivSettings(bool Managed, bool ShareCap, IReadOnlyDictionary<string, bool> Maps,
     double Chance, double TMin, double TMax, int HuntMin, int HuntMax, double LabsGate, bool Wedge, double WedgeChance,
-    string BlackoutLink, double BlackoutMult, string Style = "waves");
+    string BlackoutLink, double BlackoutMult, string Style = "waves")
+{
+    /// <summary>2.0.0 BlackDiv 모드가 없을 때 게임 기본 블랙 디비전(blackDivision·pmcBotBlackDiv·웨지)으로 넣는다. 기본 꺼짐.</summary>
+    public bool Native { get; init; }
+}
 
 /// <summary>1.1.0 클라이언트 화면(client.perFrame·preload·pmcAnywhere)과 개발자 화면 게임 표시(dev.*).</summary>
 public sealed record ClientOptions(int PerFrame = 1, int Preload = 0, bool PmcAnywhere = false,
@@ -214,8 +252,12 @@ public sealed record GravityConfig(
     public FactionSettings? Untar { get; init; }
     /// <summary>1.1.0 이번 판에서 다른 모드(변형 맵)가 맡는 보스 역할. Gravity는 이 역할 항목을 건드리지 않고 새로 넣지도 않는다.</summary>
     public IReadOnlySet<string> BossKeepRoles { get; init; } = new HashSet<string>();
-    /// <summary>1.1.0(#67) BTR 빈도(삼림·스트리트만, 꺼짐 = SPT 그대로).</summary>
+    /// <summary>1.1.0(#67) BTR 빈도(삼림·스트리트, 2.0.0 등대, 꺼짐 = SPT 그대로).</summary>
     public Gravity.Spawn.BtrSettings Btr { get; init; } = new();
+    /// <summary>2.0.0 블랙아웃 랩 (연구소)(lab.dark.*): 랩 판마다 확률로 게임 블랙아웃판, 블랙아웃판 블랙 디비전·웨지 값.</summary>
+    public Gravity.Spawn.DarkLabSettings DarkLab { get; init; } = new();
+    /// <summary>2.0.0 스커지 무리(factions.scourge): 이벤트대로·Gravity 설정(맵·시각)·끄기.</summary>
+    public Gravity.Factions.ScourgeSettings Scourge { get; init; } = new();
     public Gravity.Spawn.BossDiffDist BossDiff { get; init; } = new();
     public bool SvmBossKeep { get; init; }
 
@@ -228,7 +270,7 @@ public sealed record GravityConfig(
 
     public MapSettings MapFor(string id) => Maps.TryGetValue(id, out var m) ? m : ConfigModel.DefaultMap(id);
 
-    /// <summary>Gravity가 이 맵 스캐브를 내는지: 연구소는 allowScavLab일 때만, 1.1.4 maps.&lt;맵&gt;.scavVanilla면 안 냄(바닐라 웨이브·자동 스폰 그대로).</summary>
+    /// <summary>Gravity가 이 맵 스캐브를 내는지: 랩 (연구소)은 allowScavLab일 때만, 1.1.4 maps.&lt;맵&gt;.scavVanilla면 안 냄(바닐라 웨이브·자동 스폰 그대로).</summary>
     public bool GravityScavs(string id) => (id != "laboratory" || Spawn.AllowScavLab) && !MapFor(id).ScavVanilla;
 
     /// <summary>켜진 카드만 맵 값으로 합친다. 다른 카드는 항상 최신 공통 값을 따른다.</summary>
@@ -298,17 +340,14 @@ public static partial class ConfigModel
 
     // 공장·미궁은 좁아서 큰 맵 거리(120·80m)로는 지점이 남지 않는다(11-09 미궁 판: 스캐브 지점 9개 전부 80m 안).
     public static bool Small(string map) => map.StartsWith("factory") || map == "labyrinth";
-    // 연구소는 중간 크기라 120m면 시작 분대가 지점을 못 찾아 만료된다(11-09 0.3 판: 7분에 만료 2) → 80m.
+    // 랩 (연구소)은 중간 크기라 120m면 시작 분대가 지점을 못 찾아 만료된다(11-09 0.3 판: 7분에 만료 2) → 80m.
     public static double DefaultPmcDist(string map) => Small(map) ? 40 : map == "laboratory" ? 80 : 120;
     public static double DefaultScavDist(string map) => Small(map) ? 30 : 80;
 
     public static MapSettings DefaultMap(string id) => new(
         false, id == "labyrinth" ? "infinite" : "waves", new InfSettings(45, 2, 50, 30), 35, 6, 2, 4,
         new Intensity(1.2, 1, 0.6), true, DefaultCap(id), new Dictionary<string, bool>(),
-        DefaultPmcDist(id), DefaultScavDist(id), true, new Dictionary<string, double>(), DefaultVariant(id));
-
-    /// <summary>변형 맵 적용 기본값(웹 makeDefaults와 같음): 등대만 끔(Manimal 등대는 스폰 모드를 스스로 끈다).</summary>
-    public static bool DefaultVariant(string id) => id != "lighthouse";
+        DefaultPmcDist(id), DefaultScavDist(id), true, new Dictionary<string, double>(), true);
 
     /// <summary>설정 파일이 없을 때(새 설치). 1.0.9: 모드 아이템은 새 설치만 꺼짐으로 시작한다(기존 파일은 값이 없으면 켜짐).</summary>
     public static GravityConfig Default()
@@ -359,7 +398,7 @@ public static partial class ConfigModel
                 effective.Intensity,
                 r.Bool(p + "original", true), EffectiveCap(r, p, d.Cap), zones,
                 mr.Num("spawn.pmcDist", d.PmcDist, 5, 1000), mr.Num("spawn.scavDist", d.ScavDist, 5, 1000),
-                mr.Bool("spawn.scav.startOn", true), zoneW, r.Bool(p + "variant", DefaultVariant(id)),
+                mr.Bool("spawn.scav.startOn", true), zoneW, r.Bool(p + "variant", true),
                 r.Str(p + "scavStyle", "waves", "waves", "infinite", "start", "list"), scavZoneW, new ZoneLayout(altOn, altPmc, altScav),
                 new CardOverrides(mr.CardOn("scav"), mr.CardOn("near"), mr.CardOn("dist"), mr.CardOn("hotspot"), mr.CardOn("limits")),
                 effective, ReadNear(mr), ReadScavList(r, p), r.Num(p + "scavListJitter", 20, 0, 120),
@@ -396,7 +435,7 @@ public static partial class ConfigModel
         }
 
         var specials = new Dictionary<string, SpecialSettings>();
-        foreach (var id in SpecialRoles.Keys.Append("snipers").Append("infected"))
+        foreach (var id in SpecialRoles.Keys.Append("snipers"))
         {
             var p = $"specials.{id}.";
             var chance = new Dictionary<string, double>();
@@ -414,7 +453,7 @@ public static partial class ConfigModel
             if (r.Node(p + "keep") is JsonObject ko)
                 foreach (var (k, _) in ko)
                     keep[k] = r.Bool(p + "keep." + k, true);
-            specials[id] = new SpecialSettings(r.Bool(p + "on", id != "infected"), chance, sMin, (int)Math.Max(sMin, r.Num(p + "max", 0, 0, 10)),
+            specials[id] = new SpecialSettings(r.Bool(p + "on", true), chance, sMin, (int)Math.Max(sMin, r.Num(p + "max", 0, 0, 10)),
                 r.Bool(p + "vanilla", true), extra, eMin, (int)Math.Max(eMin, r.Num(p + "extraMax", eMin, 0, 10)), keep,
                 tFrom, Math.Max(tFrom, tTo), xFrom, Math.Max(xFrom, xTo), (int)r.Num(p + "vanillaMax", 0, 0, 40),
                 (int)r.Num(p + "extraCount", 1, 1, 6), Curve(r, p + "extraCurve."), Squad(r, p + "extraSquad.", 8));
@@ -425,14 +464,22 @@ public static partial class ConfigModel
         string[] modes = ["auto", "on", "off"];
         var events = new EventSettings(
             r.Str("eventsOwner", "auto", "auto", "ppes", "svm", "gravity", "spt"), r.Bool("events.detect", true),
-            r.Str("events.halloween.mode", "auto", modes), r.Num("events.halloween.zombies", 30, 0, 100),
+            r.Str("events.halloween.mode", "auto", modes),
             r.Num("events.halloween.nightCult", 40, 0, 100), r.Bool("events.halloween.summon", true), r.Bool("events.halloween.gear", true),
             r.Str("events.christmas.mode", "auto", modes), r.Num("events.christmas.santa", 25, 0, 100),
             r.Bool("events.christmas.gifts", true), r.Bool("events.christmas.snow", true), r.Bool("events.christmas.gear", true),
             r.Str("events.newyears.mode", "auto", modes), r.Str("events.aprilfools.mode", "off", modes))
         {
             NewYearsDecor = r.Bool("events.newyears.fireworks", true), AprilBots = r.Bool("events.aprilfools.gnomes", true),
-            ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100)
+            ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100),
+            Scourge = r.Str("events.scourge.mode", "auto", modes),
+            ZFactory = r.Num("events.halloween.zFactory", 25, 0, 100), ZLab = r.Num("events.halloween.zLab", 25, 0, 100),
+            SantaT = ReadEventTime(r, "events.christmas.santaT."), ZTagT = ReadEventTime(r, "events.halloween.ztagT."),
+            ZFactoryRows = ReadZombieMap(r, "events.halloween.zmap.factory.", Gravity.Events.ZombieMapRows.Factory),
+            ZLabRows = ReadZombieMap(r, "events.halloween.zmap.lab.", Gravity.Events.ZombieMapRows.Lab),
+            ZFactoryCap = (int)r.Num("events.halloween.zmap.factory.botCap", 0, 0, 60), ZLabCap = (int)r.Num("events.halloween.zmap.lab.botCap", 0, 0, 60),
+            RitualPeace = ReadCap(r, "events.halloween.ritual.peace"), RitualCult = ReadCap(r, "events.halloween.ritual.cult"),
+            RitualRevenge = ReadCap(r, "events.halloween.ritual.revenge")
         };
 
         FactionKind Kind(string p, double chance, int count, int min, int max, double tMin, double tMax)
@@ -454,13 +501,13 @@ public static partial class ConfigModel
         var ruaf = new FactionSettings(r.Bool(fr + "managed", false), r.Bool(fr + "shareCap", false), FacMaps(fr + "maps"),
             Kind(fr + "patrol.", 45, 2, 3, 6, 5, 28), Kind(fr + "checkpoint.", 45, 2, 3, 4, 0, 0), Kind(fr + "hunt.", 20, 1, 3, 4, 0, 0),
             r.Str(fr + "style", "waves", "waves", "start"))
-        { CheckpointRadius = r.Num("settingsVer", 0, 0, 999) >= 110 ? r.Num(fr + "checkpoint.radius", 0, 0, 60) : 0 };
+        { CheckpointRadius = r.Num("settingsVer", 0, 0, 999) >= 110 ? r.Num(fr + "checkpoint.radius", 0, 0, 60) : 0, Native = r.Bool(fr + "native", false) };
         // 1.1.3: UNTAR. 판 113 전 저장본의 관리·값은 서버가 읽지 않던 것이라 관리 끔으로 시작(업데이트하자마자 옛 값이 적용되지 않게).
         const string fu = "factions.untar.";
         var ver113 = r.Num("settingsVer", 0, 0, 999) >= 113;
         var untar = new FactionSettings(ver113 && r.Bool(fu + "managed", false), r.Bool(fu + "shareCap", false), FacMaps(fu + "maps"),
             Kind(fu + "patrol.", 45, 2, 3, 6, 5, 28), Kind(fu + "checkpoint.", 45, 2, 3, 4, 0, 0), Kind(fu + "hunt.", 20, 1, 3, 4, 0, 0),
-            r.Str(fu + "style", "waves", "waves", "start"));
+            r.Str(fu + "style", "waves", "waves", "start")) { Native = r.Bool(fu + "native", false) };
         const string fb = "factions.blackdiv.";
         var bdT0 = r.Num(fb + "bd.tMin", 10, 0, 100);
         var bdMin = (int)r.Num(fb + "bd.huntMin", 3, 1, 10);
@@ -469,7 +516,7 @@ public static partial class ConfigModel
             bdMin, (int)Math.Max(bdMin, r.Num(fb + "bd.huntMax", 5, 1, 10)), r.Num(fb + "bd.labsGate", 20, 0, 100),
             r.Bool(fb + "bd.wedge", true), r.Num(fb + "bd.wedgeChance", 15, 0, 100),
             r.Str("lab.blackoutLink", "boost", "always", "only", "boost"), r.Num("lab.blackoutMult", 3, 1, 5),
-            r.Str(fb + "style", "waves", "waves", "start"));
+            r.Str(fb + "style", "waves", "waves", "start")) { Native = r.Bool(fb + "native", false) };
 
         return new GravityConfig(r.Bool("modules.spawn", true), spawn, maps, bosses,
             r.Bool("bossCommon.on", false), r.Num("bossCommon.chance", 35, 0, 100), near, specials, events,
@@ -489,7 +536,10 @@ public static partial class ConfigModel
             SvmBossKeep = r.Str("svmOwn.boss", "gravity", "gravity", "svm") == "svm",
             Untar = untar,
             // 1.1.0: 봇 미리 만들어 두기는 판 110 전 저장본(화면 기본 6)이면 0(1.0.9처럼 안 함).
-            Btr = new Gravity.Spawn.BtrSettings(r.Bool("btr.on", false), Btr(r, "btr.woods.", Gravity.Spawn.BtrSettings.WoodsDefault), Btr(r, "btr.streets.", Gravity.Spawn.BtrSettings.StreetsDefault)),
+            Btr = new Gravity.Spawn.BtrSettings(r.Bool("btr.on", false), Btr(r, "btr.woods.", Gravity.Spawn.BtrSettings.WoodsDefault), Btr(r, "btr.streets.", Gravity.Spawn.BtrSettings.StreetsDefault),
+                Btr(r, "btr.lighthouse.", Gravity.Spawn.BtrSettings.LighthouseDefault)),
+            DarkLab = ReadDarkLab(r),
+            Scourge = ReadScourge(r, FacMaps("factions.scourge.maps")),
             ClientOpts = new ClientOptions((int)r.Num("client.perFrame", 1, 1, 5),
                 r.Num("settingsVer", 0, 0, 999) >= 110 ? (int)r.Num("client.preload", 6, 0, 20) : 0, r.Bool("client.pmcAnywhere", false),
                 r.Bool("dev.markers", false), r.Bool("dev.zones", false), r.Bool("dev.overlay", false), r.Bool("dev.verbose", false))
@@ -517,6 +567,44 @@ public static partial class ConfigModel
         }
         return d;
     }
+
+    /// <summary>2.0.0(#167) 좀비판 세 줄(zas 일반 좀비·zpm PMC 좀비·zpc PMC). 칸이 없으면 그 맵 처음 값.</summary>
+    internal static Gravity.Events.ZombieMapRows ReadZombieMap(Reader r, string p, Gravity.Events.ZombieMapRows d)
+    {
+        Gravity.Events.EventGroupRow Row(string q, Gravity.Events.EventGroupRow def)
+        {
+            var min = (int)r.Num(q + "min", def.Min, 1, 10);
+            var t = ReadEventTime(r, q);
+            var from = r.Num(q + "from", def.Time.From, 0, 180);
+            var to = r.Num(q + "to", def.Time.To, 0, 180);
+            return new(r.Str(q + "mode", "default", "default", "off", "set"), (int)r.Num(q + "groups", def.Groups, 0, 30), (int)r.Num(q + "start", def.Start, 0, 30),
+                r.Num(q + "chance", def.Chance, 0, 100), min, (int)Math.Max(min, r.Num(q + "max", def.Max, 1, 10)), t with { From = from, To = to > 0 ? Math.Max(from, to) : to })
+            {
+                Style = r.Str(q + "style", "waves", "waves", "infinite", "start"), Every = r.Num(q + "every", 60, 30, 600)
+            };
+        }
+        return new(Row(p + "zas.", d.Zombie), Row(p + "zpm.", d.PmcZombie), Row(p + "zpc.", d.Pmc));
+    }
+
+    /// <summary>2.0.0(#166) 이벤트 봇 시각 창(분)·비중·맵별 구역. 칸이 없으면 EventBotTime.None과 같은 값.</summary>
+    internal static EventBotTime ReadEventTime(Reader r, string p)
+    {
+        var from = r.Num(p + "from", 0, 0, 180);
+        var to = r.Num(p + "to", 0, 0, 180);
+        if (to > 0 && to < from) to = from;
+        var zones = new Dictionary<string, string[]>();
+        if (r.Node(p + "zones") is JsonObject zo)
+            foreach (var (k, v) in zo)
+                if (k.Length is > 0 and <= 40 && v is JsonArray za)
+                {
+                    var list = za.OfType<JsonValue>().Select(x => x.TryGetValue<string>(out var sv) ? sv : null)
+                        .Where(sv => sv is { Length: > 0 and <= 60 } && sv != "default").Select(sv => sv!).Distinct(StringComparer.Ordinal).ToArray();
+                    if (list.Length > 0) zones[k] = list;
+                }
+        return new EventBotTime(from, to, Curve(r, p + "curve."), zones.Count > 0 ? zones : null) { Cap = ReadCap(r, p + "cap") };
+    }
+
+    private static string ReadCap(Reader r, string path) => r.Str(path, "table", "table", "ignore", "respect");
 
     /// <summary>초반·중반·후반 배수(0~3). 칸이 하나도 없거나 모두 1이면 null(= 1.0.5와 같게 고르게).</summary>
     internal static double[]? Curve(Reader r, string p)
@@ -688,7 +776,7 @@ public static partial class ConfigModel
         return spawn;
     }
 
-    /// <summary>1.3.0(#184): 옛 '시작 분대 확률'(분대 크기를 뽑은 뒤 2명 이상이면 한 번 더 굴려 실패하면 솔로)을 결과가 같은 비율 한 벌로.
+    /// <summary>2.0.0(#184): 옛 '시작 분대 확률'(분대 크기를 뽑은 뒤 2명 이상이면 한 번 더 굴려 실패하면 솔로)을 결과가 같은 비율 한 벌로.
     /// 솔로 = s1 + (100 − 확률)% × (s2~s5), k명 = 확률% × sk. 확률 100 이상이면 null(분대 크기 비율 그대로).</summary>
     internal static double[]? StartFromChance(double[] squad, double chance)
     {
@@ -696,6 +784,29 @@ public static partial class ConfigModel
         var c = Math.Clamp(chance, 0, 100) / 100;
         var rest = squad.Skip(1).Sum();
         return [squad[0] + (1 - c) * rest, .. squad.Skip(1).Select(x => x * c)];
+    }
+
+    private static Gravity.Spawn.DarkLabSettings ReadDarkLab(Reader r)
+    {
+        const string p = "lab.dark.";
+        var d = new Gravity.Spawn.DarkLabSettings();
+        var min = (int)r.Num(p + "bd.min", d.Min, 1, 6);
+        return new Gravity.Spawn.DarkLabSettings(r.Bool(p + "on", d.On), r.Num(p + "chance", d.Chance, 0, 100),
+            (int)r.Num(p + "bd.groups", d.Groups, 0, 10), (int)r.Num(p + "bd.start", d.Start, 0, 10), r.Num(p + "bd.chance", d.GroupChance, 0, 100),
+            min, (int)Math.Max(min, r.Num(p + "bd.max", d.Max, 1, 6)), r.Num(p + "wedge.chance", d.WedgeChance, 0, 100), (int)r.Num(p + "wedge.guards", d.Guards, 0, 6))
+        {
+            // 2.0.0(#166) 타임라인 블랙아웃 보기: 도중 무리 시각 창·비중, 웨지 시각 창(0/0 = 원래대로)
+            Bd = ReadEventTime(r, p + "bd."), WedgeT = ReadEventTime(r, p + "wedge.")
+        };
+    }
+
+    private static Gravity.Factions.ScourgeSettings ReadScourge(Reader r, Dictionary<string, bool> maps)
+    {
+        const string p = "factions.scourge.";
+        var t0 = r.Num(p + "tMin", 10, 0, 100);
+        return new Gravity.Factions.ScourgeSettings(r.Str(p + "mode", "event", "event", "gravity", "off"), maps.Count > 0 ? maps : null,
+            r.Num(p + "chance", 100, 0, 100), (int)Math.Round(r.Num(p + "escort", 4, 0, 4)), r.Str(p + "style", "start", "start", "window"),
+            t0, Math.Max(t0, r.Num(p + "tMax", 40, 0, 100)));
     }
 
     private static Gravity.Spawn.BtrMap Btr(Reader r, string p, Gravity.Spawn.BtrMap d)

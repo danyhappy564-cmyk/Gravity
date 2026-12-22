@@ -17,15 +17,15 @@
 
 ## Changelog
 
-The full changelog (100 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-010.md`](changelog/CHANGELOG-010.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (133 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-014.md`](changelog/CHANGELOG-014.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 1.3.0
+# Gravity 2.0.0
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
 If you like the mod, you can support it here: https://buymeacoffee.com/real_feels
 
-A server + client mod for SPT **4.1**. It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
+A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0); its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
 ## What it does
 
@@ -36,7 +36,7 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 - Bosses and special bots (sniper scavs, Raiders, Rogues, Cultists, …): chance, count and timing on a timeline; 0 means they never appear. Bosses can have a **chance per map** (empty = the boss's default/shared chance).
 - Special bots can be added to maps that don't have them (e.g. Raiders or Rogues on Customs). Extra Raider/Rogue groups get a group count and early/mid/late weights.
 - **Trigger spawns**: chance and size for groups released by levers, switches and exfils (Labs and Reserve Raiders) and by game events (Labyrinth Tagilla helpers, Kaban snipers). Raider lever groups can be switched to Rogues or Black Division (the trigger stays the same).
-- Faction mods (RUAF, BlackDiv, …) and events (Halloween, Christmas, …): detected, each can be turned on or off.
+- Factions (Russian army, Black Division, UN peacekeepers) added with the game's own bots; events (Halloween, Christmas, …) detected, each can be turned on or off.
 - Per-map spawn zones, raid-wide group limits, SVM extra raid time detection, raid presets you can save and import.
 - Each map shows an estimate of how many PMCs and scavs to expect.
 
@@ -54,7 +54,7 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 - **Clothing** (Mod items → Clothing tab): PMCs and scavs wear clothes only from checked mods (matching their side; chosen per mod). Until you save it once, bot outfits are left untouched.
 - Loadout presets: **Gravity auto** and **Realistic Live-like** (see Credits) are built in; you can save your own.
 
-**AppleTree (1.3.0)**
+**AppleTree**
 
 ![AppleTree](https://raw.githubusercontent.com/danyhappy564-cmyk/Gravity/main/release-notes/images/appletree-en.gif)
 
@@ -64,13 +64,15 @@ A server + client mod for SPT **4.1**. It decides in one place **who spawns, whe
 
 ## Install
 
-1. Extract the archive into your SPT 4.1 folder. You should get `BepInEx\plugins\Gravity` and `SPT_Runtime\user\mods\Gravity`.
+1. Extract the archive into your SPT 5.0 folder. You should get `BepInEx\plugins\Gravity` and `SPT_Runtime\user\mods\Gravity`.
 2. Start the server and open `https://127.0.0.1:6969/gravity/` in a browser (also listed on the SPT launcher's mod page).
 3. Change settings and press **Save**; they apply from the next raid.
 
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
-Keep both server and client on **1.3.x**. Mixing with 1.2.x or older is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**2.0.0:** The **SPT 5.0** build (for SPT 4.1, use 1.3.0). It has everything in 1.3.0. The PMC, boss and scav waves Gravity plans now reach the 5.0 raid as planned, and Gravity follows the maps as 5.0 ships them: **Tagilla** on Interchange, a **BTR** on Lighthouse (frequency under Spawn › BTR, default 70%, 30–60 s), and Lighthouse rogues follow the new 5.0 groups with the water treatment zones as extra zones. New: the **Blackout Lab** — each Lab raid has a set chance (default 25%) to load the game's blackout Lab (lights off, only the parking and hangar gate exits). A blackout raid uses your normal Lab settings (PMCs, raiders, bosses, caps and so on) plus Black Division and Wedge, and the [Blackout] view of the Lab timeline sets its Black Division squad count, timing, size and zones and the Wedge chance, escorts and timing (defaults match the game's blackout Lab). New: **game factions** — the **Russian army, Black Division and UN peacekeepers** that ship with the game can join the maps you pick as patrols and hunt teams (Spawn › Factions, off by default). On Labs you also set the Black Division gate groups and Wedge, and lever groups switched to Black Division use the game's Black Division. New: **Scourge** — the boss squad of the 5.0 Scourge event can follow the event, use Gravity settings (the maps you pick, timing, all year) or stay off (Spawn › Factions › Scourge). Game factions and Scourge can also be turned on straight from the roster on each map's timeline. New: **Halloween zombie raids** — while Halloween is on, Factory and Labs raids each have their own chance (default 25%) to become the game's zombie Factory or zombie Lab. For each row in that raid — zombies, PMC zombies, zombie Tagilla and PMCs — keep the game values, turn it off, or set the group count, chance, size, time and zones yourself (game values by default). For the zombie, PMC zombie and PMC rows, pick waves, endless refill or start only, and set a bot cap for the zombie raid. Each event bot row can respect or ignore the cap. Zombies only appear on these two maps; other maps keep the normal settings during Halloween. New: **timeline event views** — the [Normal] [Halloween] [Christmas] [Blackout] buttons above a map's timeline show every bot of that raid in one place. Christmas adds a Santa row to the normal timeline and Blackout adds Black Division and Wedge rows to the normal Lab timeline, so you edit them together with the normal settings. Chance, spawn time, early/mid/late weights and zones of event bots are stored apart from the normal settings; the Events page only turns events on and sets raid-type chances. Event cards show whether each event is on in the server right now. With Gravity PMCs off on the Labyrinth, the PMCs the game spawns through its event stay, and SPT's Goons rotation is followed when you turn it on. Bloodhounds are not in the 5.0 map data, and the page says so. **Maps Gravity does not manage, such as the Icebreaker,** keep the game's own spawns and the game's own bot gear, levels and health skills. Detection and text for map mods that 5.0 already includes (Manimal Interchange, Lighthouse and Labs, fumscustoms) are gone; For variant maps, Classic Maps is recognized. The New Year and April Fools event cards are gone too, as 5.0 has no such events, and so is the night cultist slider, which has no bots in the 5.0 game data. The Blackout Lab no longer closes the game (its sound data points at doors that are not on the map). Server and client must both be 2.0.x.
 
 **1.3.0 (final release for SPT 4.1):** **AppleTree** is built in (off by default). Make **gear sets** down to the attachments, magazines and clothes, then give them to bots by type and tier. There is nothing extra to download: turn it on under *Advanced settings › AppleTree*. Bots no longer carry stationary weapons (AGS-30 and the like) or items the game marks DO NOT USE, and no longer get parts that do not fit or conflict. Boss escort and Rogue counts now reach the raid, a big PMC squad stuck at the bot cap no longer holds up the smaller refill squads behind it, the Realistic Live-like preset's per-bot tables are saved again, and Factory's late starting PMCs are fixed. **A dead bot's slot stays empty for 45 seconds**, so waiting PMCs no longer appear the moment you get a kill (adjust it on the distance card, 0 turns it off), and guns from other mods now follow the gear tier range. New options: **Best-penetration ammo only** per role, **Separate squad sizes for starting PMCs**, modded armor inheriting vanilla tiers (off by default) and a night vision slot. Right after updating, meds and loose rounds go to the container that suits them first, consumables follow the gear tier range, and mod helmets no longer get patches (turn them on with *Mod items › Put patches on mod helmets*). The minor version went up: update server and client together to 1.3.0.
 
@@ -114,7 +116,7 @@ The **Roll 10 raids** tool uses saved server settings. Entries requiring an even
 - **ISB Special Forces** is neither blocked nor managed (ISB’s own config). Where the bot cap, Lab events and Black Division overlap is explained on the web **Compatibility** page and in the [FAQ](https://danyhappy564-cmyk.github.io/Gravity/#faq-isb).
 - **WTT PackNStrap** (1.0.7+): bots get tiered belts in the armband slot and keep magazines in them first (PMCs only, bot belts unlootable by default). Change it under **Mod items → PackNStrap belts** in the web UI. [FAQ](https://danyhappy564-cmyk.github.io/Gravity/?lang=en#faq-pns)
 - **PBT (Harmony_Profiles) is not supported. Please don't use it with Gravity.** PBT swaps PMC loadouts for its own saved kits, so loadout problems in that setup (e.g. bots without mags) are not supported.
-- SAIN, ORBIT, SVM, MapVariants (variant maps) and others are detected and handled. See the **Compatibility** page in the web UI.
+- SAIN, ORBIT, SVM, Classic Maps (variant maps) and others are detected and handled. See the **Compatibility** page in the web UI.
 
 ## Credits
 

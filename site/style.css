@@ -60,6 +60,9 @@ h1 span { color: var(--blue); }
 .hero-lead { font-size: clamp(18px, 2.2vw, 22px); color: var(--text); margin: 0 0 14px; max-width: 34em; }
 .hero-context { color: var(--muted); margin: 0 0 28px; max-width: 36em; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.ver-pick { margin: 16px 0 0; color: var(--muted); font-size: 15px; }
+.ver-pick a { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+.ver-pick a:hover, .ver-pick a:focus-visible { text-decoration-color: var(--blue); }
 .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 12px; border: 1px solid var(--line-2); color: var(--text); background: var(--panel); }
 .btn:hover { border-color: var(--blue); }
 .btn.primary { background: var(--blue); border-color: var(--blue); color: #07101f; }

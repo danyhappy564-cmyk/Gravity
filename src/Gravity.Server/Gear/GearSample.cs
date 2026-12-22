@@ -17,7 +17,7 @@ public sealed record SampleBot(int Level, string? Weapon, string? Scope, string?
     public string? Pistol { get; init; }
     public string? Headset { get; init; }
     public string? Backpack { get; init; }
-    /// <summary>1.3.0 #178: 헬멧에 달린 야투경(열화상 포함) 장치. 봇별 표의 야간 투시경 목록 확인용.</summary>
+    /// <summary>2.0.0 #178: 헬멧에 달린 야투경(열화상 포함) 장치. 봇별 표의 야간 투시경 목록 확인용.</summary>
     public string? Nvg { get; init; }
     /// <summary>AppleTree 세트를 입었으면 그 세트 이름.</summary>
     public string? Set { get; init; }

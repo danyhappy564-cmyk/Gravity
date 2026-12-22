@@ -22,9 +22,11 @@ public static class RaidSpawnApplier
     /// 저격(marksman)은 scav.startMarksman이 꺼졌을 때만 지운다. 없으면 스캐브·저격 웨이브는 바닐라 그대로.</param>
     /// <param name="sptPmc">SPT 원본 PMC 항목 지문(맵 단위, 0.4). 있으면 지문이 안 맞는 PMC 항목을 다른 모드 것으로 보고
     /// <c>compat.otherPmc=keep</c>일 때 남긴다. null이면 0.3처럼 PMC 항목을 다 지운다.</param>
+    /// <param name="keepVanillaPmc">2.0.0: Gravity가 이 판에 PMC를 넣지 않으면(미궁 PMC 꺼짐·클라 없음) true — 원본 PMC 항목을 지우지 않는다.
+    /// SPT 5.0 미궁은 원본 이벤트 PMC(botEvent·pmcEvent)가 있어 지우면 미궁에 PMC가 아예 없어진다(4.1 미궁은 원본 PMC 없음).</param>
     /// <returns>남긴 다른 모드 PMC 항목 수.</returns>
     public static int Apply(LocationBase loc, SpawnPlan plan, GravityConfig cfg, MapInfo info, bool hasClient = false,
-        IReadOnlyDictionary<string, int>? sptPmc = null)
+        IReadOnlyDictionary<string, int>? sptPmc = null, bool keepVanillaPmc = false)
     {
         var ms = cfg.MapFor(info.Id);
         var scavZones = Zones(info.ScavZones, ms);
@@ -55,7 +57,7 @@ public static class RaidSpawnApplier
             otherKept++;
             return true;
         }
-        var bosses = loc.BossLocationSpawn.Where(e => !MapCatalog.IsPmc(e) || KeepPmc(e)).ToList();
+        var bosses = loc.BossLocationSpawn.Where(e => keepVanillaPmc || !MapCatalog.IsPmc(e) || KeepPmc(e)).ToList();
         for (var i = 0; i < plan.Groups.Count; i++)
         {
             var g = plan.Groups[i];
@@ -96,7 +98,7 @@ public static class RaidSpawnApplier
                     {
                         BotPreset = "normal", BotSide = "Savage", WildSpawnType = WildSpawnType.assault, IsPlayers = false,
                         KeepZoneOnSpawn = false, SpawnPoints = Gravity.Shared.ScavWaveMark.Encode(1, 1, zone), SlotsMin = 1, SlotsMax = 1,
-                        TimeMin = time, TimeMax = time, SpawnMode = [.. Modes], SptId = "gravity"
+                        TimeMin = time, TimeMax = time, SpawnMode = [.. Modes], SptId = "gravity", Number = 0 // 5.0: Number 필수 — 아래에서 다시 매김
                     });
                 }
             }
@@ -104,7 +106,7 @@ public static class RaidSpawnApplier
             {
                 BotPreset = "normal", BotSide = "Savage", WildSpawnType = WildSpawnType.assault, IsPlayers = false,
                 KeepZoneOnSpawn = false, SpawnPoints = scavZones, SlotsMin = w.SlotsMin, SlotsMax = w.SlotsMax,
-                TimeMin = w.TimeMinSec, TimeMax = w.TimeMaxSec, SpawnMode = [.. Modes], SptId = "gravity"
+                TimeMin = w.TimeMinSec, TimeMax = w.TimeMaxSec, SpawnMode = [.. Modes], SptId = "gravity", Number = 0
             });
         }
         if (manageScavs) for (var i = 0; i < waves.Count; i++) waves[i].Number = i;
@@ -153,7 +155,8 @@ public static class RaidSpawnApplier
 
     /// <param name="progress">1.1.0 보스 점증·점감 상태. 실제 레이드 시작 때만 넘긴다(그 판 출현을 미리 굴려 기록). null = 원래 확률 그대로(미리 보기).</param>
     public static void ApplyBosses(LocationBase loc, GravityConfig cfg, string mapId, int seed = 1, int raidSec = 0,
-        IReadOnlyDictionary<string, BossLocationSpawn>? templates = null, WeeklyBoss.Pick? weekly = null, BossProgress? progress = null)
+        IReadOnlyDictionary<string, BossLocationSpawn>? templates = null, WeeklyBoss.Pick? weekly = null, BossProgress? progress = null,
+        bool goonsAway = false)
     {
         var rolled = new HashSet<string>(StringComparer.Ordinal);
         var replaced = new HashSet<string>(StringComparer.Ordinal);
@@ -163,8 +166,11 @@ public static class RaidSpawnApplier
         foreach (var e in loc.BossLocationSpawn)
             foreach (var z in (e.BossZone ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                 valid.Add(z);
-        // 1.3.0: 원래 항목이 없는 보스·특수 봇을 새로 넣을 구역 = 이 맵 보스형 항목(PMC·Gravity가 넣은 항목·즈랴치 섬 빼고)의 구역 중 Boss 지점이 있는 곳.
-        // 전에는 PMC 출발 구역까지 다 모아, Boss 지점이 없는 길가 등에서 오류 기록과 함께 나올 수 있었다. 자료가 없거나 남는 게 없으면 예전 목록.
+        // 2.0.0: 원래 항목이 없는 보스·특수 봇을 새로 넣을 구역 = 이 맵 보스형 항목(PMC·Gravity가 넣은 항목 빼고)의 구역 중 Boss 지점이 있는 곳.
+        // SPT 5.0 자료는 바닐라 PMC 항목에도 구역이 있어(인터체인지 ZoneBearCamp·세관 ZoneWade·해안선 ZoneRailWays 등, Boss 지점 없음)
+        // 다 모으면 보스가 PMC 출발 구역에서 오류 기록과 함께 나온다. 등대 Zone_Helicopter처럼 게임에 없는 이름도 여기서 빠진다.
+        // 즈랴치 항목 구역(등대 섬, 게임은 저격 구역)도 뺀다 — 5.0 등대는 보스 구역이 셋뿐이라 섬이 1/3로 뽑혔다(12-09 인게임).
+        // 스폰 지점 자료가 없거나 남는 게 없으면 예전 목록(맵 모든 항목 구역).
         var bossPoints = MapCatalog.BossPointZones(loc);
         var auto = bossPoints == null ? valid.ToArray()
             : MapCatalog.Split(loc.BossLocationSpawn.Where(e => !MapCatalog.IsPmc(e) && e.SptId != "gravity"
@@ -184,6 +190,8 @@ public static class RaidSpawnApplier
         {
             // 1.1.0 다른 모드가 이 판 보스를 맡음(세관 클래식 config/bosses.json): 그대로 둔다.
             if (keep.Count > 0 && e.BossName is { } kr && keep.Contains(kr)) { result.Add(e); continue; }
+            // 2.0.0 SPT 5.0 굿즈 순환이 이 맵을 끈 차례(GoonRotation): 굿즈는 0% 그대로.
+            if (goonsAway && e.BossName == "bossKnight") { result.Add(e with { BossChance = 0 }); continue; }
             if (e.BossName is { } role && BossRoleToId.TryGetValue(role, out var id) && cfg.Bosses.TryGetValue(id, out var b))
             {
                 // 1.1.0 바닐라 보스 지우기: 원래 항목은 빼고, 아래 '원래 항목이 없는 보스' 단계에서 Gravity 항목을 새로 넣는다(즈랴치는 섬 전용이라 제외).
@@ -231,7 +239,7 @@ public static class RaidSpawnApplier
         if (templates != null)
             foreach (var (role, id) in BossRoleToId)
             {
-                if (id == "zryachiy" || keep.Contains(role) || !cfg.Bosses.TryGetValue(id, out var b) || !b.On) continue;
+                if (id == "zryachiy" || keep.Contains(role) || (goonsAway && role == "bossKnight") || !cfg.Bosses.TryGetValue(id, out var b) || !b.On) continue;
                 if ((!b.Maps.TryGetValue(mapId, out var on) || !on) && !replaced.Contains(id)) continue;
                 if (result.Any(x => string.Equals(x.BossName, role, StringComparison.OrdinalIgnoreCase))) continue;
                 if (!templates.TryGetValue(role, out var tpl)) continue;
@@ -261,7 +269,7 @@ public static class RaidSpawnApplier
                 if (sp.Max > 0) n = n with { BossEscortAmount = Range(Math.Max(0, sp.Min - 1), Math.Max(0, sp.Max - 1)) };
                 result.Add(n);
             }
-        AddExtraSpecials(loc.BossLocationSpawn, result, cfg, mapId, rnd, raidSec, templates, newZones);
+        AddExtraSpecials(loc.BossLocationSpawn, result, cfg, mapId, rnd, raidSec, templates, newZones, bossPoints);
         loc.BossLocationSpawn = result;
 
         // 0.4: 저격 스캐브(바닐라 marksman 웨이브). 끄면 지우고, 맵 확률이 있으면 웨이브마다 그 확률로 남기며, 인원 칸이 있으면 바꾼다.
@@ -301,8 +309,8 @@ public static class RaidSpawnApplier
             if (string.Equals(e.BossName, "bossKnight", StringComparison.OrdinalIgnoreCase) && n.Supports is { } sup && sup.Any() && (!b.BigPipe || !b.BirdEye))
                 n = n with { Supports = sup.Select(s => (s.BossEscortType ?? "").ToLowerInvariant() switch
                 {
-                    "followerbigpipe" => new BossSupport { BossEscortType = s.BossEscortType, BossEscortDifficulty = s.BossEscortDifficulty, BossEscortAmount = b.BigPipe ? s.BossEscortAmount : "0" },
-                    "followerbirdeye" => new BossSupport { BossEscortType = s.BossEscortType, BossEscortDifficulty = s.BossEscortDifficulty, BossEscortAmount = b.BirdEye ? s.BossEscortAmount : "0" },
+                    "followerbigpipe" => new BossSupport { BossEscortType = s.BossEscortType!, BossEscortDifficulty = s.BossEscortDifficulty!, BossEscortAmount = b.BigPipe ? s.BossEscortAmount : "0" },
+                    "followerbirdeye" => new BossSupport { BossEscortType = s.BossEscortType!, BossEscortDifficulty = s.BossEscortDifficulty!, BossEscortAmount = b.BirdEye ? s.BossEscortAmount : "0" },
                     _ => s
                 }).ToList() };
             // 나이트와 같이 오는 로그(exUsec): 게임은 목록(구성원)이 있으면 호위 수 칸의 로그를 만들지 않는다 → 목록에 더한다.
@@ -368,12 +376,18 @@ public static class RaidSpawnApplier
                 // 1.2.0: 비중대로 무리마다 하나를 고른다(바꿀 수 없는 역할 — 블랙 디비전 미설치 등 — 은 빼고 나머지 비중으로).
                 var pick = PickMixRole(rule.Mix, e, role, blackDivInstalled, rnd ?? Random.Shared);
                 if (pick != null && !string.Equals(pick, role, StringComparison.OrdinalIgnoreCase))
-                    n = n with { BossName = pick, BossEscortType = pick };
+                {
+                    var actual = BlackDivSwapRole(pick, blackDivInstalled);
+                    n = n with { BossName = actual, BossEscortType = actual };
+                }
             }
             else if (rule.Role.Length > 0 && !string.Equals(rule.Role, role, StringComparison.OrdinalIgnoreCase)
                 && CanSwapRole(e, role, rule.Role, blackDivInstalled)
                 && (rule.RolePct >= 100 || (rule.RolePct > 0 && (rnd ?? Random.Shared).NextDouble() * 100 < rule.RolePct)))
-                n = n with { BossName = rule.Role, BossEscortType = rule.Role };
+            {
+                var actual = BlackDivSwapRole(rule.Role, blackDivInstalled);
+                n = n with { BossName = actual, BossEscortType = actual };
+            }
             if (n == e) continue;
             list[i] = n;
             changed++;
@@ -398,11 +412,21 @@ public static class RaidSpawnApplier
         return cand[^1].Key;
     }
 
-    /// <summary>역할 바꾸기는 플레이어 조작 트리거(interactObject)의 레이더만, BlackDiv는 설치됐을 때만.</summary>
+    /// <summary>게임 기본 블랙 디비전(레이더형) 역할. BlackDiv 모드가 없을 때 레버 무리를 이것으로 바꾼다.</summary>
+    internal const string NativeBlackDiv = "pmcBotBlackDiv";
+
+    /// <summary>
+    /// 역할 바꾸기는 플레이어 조작 트리거(interactObject)의 레이더만. 블랙 디비전은 늘 고를 수 있다 —
+    /// BlackDiv 모드가 있으면 모드 역할(blackDivAssault), 없으면 게임 기본 역할(pmcBotBlackDiv)로 바뀐다(BlackDivSwapRole).
+    /// </summary>
     internal static bool CanSwapRole(BossLocationSpawn e, string from, string to, bool blackDivInstalled) =>
         string.Equals(e.TriggerName, "interactObject", StringComparison.OrdinalIgnoreCase)
         && string.Equals(from, "pmcBot", StringComparison.OrdinalIgnoreCase)
-        && (to is "exUsec" or "pmcBot" || (to == "blackDivAssault" && blackDivInstalled));
+        && to is "exUsec" or "pmcBot" or "blackDivAssault";
+
+    /// <summary>설정의 "블랙 디비전"(blackDivAssault) → 실제로 넣을 역할. 모드가 없으면 게임 기본 pmcBotBlackDiv.</summary>
+    internal static string BlackDivSwapRole(string role, bool blackDivInstalled) =>
+        role == "blackDivAssault" && !blackDivInstalled ? NativeBlackDiv : role;
 
     /// <summary>특수 봇 시각 창(분) → 게임 Time(초). 끝이 0이면 원래대로(-1 = 판 시작).</summary>
     internal static double SpecialTime(double from, double to, Random rnd, double raidSec, double original = -1)
@@ -419,8 +443,28 @@ public static class RaidSpawnApplier
     /// 트리거 없는 항목(templates)을 본보기로, 구역은 이 맵 보스 구역(newZones)으로 넣는다.
     /// 추가분은 맵 상한을 지킨다(IgnoreMaxBots=false). 트리거는 비운다(타이머 웨이브).
     /// </summary>
+    /// <summary>
+    /// 2.0.0 원래 항목에 구역이 없을 때 쓰는 특수 봇 본거지 구역. 등대 로그 = 4.1 원본 정수장 구역 중 5.0 게임에 남은 것
+    /// (지붕 Zone_Roof* 3개는 5.0 게임·자료 모두에서 없어짐 — 게임은 없는 이름을 뽑으면 맵 아무 보스 구역에서 낸다).
+    /// 쓸 때 그 판 맵 자료의 Boss 지점 구역으로 한 번 더 거른다(HomeFor).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<(string Map, string Role), string[]> HomeZones = new Dictionary<(string, string), string[]>
+    {
+        [("lighthouse", "exUsec")] = ["Zone_Blockpost", "Zone_TreatmentRocks", "Zone_TreatmentBeach", "Zone_TreatmentContainers"]
+    };
+
+    /// <summary>본거지 구역 중 Boss 지점이 있는 것. 지점 자료가 없으면(null) 그대로, 다 빠지면 null(호출 쪽이 맵 보스 구역을 쓴다).</summary>
+    internal static string[]? HomeFor(string mapId, string role, ISet<string>? bossPoints)
+    {
+        if (!HomeZones.TryGetValue((mapId, role), out var h)) return null;
+        if (bossPoints == null) return h;
+        var keep = h.Where(bossPoints.Contains).ToArray();
+        return keep.Length > 0 ? keep : null;
+    }
+
     internal static void AddExtraSpecials(IReadOnlyList<BossLocationSpawn> original, List<BossLocationSpawn> result, GravityConfig cfg, string mapId,
-        Random? random = null, double raidSec = 0, IReadOnlyDictionary<string, BossLocationSpawn>? templates = null, string[]? newZones = null)
+        Random? random = null, double raidSec = 0, IReadOnlyDictionary<string, BossLocationSpawn>? templates = null, string[]? newZones = null,
+        ISet<string>? bossPoints = null)
     {
         var rnd = random ?? new Random(1);
         if (cfg.Specials == null) return;
@@ -437,6 +481,8 @@ public static class RaidSpawnApplier
                 tpl = own.FirstOrDefault(e => string.IsNullOrEmpty(e.TriggerName)) ?? own[0];
                 zones = own.SelectMany(e => (e.BossZone ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
                     .Distinct(StringComparer.Ordinal).ToArray();
+                // 2.0.0: 원래 항목에 구역이 없으면(SPT 5.0 등대 로그 = 0%·구역 없음) 그 역할 본거지 구역, 없으면 이 맵 보스 구역.
+                if (zones.Length == 0) zones = HomeFor(mapId, role, bossPoints) ?? newZones ?? [];
             }
             else if (templates != null && templates.TryGetValue(role, out var t)) { tpl = t; zones = newZones ?? []; }
             else continue;

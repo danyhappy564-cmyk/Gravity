@@ -66,10 +66,10 @@ namespace Gravity.Client.Directors
             int n = 0;
             for (int i = 0; i < models.Count; i++)
             {
-                if (!(models[i] is SimpleBotSpawnDelayModel m)) continue;
+                if (Cast.As<SimpleBotSpawnDelayModel>(models[i]) is not { } m) continue;
                 var data = m.Data;
                 if (data == null || data.SpawnStopped || !c.DataOf.TryGetValue(data, out var w)) continue;
-                if (ReferenceEquals(w.LeaderData, data) || !w.Wave.BossType.IsPmcBot()) continue;
+                if (Cast.Same(w.LeaderData, data) || !w.Wave.BossType.IsPmcBot()) continue;
                 var lp = w.Leader != null ? w.Leader.GetPlayer : null;
                 bool leaderAlive = w.Leader == null || (lp != null && lp.HealthController != null && lp.HealthController.IsAlive);
                 float waited = now - m.CreatedTime;

@@ -15,7 +15,7 @@ public record ModMetadata : IModMetadata, IModBlazorMetadata
     public string Author { get; init; } = "R_F";
     public List<string>? Contributors { get; init; }
     public SemanticVersioning.Version Version { get; init; } = new(GravityInfo.Version);
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
@@ -23,7 +23,7 @@ public record ModMetadata : IModMetadata, IModBlazorMetadata
     public string License { get; init; } = "MIT";
     public string? WWWRootUrl { get; init; } = "gravity-files";
     public string? HomePage { get; init; } = "/gravity/";
-    public string? HomePageDescription { get; init; } = L.T("봇 스폰·장비 설정", "Configure bot spawns and gear");
+    public string? HomePageDescription { get; init; } = "Bot spawns & gear loadouts"; // SIC 카드 설명은 언어와 상관없이 영어(사용자 12-08)
 }
 
 /// <summary>
@@ -44,6 +44,6 @@ public static class L
 
 public static class GravityInfo
 {
-    public const string Version = "1.3.0";
+    public const string Version = "2.0.0";
     public const string Tag = "[Gravity]";
 }

@@ -5,6 +5,12 @@ using BepInEx.Bootstrap;
 using BepInEx.Logging;
 using Gravity.Client.Patches;
 using Gravity.Shared;
+using SPT.Reflection.Patching;
+#if SPT5
+using BepInEx.Unity.IL2CPP;
+#endif
+// SPT 5.0's BasePlugin has its own "Log" property, so the plugin class reaches our Log class through this alias.
+using GLog = Gravity.Client.Log;
 
 namespace Gravity.Client
 {
@@ -16,7 +22,11 @@ namespace Gravity.Client
     [BepInDependency(AbpsGuid, BepInDependency.DependencyFlags.SoftDependency)]
     // Fika가 먼저 올라와야 FikaHostPatches가 HostGameController 형식을 찾는다.
     [BepInDependency(FikaHost.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+#if SPT5
+    public sealed class Plugin : BasePlugin
+#else
     public sealed class Plugin : BaseUnityPlugin
+#endif
     {
         public const string Guid = "com.rf.gravity.client";
         public const string AbpsGuid = "com.acidphantasm.botplacementsystem";
@@ -40,18 +50,37 @@ namespace Gravity.Client
             }
         }
 
+#if SPT5
+        // SPT 5.0 (IL2CPP): Unity calls Update/OnGUI only on injected MonoBehaviours → DevViewRunner forwards them.
+        public override void Load()
+        {
+            GLog.Init(base.Log);
+            AbpsPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(AbpsGuid);
+            FikaPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHost.Guid);
+            AddComponent<DevViewRunner>();
+            // AppleTree: 탭이 부탁한 아이템 사진 그리기·조끼 격자 재기(메인 메뉴에서만, 꺼져 있으면 30초마다 묻기만)
+            AddComponent<AppleTree.IconRunner>();
+            AddComponent<AppleTree.LayoutRunner>();
+            EnablePatches();
+        }
+#else
         // 1.1.0 클라이언트·개발자 화면: 봇 미리 만들어 두기·지금 넣어 보기(매 프레임), 게임 화면 표시(OnGUI)
         private void Update() => Gravity.Client.Directors.DevView.Update();
         private void OnGUI() => Gravity.Client.Directors.DevView.OnGUI();
 
         private void Awake()
         {
-            Log.Init(Logger);
+            GLog.Init(Logger);
             AbpsPresent = Chainloader.PluginInfos.ContainsKey(AbpsGuid);
             FikaPresent = Chainloader.PluginInfos.ContainsKey(FikaHost.Guid);
-            // AppleTree: 탭이 부탁한 아이템 사진 그리기·조끼 격자 재기(메인 메뉴에서만, 꺼져 있으면 30초마다 묻기만)
             gameObject.AddComponent<AppleTree.IconRunner>();
             gameObject.AddComponent<AppleTree.LayoutRunner>();
+            EnablePatches();
+        }
+#endif
+
+        private static void EnablePatches()
+        {
 
             // 메뉴 진입 때 Hello, 레이드 시작·끝, 맵 상한. ABPS 유무와 무관하게 연결은 한다(서버에 ABPS를 알리려고).
             Enable(new MenuHelloPatch());
@@ -59,11 +88,14 @@ namespace Gravity.Client
             if (FikaPresent) Enable(new FikaHostCreatePatch());
             Enable(new GameStartedPatch());
             Enable(new GameWorldDisposePatch());
+#if SPT5
+            Enable(new SoundPortalPatch()); // 블랙아웃 랩 (연구소) 소리 자료의 없는 문 → 게임 튕김 막기, 스폰과 무관
+#endif
             Enable(new NvgPhasePatch()); // 1.1.7 #108: 스폰 잠금·ABPS와 무관(장비 쪽), 인사 판 호환일 때만 동작
 
             if (AbpsPresent)
             {
-                Log.Info("ABPS 감지: 클라 스폰 패치와 프로필 정리를 걸지 않음");
+                GLog.Info("ABPS 감지: 클라 스폰 패치와 프로필 정리를 걸지 않음");
             }
             else
             {
@@ -102,18 +134,36 @@ namespace Gravity.Client
                 Enable(new NonWavesPatch());
             }
 
-            Log.Info($"클라 플러그인 {GravityVersion.Current} 준비");
+            GLog.Info($"클라 플러그인 {GravityVersion.Current} 준비");
         }
 
-        private static void Enable(SPT.Reflection.Patching.ModulePatch patch)
+#if SPT5
+        // 5.0 이식 시험 전용: BepInEx\config\gravity-skip.txt 에 적힌 패치 이름(한 줄에 하나)은 걸지 않는다 — 충돌 원인 좁히기(12-08)
+        private static readonly HashSet<string> Skip = LoadSkip();
+        private static HashSet<string> LoadSkip()
         {
+            try
+            {
+                var f = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "gravity-skip.txt");
+                if (System.IO.File.Exists(f)) return new HashSet<string>(System.Linq.Enumerable.Where(System.Linq.Enumerable.Select(System.IO.File.ReadAllLines(f), l => l.Trim()), l => l.Length > 0 && !l.StartsWith("#")));
+            }
+            catch { }
+            return new HashSet<string>();
+        }
+#endif
+
+        private static void Enable(ModulePatch patch)
+        {
+#if SPT5
+            if (Skip.Contains(patch.GetType().Name)) { GLog.Warn($"시험: 패치 {patch.GetType().Name} 건너뜀(gravity-skip.txt)"); return; }
+#endif
             try
             {
                 patch.Enable();
             }
             catch (Exception ex)
             {
-                Log.Warn($"패치 {patch.GetType().Name}를 걸지 못함: {ex.Message}");
+                GLog.Warn($"패치 {patch.GetType().Name}를 걸지 못함: {ex.Message}");
             }
         }
     }

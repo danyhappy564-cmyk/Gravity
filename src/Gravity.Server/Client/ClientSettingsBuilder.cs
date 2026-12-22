@@ -9,13 +9,15 @@ public static class ClientSettingsBuilder
 {
     private const int MaxRefill = 200;
 
-    public static ClientRaidSettings Unmanaged(string mapId) => new(
-        mapId, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, "vanilla", 0, new Dictionary<string, double>(), false,
+    /// <param name="cap">2.0.0 0보다 크면 클라가 맵 동시 상한만 이 값으로 건다(좀비판).</param>
+    public static ClientRaidSettings Unmanaged(string mapId, int cap = 0) => new(
+        mapId, false, 0, 0, 0, 0, cap, 0, 0, 0, 0, false, 0, 0, "vanilla", 0, new Dictionary<string, double>(), false,
         new GroupCapDto(false, "raid", "split", []), new ScavDto(false, 0, 0, 0, 0, 0, 0, 0, 0, 0), null, [],
         BuildNear(ConfigModel.Default().Near));
 
     public static ClientRaidSettings Build(GravityConfig cfg, MapInfo map, SpawnPlan plan, bool managed,
-        bool ruafInstalled = false, bool blackDivInstalled = false, OrbitInfo? orbit = null, bool untarInstalled = false)
+        bool ruafInstalled = false, bool blackDivInstalled = false, OrbitInfo? orbit = null, bool untarInstalled = false,
+        IReadOnlyDictionary<string, string>? roleCaps = null)
     {
         var s = cfg.SpawnFor(map.Id);
         var ms = cfg.MapFor(map.Id);
@@ -57,7 +59,7 @@ public static class ClientSettingsBuilder
             }
         }
 
-        // 연구소는 바닐라에 일반 스캐브가 없다: allowScavLab(기본 false)이 꺼져 있으면 클라 스캐브 관리를 끈다(바닐라 그대로).
+        // 랩 (연구소)은 바닐라에 일반 스캐브가 없다: allowScavLab(기본 false)이 꺼져 있으면 클라 스캐브 관리를 끈다(바닐라 그대로).
         // 1.1.4: 맵별 '스캐브는 바닐라에 맡기기'(scavVanilla)도 같다 — 클라 ScavDirector·스캐브 지점 필터가 꺼진다.
         var scavManaged = managed && cfg.GravityScavs(map.Id);
         // 1.0.6 웨이브 목록: 옛 클라는 Style "start"로 시작 스캐브만(채우기 안 함), 새 클라는 List대로 낸다.
@@ -82,7 +84,7 @@ public static class ClientSettingsBuilder
             plan.Groups.Select(g => g.Size).ToArray(),
             // 계획 분대 웨이브는 TriggerId에 이 표식을 단다(RaidSpawnApplier): 클라가 Gravity 분대만 보정·예약하게(4차 재검토 2번)
             Gravity.Shared.WaveMark.Prefix,
-            CapsDto(s.CapsOrDefault, ruafInstalled, blackDivInstalled, untarInstalled),
+            roleCaps is { Count: > 0 } ? CapsDto(s.CapsOrDefault, ruafInstalled, blackDivInstalled, untarInstalled, cfg) with { Roles = roleCaps } : CapsDto(s.CapsOrDefault, ruafInstalled, blackDivInstalled, untarInstalled, cfg),
             // 1.0.1: 시작 분대 번호(WaveMark 끝 번호)와 "플레이어 시작 지점만" 스위치
             plan.Groups.Select((g, i) => (g, i)).Where(x => x.g.IsStart).Select(x => x.i).ToArray(), s.StartPlayerOnly, s.WavePoints, s.TotalCap,
             s.MaxRespawnPmc > 0 ? s.MaxRespawnPmc : -1, s.MaxRespawnScav > 0 ? s.MaxRespawnScav : -1,
@@ -134,10 +136,10 @@ public static class ClientSettingsBuilder
         ms.ScavList.Where(w => w.TMin * 60 < raidSec).Select(w => new ScavWaveDto(w.TMin * 60, w.Min, w.Max)).ToArray();
 
     /// <summary>상한 표 → 클라 자료(1.0).</summary>
-    internal static Gravity.Shared.CapTableDto CapsDto(CapTable t, bool ruafInstalled, bool blackDivInstalled, bool untarInstalled = false) =>
+    internal static Gravity.Shared.CapTableDto CapsDto(CapTable t, bool ruafInstalled, bool blackDivInstalled, bool untarInstalled = false, GravityConfig? cfg = null) =>
         new(t.PmcReserve, t.PmcGroups,
             Gravity.Shared.CapKinds.Table.ToDictionary(k => k, k => new Gravity.Shared.CapKindDto(t.For(k).Mode, t.For(k).Max)),
-            Gravity.Factions.FactionRaid.FactionRoleSet(ruafInstalled, blackDivInstalled, untarInstalled).ToArray());
+            Gravity.Factions.FactionRaid.FactionRoleSet(ruafInstalled, blackDivInstalled, untarInstalled, cfg).ToArray());
 
     /// <summary>
     /// 클라에 보낼 끈 구역. 서버 웨이브(RaidSpawnApplier.Zones·PmcZoneFor)와 같은 규칙: 한 종류(PMC·스캐브)의 구역을
@@ -146,7 +148,7 @@ public static class ClientSettingsBuilder
     internal static string[] ExcludedZones(IReadOnlyDictionary<string, bool> zones, string[]? pmc, string[]? scav, string[]? lairs = null)
     {
         var off = zones.Where(kv => !kv.Value).Select(kv => kv.Key).ToHashSet(StringComparer.Ordinal);
-        // 1.2.2 보스 소굴(MapCatalog.LairZonesOf): 설정에 칸이 없으면 끈 것으로 본다 — 웹에서 켠 것(true)만 쓴다.
+        // 2.0.0 보스 소굴(MapCatalog.LairZonesOf): 설정에 칸이 없으면 끈 것으로 본다 — 웹에서 켠 것(true)만 쓴다.
         foreach (var z in lairs ?? [])
             if (!zones.ContainsKey(z)) off.Add(z);
         bool pmcAll = pmc is { Length: > 0 } && pmc.All(off.Contains), scavAll = scav is { Length: > 0 } && scav.All(off.Contains);

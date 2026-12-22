@@ -19,7 +19,11 @@ namespace Gravity.Shared
             { "assault", "marksman", "assaultGroup", "cursedAssault" };
 
         private static readonly HashSet<string> Specials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "pmcBot", "exUsec", "sectantPriest", "sectantWarrior", "arenaFighterEvent", "arenaFighter" };
+            { "pmcBot", "exUsec", "sectantPriest", "sectantWarrior", "arenaFighterEvent", "arenaFighter",
+              // 2.0.0 SPT 5.0: 등대 별장 로그(exUsecFree). 해안선 탑 경비(sentry)는 BTR 사수처럼 other(바닐라).
+              "exUsecFree",
+              // 2.0.0: 레버 무리를 바꿔 넣는 게임 기본 블랙 디비전(레이더형). 팩션 관리가 켜지면 팩션으로 먼저 센다.
+              "pmcBotBlackDiv" };
 
         private static readonly HashSet<string> Events = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -47,6 +51,15 @@ namespace Gravity.Shared
         /// <summary>방식이 상한 계산에서 빼는 것인지.</summary>
         public static bool Excluded(CapTableDto? t, string kind) =>
             t != null && t.Kinds != null && t.Kinds.TryGetValue(kind, out var k) && k != null && k.Mode == Separate;
+
+        /// <summary>2.0.0 역할별 방식(이벤트 봇)이 있으면 그것, 없으면 종류 방식으로 상한 계산에서 빼는지.</summary>
+        public static bool ExcludedRole(CapTableDto? t, string role, string kind)
+        {
+            if (t?.Roles != null)
+                foreach (var kv in t.Roles)
+                    if (string.Equals(kv.Key, role, StringComparison.OrdinalIgnoreCase)) return kv.Value == Separate;
+            return Excluded(t, kind);
+        }
 
         /// <summary>종류별 최대 인원(0 = 없음).</summary>
         public static int MaxOf(CapTableDto? t, string kind) =>

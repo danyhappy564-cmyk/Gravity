@@ -50,7 +50,7 @@ public sealed record RoleGear(bool On, string Mode, int Tier, int Offset, double
     /// <summary>1.1.9 무기 최대 내구도(검사 창의 빨간 값) 범위: 아이템 원래 최대치의 %. 100–100 = 예전처럼 깎지 않음(수리로 새것처럼). 무기 내구도(WDur)는 이 최대 기준 비율.</summary>
     public double WMaxMin { get; init; } = 100;
     public double WMaxMax { get; init; } = 100;
-    /// <summary>1.3.0 #177 탄약만 최고 관통: 장비 적용과 상관없이(꺼져 있어도) 구경마다 가장 관통이 센 탄 하나만 쓴다. 장비·무기는 건드리지 않는다.</summary>
+    /// <summary>2.0.0 #177 탄약만 최고 관통: 장비 적용과 상관없이(꺼져 있어도) 구경마다 가장 관통이 센 탄 하나만 쓴다. 장비·무기는 건드리지 않는다.</summary>
     public bool BestAmmo { get; init; }
 }
 // 1.0.6 Spread = 티어 분포(mode "spread"): T1~T7 비중 7칸. 합이 0이면 null(고정 티어로).
@@ -144,7 +144,7 @@ public sealed record GearSettings(
     public string TierRange { get; init; } = "near";
     /// <summary>1.1.9 부착물 티어 보정(−3~+3, 기본 0): 직접 티어를 안 정한 부착물의 자동 티어를 이만큼 옮긴다. 음수면 낮은 티어 봇도 좋은 부착물.</summary>
     public int PartsShift { get; init; }
-    /// <summary>1.3.0 #176 모드 아이템 등급 물려받기(웹 gear.inheritTier, 기본 끔): 직접 티어가 없는 모드 방어구가 방호 수치(등급·내구도·재질·무게·칸)가 같은 바닐라 아이템의 자동 티어를 쓴다.</summary>
+    /// <summary>2.0.0 #176 모드 아이템 등급 물려받기(웹 gear.inheritTier, 기본 끔): 직접 티어가 없는 모드 방어구가 방호 수치(등급·내구도·재질·무게·칸)가 같은 바닐라 아이템의 자동 티어를 쓴다.</summary>
     public bool InheritTier { get; init; }
     /// <summary>AppleTree를 쓰는지(addons.appletree, 기본 꺼짐). 이 칸이 없는 저장본은 세트가 들어 있을 때만 켜진 것으로 본다.</summary>
     public bool AppleTreeOn { get; init; }
@@ -372,7 +372,7 @@ public static partial class ConfigModel
         }
 
         var bl = new List<BlacklistEntry>();
-        // 칸이 아예 없으면 웹 기본 목록(스캐브 M995, 모두 T-7 열화상 고글·연구소 빨간 카드). 사용자가 비운 배열은 그대로 둔다.
+        // 칸이 아예 없으면 웹 기본 목록(스캐브 M995, 모두 T-7 열화상 고글·랩 (연구소) 빨간 카드). 사용자가 비운 배열은 그대로 둔다.
         if (r.Node("blacklist.entries") is null)
             bl.AddRange([new("59e690b686f7746c9f75e848", ["scavs"]), new("5c110624d174af029e69734c", ["all"]), new("5c1d0efb86f7744baf2e7b7b", ["all"])]);
         else if (r.Node("blacklist.entries") is JsonArray ea)

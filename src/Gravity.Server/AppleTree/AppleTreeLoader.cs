@@ -84,7 +84,7 @@ public class AppleTreeLoader(ISptLogger<AppleTreeLoader> logger, ModHelper modHe
             if (templates.Items is not { } items) return null;
             return new TemplateInfo(items.Values.Where(t => t is not null).Select(t => new TplNode(
                 t.Id.ToString(), t.Parent.ToString(), string.Equals(t.Type, "Node", StringComparison.OrdinalIgnoreCase),
-                (t.Properties?.Slots ?? []).Where(s => s?.Name is not null).Select(s => new TplSlot(s.Name!, s.Required == true,
+                (t.Properties?.Slots ?? []).Where(s => s?.Name is not null).Select(s => new TplSlot(s.Name!, s.Required,
                     (s.Properties?.Filters ?? []).SelectMany(f => f.Filter ?? []).Select(m => m.ToString()).ToArray())).ToArray(),
                 (t.Properties?.Grids ?? []).Where(g => g is not null).Select(g => new TplGrid(g.Name ?? "", g.Properties?.CellsH ?? 0, g.Properties?.CellsV ?? 0,
                     (g.Properties?.Filters ?? []).SelectMany(f => f.Filter ?? []).Select(m => m.ToString()).ToArray(),

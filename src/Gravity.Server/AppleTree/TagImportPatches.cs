@@ -59,7 +59,7 @@ public static class TagImportPatches
         var id = new MongoId(tpl);
         for (int i = 0; i < 16 && tpls.TryGetValue(id, out var t); i++)
         {
-            if (t.Parent == BaseClasses.PISTOL || t.Parent == BaseClasses.REVOLVER) return "Holster";
+            if (t.Parent == BaseClasses.PISTOL || t.Parent == BaseClasses.REVOLVER || t.Parent == BaseClasses.REVOLVER_PISTOL) return "Holster";
             id = t.Parent;
         }
         return "FirstPrimaryWeapon";

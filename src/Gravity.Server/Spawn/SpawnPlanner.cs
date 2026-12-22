@@ -103,7 +103,7 @@ public static class SpawnPlanner
 
         // 3) 스캐브(무한 보충 방식이 아닐 때 따로 계획)
         if (cfg.GravityScavs(map.Id)) PlanScavs();
-        else scav.Clear(); // 인원 방식도 연구소 스캐브 허용 스위치·맵별 스캐브 바닐라(1.1.4)를 우회하지 않습니다.
+        else scav.Clear(); // 인원 방식도 랩 (연구소) 스캐브 허용 스위치·맵별 스캐브 바닐라(1.1.4)를 우회하지 않습니다.
 
         // 4) 스캐브 레이드 시작 지연: 이른 항목 빼고 시각을 당긴다
         if (simStartSec > 0)
@@ -128,7 +128,7 @@ public static class SpawnPlanner
             var left = count;
             while (left > 0)
             {
-                // 1.3.0(#184): 시작 PMC는 시작 분대 비율(없으면 분대 크기 비율)로 한 번만 굴린다 — 옛 '시작 분대 확률' 이중 굴림은 비율로 바뀌어 들어온다.
+                // 2.0.0(#184): 시작 PMC는 시작 분대 비율(없으면 분대 크기 비율)로 한 번만 굴린다 — 옛 '시작 분대 확률' 이중 굴림은 비율로 바뀌어 들어온다.
                 // 기본(비율 없음·5·0)이면 난수를 더 쓰지 않아 1.0.9와 같은 계획이 나온다.
                 var want = Math.Min(left, PickSize(isStart && s.StartSquad != null ? s.StartSquad : s.Squad, rnd));
                 if (isStart && want > 1)

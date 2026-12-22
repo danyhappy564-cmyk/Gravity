@@ -11,7 +11,8 @@ public sealed record MapMeta(string Id, int RaidMin, int BotMax, int BasePmc, in
     string[] PmcZones, string[] ScavZones, Dictionary<string, double> Bosses, string[]? BossZones = null,
     bool HasVariant = false, string[]? OriginalPmcZones = null, string[]? OriginalScavZones = null,
     Dictionary<string, double>? Roster = null, int SvmAddMin = 0, IReadOnlyList<SpawnEntry>? Entries = null,
-    string[]? ExtraZones = null, string[]? LairZones = null, string[]? OriginalExtraZones = null, string[]? OriginalLairZones = null);
+    string[]? ExtraZones = null, string[]? LairZones = null, string[]? OriginalExtraZones = null, string[]? OriginalLairZones = null,
+    bool OriginalFirst = false);
 
 /// <summary>
 /// 1.0.6 웹 타임라인·트리거 카드용 원래 항목 하나(서버 시작 때 DB 값, 다른 모드가 넣은 것 포함).
@@ -80,12 +81,40 @@ public sealed class MapCatalog
 
     public bool TryGet(string id, out MapInfo info) => _info.TryGetValue(id, out info!);
 
-    // 0.6 맵 변형: 서버 시작 때 걸려 있던 Base 참조(변형 모드가 있으면 변형 쪽, kb 1.28)와, Base 객체별로 다시 계산한 맵 정보.
+    // 2.0.0 Classic Maps가 판을 바꿔 끼우는 맵: 서버 시작 때 걸린 것이 원본이고 다른 Base가 변형이다(맵을 늘 바꿔 두는 모드와 반대).
+    private readonly HashSet<string> _swapped = new(StringComparer.OrdinalIgnoreCase);
+    public bool IsSwapped(string id) => _swapped.Contains(id);
+
+    /// <summary>이 맵을 '원본이 걸린 채 시작하는 맵'으로 표시하고, 웹에 두 배치의 구역을 싣는다. variant를 모르면(null) 지금 구역을 같이 쓴다.</summary>
+    public void MarkSwapped(string id, LocationBase? variant)
+    {
+        _swapped.Add(id);
+        for (var i = 0; i < _meta.Count; i++)
+        {
+            var m = _meta[i];
+            if (!string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) continue;
+            var v = variant == null ? null : Compute(m.Id, variant, _pmcConfig).Info;
+            _meta[i] = m with
+            {
+                HasVariant = true, OriginalFirst = true,
+                OriginalPmcZones = m.PmcZones, OriginalScavZones = m.ScavZones, OriginalExtraZones = m.ExtraZones, OriginalLairZones = m.LairZones,
+                PmcZones = v?.PmcZones ?? m.PmcZones, ScavZones = v?.ScavZones ?? m.ScavZones,
+                ExtraZones = v == null ? m.ExtraZones : v.ExtraZones, LairZones = v == null ? m.LairZones : v.LairZones
+            };
+        }
+    }
+
+    /// <summary>걸린 Base가 변형 배치인지(변형이 있는 맵에서만 묻는다).</summary>
+    public bool IsVariantBase(string id, LocationBase? current) =>
+        current is not null && _loaded.TryGetValue(id, out var b)
+        && (_swapped.Contains(id) ? !ReferenceEquals(b, current) || AutomaticVariants.Contains(id) : ReferenceEquals(b, current));
+
+    // 0.6 맵 변형: 서버 시작 때 걸려 있던 Base 참조(맵을 늘 바꿔 두는 모드가 있으면 변형 쪽)와, Base 객체별로 다시 계산한 맵 정보.
     private readonly Dictionary<string, LocationBase> _loaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<LocationBase, MapInfo> _byBase = new();
     private PmcConfig? _pmcConfig;
 
-    /// <summary>서버 시작 때 이 맵에 걸려 있던 Base와 같은 객체인지(MapVariants가 원본을 고르면 다른 객체가 걸린다).</summary>
+    /// <summary>서버 시작 때 이 맵에 걸려 있던 Base와 같은 객체인지(판을 바꿔 끼우는 모드가 다른 판을 고르면 다른 객체가 걸린다).</summary>
     public bool IsLoadedBase(string id, LocationBase? current) =>
         current is not null && _loaded.TryGetValue(id, out var b) && ReferenceEquals(b, current);
 
@@ -168,11 +197,11 @@ public sealed class MapCatalog
     internal static (MapInfo Info, int BasePmc, int BaseScav, int RaidSec, string[] PmcZones, string[] ScavZones) Compute(string id, LocationBase b, PmcConfig? pmcConfig)
     {
         {
-            var custom = pmcConfig != null && pmcConfig.CustomPmcWaves.TryGetValue(id, out var cw) ? cw : [];
-            var pmcEntries = (pmcConfig is { RemoveExistingPmcWaves: true } && custom.Count > 0 ? custom : (b.BossLocationSpawn ?? []).Where(IsPmc).Concat(custom)).ToList();
+            // 5.0: SPT 서버의 사용자 지정 PMC 웨이브(PmcConfig.CustomPmcWaves·RemoveExistingPmcWaves)가 없어졌다 → 맵의 PMC 항목만.
+            var pmcEntries = (b.BossLocationSpawn ?? []).Where(IsPmc).ToList();
             var basePmc = (int)Math.Round(pmcEntries.Sum(e => (e.BossChance ?? 100) / 100 * (1 + AvgEscort(e.BossEscortAmount))));
             var assault = (b.Waves ?? []).Where(w => w.WildSpawnType == WildSpawnType.assault).ToList();
-            var baseScav = (int)Math.Round(assault.Sum(w => ((w.SlotsMin ?? 0) + (w.SlotsMax ?? 0)) / 2.0));
+            var baseScav = (int)Math.Round(assault.Sum(w => (w.SlotsMin + w.SlotsMax) / 2.0));
             // 웹에 보이는 PMC 구역 = 봇 PMC 지점(BotPmc)이 있는 구역. 바닐라 항목의 구역 묶음에는 PMC 지점이 없는 구역이
             // 섞여 있다(세관 12개 중 6개: 웨이드·기숙사·주유소 등) — 그런 구역을 하나 고르면 그 분대는 영원히 대기한다(kb 2.62).
             var pmcPointZones = (b.SpawnPointParams ?? [])
@@ -181,7 +210,7 @@ public sealed class MapCatalog
             var pmcZones = pmcPointZones.Length > 0 ? pmcPointZones : Split(pmcEntries.Select(e => e.BossZone));
             if (pmcZones.Length == 0) pmcZones = Split([b.OpenZones]);
             var scavZones = ScavZonesOf(b, Split(assault.Select(w => w.SpawnPoints)));
-            var raidSec = (int)Math.Round((b.EscapeTimeLimit ?? 40) * 60);
+            var raidSec = (int)Math.Round(b.EscapeTimeLimit * 60);
             // 바닐라 스캐브 웨이브는 대부분 "시작 때 한 번"이라 DB 합계가 실제 인원보다 훨씬 작다.
             // 맵별 기준 인원(웹 목업과 같은 값, 40분당)을 최소값으로 쓴다. BaseScav는 DB 레이드 길이 기준으로 맞춘다.
             var (refPmc, refScav40) = Reference.TryGetValue(id, out var rf) ? rf : (8, 16);
@@ -228,8 +257,8 @@ public sealed class MapCatalog
     }
 
     /// <summary>
-    /// 1.2.2: 웹 PMC·스캐브 목록 밖이지만 클라 스캐브 보충(ScavDirector)이 고르는 구역 = 지점이 있는 저격 아닌 구역 − PMC − 스캐브.
-    /// 스캐브 웨이브에 없는 구역이라 바닐라 스캐브는 안 나오는 자리다(인터체인지 ZoneOLIPark, 해안선 ZoneGreenHouses, 리저브 ZoneSubCommand 등).
+    /// 2.0.0: 웹 PMC·스캐브 목록 밖이지만 클라 스캐브 보충(ScavDirector)이 고르는 구역 = 지점이 있는 저격 아닌 구역 − PMC − 스캐브.
+    /// 스캐브 웨이브에 없는 구역이라 바닐라 스캐브는 안 나오는 자리다(5.0 인터체인지 ZoneTagilla·ZoneBearCamp, 해안선 ZoneGateTower 등).
     /// 웹에 보여야 끄거나 비중을 바꿀 수 있다(12-09 전수조사).
     /// </summary>
     internal static string[] ExtraZonesOf(LocationBase b, string[] pmc, string[] scav)
@@ -241,7 +270,7 @@ public sealed class MapCatalog
             .Select(z => z!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
     }
 
-    /// <summary>1.2.2: 숨은 구역 중 보스·경비 항목(PMC 아닌 BossLocationSpawn)이 쓰는 구역 = 보스 소굴. 스캐브 보충은 기본으로 끈다.</summary>
+    /// <summary>2.0.0: 숨은 구역 중 보스·경비 항목(PMC 아닌 BossLocationSpawn)이 쓰는 구역 = 보스 소굴. 스캐브 보충은 기본으로 끈다.</summary>
     internal static string[] LairZonesOf(LocationBase b, string[] extra)
     {
         if (extra.Length == 0) return [];
@@ -267,8 +296,8 @@ public sealed class MapCatalog
     }
 
     /// <summary>
-    /// 1.3.0: 원래 항목이 없는 보스·특수 봇·팩션을 새로 넣을 구역 = 보스(Boss) 분류 스폰 지점이 있는 구역만. 게임은 보스형 항목을
-    /// Boss 지점에서만 내보내고, 없으면 오류를 남기고 아무 지점에서나 내보낸다(세관 주유소·해안선 버스 정류장 등). 남는 게 없으면 원래 목록.
+    /// 2.0.0: 보스형 항목(팩션 대체 구역·스커지)에 쓸 구역 = 보스(Boss) 분류 스폰 지점이 있는 구역만. 게임은 보스형 항목을
+    /// Boss 지점에서만 내보내고, 없으면 오류를 남기고 아무 지점에서나 내보낸다(등대 Zone_LongRoad 등). 남는 게 없으면 원래 목록.
     /// </summary>
     internal static string[] BossCapable(LocationBase b, string[] zones)
     {
@@ -278,7 +307,7 @@ public sealed class MapCatalog
         return keep.Length > 0 ? keep : zones;
     }
 
-    /// <summary>1.3.0: Boss 분류 스폰 지점이 있는 구역 이름. 맵에 스폰 지점 자료가 없으면 null(판단 못 함 — 거르지 않는다).</summary>
+    /// <summary>2.0.0: Boss 분류 스폰 지점이 있는 구역 이름. 맵에 스폰 지점 자료가 없으면 null(판단 못 함 — 거르지 않는다).</summary>
     internal static HashSet<string>? BossPointZones(LocationBase b)
     {
         if (b.SpawnPointParams is not { } sp || !sp.Any()) return null;

@@ -96,8 +96,8 @@ namespace Gravity.Shared
         /// <summary>
         /// "가장 먼 지점" 대체(ProtectFallback)를 막을지 판정 — 호출하는 쪽이 맵 전체 후보로 부른다.
         /// 사람에게서 시작 보호 반경(radius) 이상 떨어지고, 다른 분대가 예약한 지점과 완화 예약 거리(reserveDist) 이상 떨어진 후보가 하나라도 있으면 true.
-        /// 1.2.2(12-08): 전에는 예약을 보지 않았다 → 공장에서 반경 밖 지점이 하나뿐이고 첫 시작 분대가 그 자리를 잡으면,
-        /// 둘째 분대는 "반경 밖 지점이 아직 있다"며 대체를 못 쓰고 고를 곳도 없어 대기열로 가 시작 PMC가 1/2이 됐다.
+        /// 2.0.0(12-08): 전에는 예약을 보지 않았다 → 공장에서 반경 밖 지점이 하나뿐이고 첫 시작 분대가 그 자리를 잡으면,
+        /// 둘째 분대는 "반경 밖 지점이 아직 있다"며 대체를 못 쓰고 고를 곳도 없어 대기열로 가 시작 PMC가 1/2이 됐다(4.1·5.0 공용).
         /// </summary>
         public static bool AnyFreeOutsideProtect(IEnumerable<Candidate> cands, IReadOnlyList<Actor> actors,
             IReadOnlyList<Vec3> reserved, double radius, double reserveDist, bool playerOnly = false)

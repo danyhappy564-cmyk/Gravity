@@ -19,14 +19,20 @@ public static class FactionRaid
     // 모드가 등록한 봇 종류(이름과 번호). 클라는 역할 이름이 번호로 보일 수도 있어 둘 다 보낸다.
     internal static readonly string[] RuafRoles =
         ["ruafRifleman", "ruafRiflemanSenior", "ruafAutorifleman", "ruafGrenadier", "ruafMarksman", "ruafMachinegunner", "remnantRifleman",
-         "848400", "848401", "848402", "848403", "848404", "848405", "848406"];
+         "848400", "848401", "848402", "848403", "848404", "848405", "848406",
+         // 게임 기본 러시아군(2.0.0 기본 팩션)
+         NativeRuaf, NativeRuafSniper];
     /// <summary>1.1.3 UNTAR 봇 종류(프리패치 번호 1170~1173: 소총수·분대장·저격수·장교).</summary>
     internal static readonly string[] UntarRoles =
-        ["followeruntar", "bossuntarlead", "followeruntarmarksman", "bossuntarofficer", "1170", "1171", "1172", "1173"];
+        ["followeruntar", "bossuntarlead", "followeruntarmarksman", "bossuntarofficer", "1170", "1171", "1172", "1173",
+         // 게임 기본 UN 평화유지군(2.0.0 기본 팩션)
+         NativeUntar];
     internal const string UntarLead = "bossuntarlead", UntarOfficer = "bossuntarofficer", UntarFollower = "followeruntar";
     internal static readonly string[] BlackDivRoles =
         ["blackDivLead", "blackDivAssault", "blackDivBreacher", "blackDivSupport", "bossWedge", "blackDivIb",
-         "848420", "848421", "848422", "848423", "848424", "848426"];
+         "848420", "848421", "848422", "848423", "848424", "848426",
+         // 게임 기본 블랙 디비전·웨지 역할
+         "pmcBotBlackDiv", "blackDivision", "bossBullyBlackDiv", "followerBullyBlackDiv", "bossWedgeLab", "followerWedgeLab"];
 
     /// <summary>
     /// 클라가 맵 상한을 셀 때 뺄 봇 역할(판정 41): "Gravity가 관리"이고 "PMC 동시 상한을 같이 씀"이 꺼진 팩션.
@@ -35,20 +41,73 @@ public static class FactionRaid
     public static List<string>? CapExcludeRoles(GravityConfig cfg, bool ruafInstalled, bool blackDivInstalled, bool untarInstalled = false)
     {
         var l = new List<string>();
-        if (ruafInstalled && cfg.Ruaf is { Managed: true, ShareCap: false }) l.AddRange(RuafRoles);
-        if (untarInstalled && cfg.Untar is { Managed: true, ShareCap: false }) l.AddRange(UntarRoles);
-        if (blackDivInstalled && cfg.BlackDiv is { Managed: true, ShareCap: false }) l.AddRange(BlackDivRoles);
+        // 2.0.0: 모드가 없으면 기본 팩션 스위치(Native)가 "관리"를 대신한다.
+        if (cfg.Ruaf is { ShareCap: false } r && (ruafInstalled ? r.Managed : r.Native)) l.AddRange(RuafRoles);
+        if (cfg.Untar is { ShareCap: false } u && (untarInstalled ? u.Managed : u.Native)) l.AddRange(UntarRoles);
+        if (cfg.BlackDiv is { ShareCap: false } b && (blackDivInstalled ? b.Managed : b.Native)) l.AddRange(BlackDivRoles);
         return l.Count == 0 ? null : l;
     }
 
-    /// <summary>상한 표의 "팩션" 종류로 셀 역할(설치된 팩션 모드, 관리 여부와 상관없이, 1.0).</summary>
-    public static HashSet<string> FactionRoleSet(bool ruafInstalled, bool blackDivInstalled, bool untarInstalled = false)
+    /// <summary>
+    /// 상한 표의 "팩션" 종류로 셀 역할(설치된 팩션 모드, 관리 여부와 상관없이, 1.0).
+    /// 2.0.0: 모드가 없어도 기본 팩션 스위치가 켜져 있으면(cfg) 그 팩션을 센다.
+    /// </summary>
+    public static HashSet<string> FactionRoleSet(bool ruafInstalled, bool blackDivInstalled, bool untarInstalled = false, GravityConfig? cfg = null)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (ruafInstalled) set.UnionWith(RuafRoles);
-        if (untarInstalled) set.UnionWith(UntarRoles);
-        if (blackDivInstalled) set.UnionWith(BlackDivRoles);
+        if (ruafInstalled || cfg?.Ruaf?.Native == true) set.UnionWith(RuafRoles);
+        if (untarInstalled || cfg?.Untar?.Native == true) set.UnionWith(UntarRoles);
+        if (blackDivInstalled || cfg?.BlackDiv?.Native == true) set.UnionWith(BlackDivRoles);
         return set;
+    }
+
+    // ---------------- 2.0.0 기본 팩션(게임에 들어 있는 봇) ----------------
+
+    internal const string NativeRuaf = "vsRF", NativeRuafSniper = "vsRFSniper", NativeUntar = "peacemaker";
+
+    /// <summary>설정에 맵 값이 없을 때 켜지는 맵. 웹 FACTIONS[].maps(웹이 처음 저장하는 값)와 같다.</summary>
+    internal static readonly HashSet<string> NativeRuafMaps = ["woods", "bigmap", "interchange", "shoreline", "tarkovstreets", "lighthouse"];
+    internal static readonly HashSet<string> NativeUntarMaps = ["woods", "bigmap", "interchange", "shoreline", "tarkovstreets"];
+    internal static readonly HashSet<string> NativeBlackDivMaps = ["bigmap", "tarkovstreets", "shoreline", "lighthouse", "factory4_day", "factory4_night", "interchange", "sandbox_high", "rezervbase", "labyrinth"];
+
+    /// <summary>블랙 디비전 무리에 넣을 역할: 모드판과 게임 기본판.</summary>
+    internal sealed record BdRoles(string Hunt, string Wedge, string WedgeEscort, string Gate);
+    internal static readonly BdRoles ModBd = new(BdAssault, BdWedge, BdGuard, BdAssault);
+    internal static readonly BdRoles NativeBd = new("blackDivision", "bossWedgeLab", "followerWedgeLab", "pmcBotBlackDiv");
+
+    /// <summary>Gravity가 넣은 기본 팩션 항목(다시 만들기 전에 지운다).</summary>
+    internal static bool IsNativeRuaf(BossLocationSpawn e) => e.SptId == "gravity" && e.BossName is NativeRuaf or NativeRuafSniper;
+    internal static bool IsNativeUntar(BossLocationSpawn e) => e.SptId == "gravity" && e.BossName == NativeUntar;
+
+    /// <summary>기본 러시아군 무리: vsRF 대장 + 3명마다 저격수(vsRFSniper) 1명 + 나머지 vsRF. 모양은 터미널 원본처럼 Supports.</summary>
+    internal static BossLocationSpawn NativeRuafGroup(int size, double chance, string zone, double time, bool ignoreCap)
+    {
+        size = Math.Max(1, size);
+        var snipers = size / 3;
+        var riflemen = Math.Max(0, size - 1 - snipers);
+        var supports = new List<BossSupport>();
+        if (snipers > 0) supports.Add(Support(NativeRuafSniper, snipers));
+        supports.Add(Support(NativeRuaf, riflemen));
+        return new BossLocationSpawn
+        {
+            BossName = NativeRuaf, BossChance = chance, BossDifficulty = "normal", BossEscortDifficulty = "normal",
+            BossEscortType = NativeRuaf, BossEscortAmount = (size - 1).ToString(), BossZone = zone, Time = time,
+            IsBossPlayer = false, IsRandomTimeSpawn = false, ForceSpawn = false, IgnoreMaxBots = ignoreCap,
+            TriggerId = "", TriggerName = "", Delay = 0, Supports = supports, SpawnMode = Modes, SptId = "gravity"
+        };
+    }
+
+    /// <summary>기본 평화유지군 무리: peacemaker만(4.1 해안선 원본과 같은 모양).</summary>
+    internal static BossLocationSpawn NativeUntarGroup(int size, double chance, string zone, double time, bool ignoreCap)
+    {
+        size = Math.Max(1, size);
+        return new BossLocationSpawn
+        {
+            BossName = NativeUntar, BossChance = chance, BossDifficulty = "normal", BossEscortDifficulty = "normal",
+            BossEscortType = NativeUntar, BossEscortAmount = (size - 1).ToString(), BossZone = zone, Time = time,
+            IsBossPlayer = false, IsRandomTimeSpawn = false, ForceSpawn = false, IgnoreMaxBots = ignoreCap,
+            TriggerId = "", TriggerName = "", Delay = 0, Supports = null!, SpawnMode = Modes, SptId = "gravity"
+        };
     }
 
     public static bool IsRuaf(BossLocationSpawn e) => e.BossName?.StartsWith("ruaf", StringComparison.OrdinalIgnoreCase) == true;
@@ -74,10 +133,12 @@ public static class FactionRaid
         var notes = new List<string>();
         var rnd = new Random(seed ^ 0xFAC7);
         var list = loc.BossLocationSpawn.ToList();
-        if (ruafInstalled && cfg.Ruaf is { Managed: true } r) notes.Add(ApplyRuaf(list, r, mapId, rnd, raidSec, data, fallbackZones));
+        // 2.0.0: 모드가 있으면 "Gravity가 관리"(Managed), 없으면 기본 팩션 스위치(Native)로 게임 기본 봇을 넣는다.
+        if (cfg.Ruaf is { } r && (ruafInstalled ? r.Managed : r.Native)) notes.Add(ApplyRuaf(list, r, mapId, rnd, raidSec, data, fallbackZones, !ruafInstalled));
         // 1.1.3: UNTAR는 따로 굴린다(RUAF·BlackDiv 판과 같은 난수 순서를 지키려고 다른 시드).
-        if (untarInstalled && cfg.Untar is { Managed: true } u) notes.Add(ApplyUntar(list, u, mapId, new Random(seed ^ 0x47A2), raidSec, data, fallbackZones));
-        if (blackDivInstalled && cfg.BlackDiv is { Managed: true } b) notes.Add(ApplyBlackDiv(list, b, mapId, rnd, raidSec, data));
+        if (cfg.Untar is { } u && (untarInstalled ? u.Managed : u.Native)) notes.Add(ApplyUntar(list, u, mapId, new Random(seed ^ 0x47A2), raidSec, data, fallbackZones, !untarInstalled));
+        if (cfg.BlackDiv is { } b && (blackDivInstalled ? b.Managed : b.Native))
+            notes.Add(ApplyBlackDiv(list, b, mapId, rnd, raidSec, data, blackDivInstalled ? ModBd : NativeBd, blackDivInstalled ? null : fallbackZones));
         if (notes.Count == 0) return null;
         loc.BossLocationSpawn = list;
         return string.Join(" / ", notes);
@@ -121,13 +182,17 @@ public static class FactionRaid
     // ---------------- RUAF ----------------
 
     private static string ApplyRuaf(List<BossLocationSpawn> list, FactionSettings r, string mapId, Random rnd, int raidSec,
-        FactionData data, string[] fallbackZones)
+        FactionData data, string[] fallbackZones, bool native = false)
     {
-        data.Ruaf.TryGetValue(mapId, out var md);
-        var existing = list.Where(IsRuaf).ToList();
-        list.RemoveAll(IsRuaf);
-        if (!MapOn(r.Maps, mapId, md != null))
+        RuafMap? md = null;
+        if (!native) data.Ruaf.TryGetValue(mapId, out md);
+        Predicate<BossLocationSpawn> mine = native ? IsNativeRuaf : IsRuaf;
+        var existing = list.Where(e => mine(e)).ToList();
+        list.RemoveAll(mine);
+        var tag = native ? L.T("러시아군", "Russian army") : "RUAF";
+        if (!MapOn(r.Maps, mapId, native ? NativeRuafMaps.Contains(mapId) : md != null))
         {
+            if (native) return L.T($"{tag}: 이 맵 끔", $"{tag}: off on this map");
             var others = list.RemoveAll(IsRuafOtherHunt);
             return existing.Count + others > 0 ? L.T($"RUAF: 이 맵 끔(항목 {existing.Count + others}개 지움)", $"RUAF: off on this map (removed {existing.Count + others} entries)") : L.T("RUAF: 이 맵 끔", "RUAF: off on this map");
         }
@@ -148,7 +213,8 @@ public static class FactionRaid
                 var hi = (int)Math.Min(r.Patrol.TMax * 60, tMax);
                 // 1.0.6: 곡선이 있으면 창을 3등분한 가중치로(없으면 1.0.5와 같은 난수 순서).
                 var t = r.Style == "start" ? -1 : r.Patrol.Curve is { } cv ? CurveSec(rnd, Math.Max(1, lo), hi, cv) : Between(rnd, Math.Max(1, lo), hi);
-                list.Add(RuafGroup(Between(rnd, r.Patrol.Min, r.Patrol.Max), r.Patrol.Chance, bag.Next(), t, rnd, ignoreCap));
+                var size = Between(rnd, r.Patrol.Min, r.Patrol.Max);
+                list.Add(native ? NativeRuafGroup(size, r.Patrol.Chance, bag.Next(), t, ignoreCap) : RuafGroup(size, r.Patrol.Chance, bag.Next(), t, rnd, ignoreCap));
                 patrols++;
             }
         }
@@ -161,18 +227,19 @@ public static class FactionRaid
                 checkpoints++;
             }
         }
-        if (r.Hunt.On && r.Hunt.Chance > 0)
+        if (r.Hunt.On && r.Hunt.Chance > 0 && (md?.HuntZones is { Length: > 0 } || patrolZones.Length > 0))
         {
             var zones = md?.HuntZones is { Length: > 0 } hz ? hz : string.Join(",", patrolZones);
             var t = r.Style == "start" ? -1 : Math.Max(1, (int)Math.Round(raidSec * (0.1 + rnd.NextDouble() * 0.8)));
-            list.Add(RuafGroup(Between(rnd, r.Hunt.Min, r.Hunt.Max), r.Hunt.Chance, zones, t, rnd, ignoreCap) with
+            var size = Between(rnd, r.Hunt.Min, r.Hunt.Max);
+            list.Add((native ? NativeRuafGroup(size, r.Hunt.Chance, zones, t, ignoreCap) : RuafGroup(size, r.Hunt.Chance, zones, t, rnd, ignoreCap)) with
             {
                 TriggerId = "hunt", ForceSpawn = true
             });
             hunts++;
         }
-        return L.T($"RUAF: 순찰 {patrols}·검문소 {checkpoints}·사냥조 {hunts}", $"RUAF: patrols {patrols} · checkpoints {checkpoints} · hunters {hunts}")
-            + (r.Checkpoint.On && md is not { CheckpointZones.Length: > 0 } ? L.T("(검문소 좌표 없는 맵)", " (no checkpoint coordinates on this map)") : "");
+        return L.T($"{tag}: 순찰 {patrols}·검문소 {checkpoints}·사냥조 {hunts}", $"{tag}: patrols {patrols} · checkpoints {checkpoints} · hunters {hunts}")
+            + (native ? "" : r.Checkpoint.On && md is not { CheckpointZones.Length: > 0 } ? L.T("(검문소 좌표 없는 맵)", " (no checkpoint coordinates on this map)") : "");
     }
 
     /// <summary>RUAF 무리: 선임 소총수 1명 + 3명마다 전문병 1명 + 나머지 소총수. 항목 모양은 RUAF 모드와 같게(Supports).</summary>
@@ -206,18 +273,20 @@ public static class FactionRaid
     /// 사냥조는 UNTAR처럼 바닐라 레이더 사냥조 자리에 레이더 무리(TriggerId "hunt", ForceSpawn).
     /// </summary>
     internal static string ApplyUntar(List<BossLocationSpawn> list, FactionSettings u, string mapId, Random rnd, int raidSec,
-        FactionData data, string[] fallbackZones)
+        FactionData data, string[] fallbackZones, bool native = false)
     {
         UntarMap? md = null;
-        data.Untar?.Maps.TryGetValue(mapId, out md);
-        var existing = list.Where(IsUntar).ToList();
-        list.RemoveAll(IsUntar);
+        if (!native) data.Untar?.Maps.TryGetValue(mapId, out md);
+        Predicate<BossLocationSpawn> mine = native ? IsNativeUntar : IsUntar;
+        var existing = list.Where(e => mine(e)).ToList();
+        list.RemoveAll(mine);
+        var tag = native ? L.T("평화유지군", "Peacekeepers") : "UNTAR";
         // UNTAR 사냥조는 UNTAR가 그 맵에 레이더 사냥을 둔 경우만 UNTAR 것이다 — 그 맵만 지운다.
         var hadHunt = md?.HuntZones != null ? list.RemoveAll(IsUntarHunt) : 0;
-        if (!MapOn(u.Maps, mapId, md != null))
-            return existing.Count + hadHunt > 0
+        if (!MapOn(u.Maps, mapId, native ? NativeUntarMaps.Contains(mapId) : md != null))
+            return existing.Count + hadHunt > 0 && !native
                 ? L.T($"UNTAR: 이 맵 끔(항목 {existing.Count + hadHunt}개 지움)", $"UNTAR: off on this map (removed {existing.Count + hadHunt} entries)")
-                : L.T("UNTAR: 이 맵 끔", "UNTAR: off on this map");
+                : L.T($"{tag}: 이 맵 끔", $"{tag}: off on this map");
 
         var rules = data.Untar ?? new UntarConfig(new Dictionary<string, UntarMap>(), UntarSquadRule.PatrolDefault, UntarSquadRule.CheckpointDefault);
         var patrolZones = md is { PatrolZones.Length: > 0 } ? md.PatrolZones
@@ -235,7 +304,8 @@ public static class FactionRaid
                 var lo = (int)Math.Min(u.Patrol.TMin * 60, tMax);
                 var hi = (int)Math.Min(u.Patrol.TMax * 60, tMax);
                 var t = u.Style == "start" ? -1 : u.Patrol.Curve is { } cv ? CurveSec(rnd, Math.Max(1, lo), hi, cv) : Between(rnd, Math.Max(1, lo), hi);
-                list.Add(UntarGroup(Between(rnd, u.Patrol.Min, u.Patrol.Max), u.Patrol.Chance, bag.Next(), t, rnd, ignoreCap, rules.Patrol));
+                var size = Between(rnd, u.Patrol.Min, u.Patrol.Max);
+                list.Add(native ? NativeUntarGroup(size, u.Patrol.Chance, bag.Next(), t, ignoreCap) : UntarGroup(size, u.Patrol.Chance, bag.Next(), t, rnd, ignoreCap, rules.Patrol));
                 patrols++;
             }
         }
@@ -261,8 +331,8 @@ public static class FactionRaid
             });
             hunts++;
         }
-        return L.T($"UNTAR: 순찰 {patrols}·검문소 {checkpoints}·사냥조 {hunts}", $"UNTAR: patrols {patrols} · checkpoints {checkpoints} · hunters {hunts}")
-            + (u.Checkpoint.On && md is not { CheckpointZones.Length: > 0 } ? L.T("(검문소 구역 없는 맵)", " (no checkpoint zones on this map)") : "");
+        return L.T($"{tag}: 순찰 {patrols}·검문소 {checkpoints}·사냥조 {hunts}", $"{tag}: patrols {patrols} · checkpoints {checkpoints} · hunters {hunts}")
+            + (native ? "" : u.Checkpoint.On && md is not { CheckpointZones.Length: > 0 } ? L.T("(검문소 구역 없는 맵)", " (no checkpoint zones on this map)") : "");
     }
 
     /// <summary>UNTAR 무리: 크기가 넘으면 규칙 확률로 장교 분대장·두 번째 분대장, 나머지는 소총수(UNTAR GeneratePatrol과 같은 모양).</summary>
@@ -286,21 +356,27 @@ public static class FactionRaid
 
     // ---------------- BlackDiv ----------------
 
-    private static string ApplyBlackDiv(List<BossLocationSpawn> list, BlackDivSettings b, string mapId, Random rnd, int raidSec, FactionData data)
+    /// <param name="roles">넣을 역할(모드판 ModBd, 게임 기본판 NativeBd).</param>
+    /// <param name="nativeZones">게임 기본판의 사냥조 구역(맵 PMC 구역). 모드판은 null — 모드 클라가 자리를 정한다(구역 빈 값).</param>
+    private static string ApplyBlackDiv(List<BossLocationSpawn> list, BlackDivSettings b, string mapId, Random rnd, int raidSec, FactionData data,
+        BdRoles roles, string[]? nativeZones)
     {
         var parts = new List<string>();
         var ignoreCap = !b.ShareCap;
+        var native = nativeZones != null;
 
         // 사냥조(맵마다 하나)
-        list.RemoveAll(e => IsBlackDiv(e) && e.TriggerId == "hunt" && !e.BossName!.Equals(BdWedge, StringComparison.OrdinalIgnoreCase));
-        if (MapOn(b.Maps, mapId, data.BlackDivMaps.Contains(mapId)) && b.Chance > 0)
+        list.RemoveAll(e => IsBlackDiv(e) && e.TriggerId == "hunt" && !e.BossName!.Contains("Wedge", StringComparison.OrdinalIgnoreCase));
+        if (MapOn(b.Maps, mapId, native ? NativeBlackDivMaps.Contains(mapId) : data.BlackDivMaps.Contains(mapId)) && b.Chance > 0
+            && !(native && nativeZones!.Length == 0))
         {
             var frac = (b.TMin + rnd.NextDouble() * (b.TMax - b.TMin)) / 100.0;
             var size = Between(rnd, b.HuntMin, b.HuntMax);
             list.Add(new BossLocationSpawn
             {
-                BossName = BdAssault, BossEscortType = BdAssault, BossChance = b.Chance, BossEscortAmount = (size - 1).ToString(),
-                BossDifficulty = "normal", BossEscortDifficulty = "normal", BossZone = "", Time = b.Style == "start" ? -1 : Math.Max(1, Math.Round(raidSec * frac)),
+                BossName = roles.Hunt, BossEscortType = roles.Hunt, BossChance = b.Chance, BossEscortAmount = (size - 1).ToString(),
+                BossDifficulty = "normal", BossEscortDifficulty = "normal", BossZone = native ? string.Join(",", nativeZones!) : "",
+                Time = b.Style == "start" ? -1 : Math.Max(1, Math.Round(raidSec * frac)),
                 IsBossPlayer = false, IsRandomTimeSpawn = false, ForceSpawn = true, IgnoreMaxBots = ignoreCap,
                 TriggerId = "hunt", TriggerName = "", Delay = 0, Supports = null!, SpawnMode = Modes, SptId = "gravity"
             });
@@ -308,24 +384,24 @@ public static class FactionRaid
         }
         else parts.Add(L.T("사냥조 없음", "no hunters"));
 
-        if (mapId == "laboratory") parts.Add(ApplyLab(list, b, rnd, data, ignoreCap));
-        return "BlackDiv: " + string.Join(", ", parts);
+        if (mapId == "laboratory") parts.Add(ApplyLab(list, b, rnd, data, ignoreCap, roles));
+        return (native ? L.T("블랙 디비전(게임 기본): ", "Black Division (game): ") : "BlackDiv: ") + string.Join(", ", parts);
     }
 
-    private static string ApplyLab(List<BossLocationSpawn> list, BlackDivSettings b, Random rnd, FactionData data, bool ignoreCap)
+    private static string ApplyLab(List<BossLocationSpawn> list, BlackDivSettings b, Random rnd, FactionData data, bool ignoreCap, BdRoles roles)
     {
         var blackout = b.BlackoutLink == "always" ? null : data.BlackoutNow();
         var allowed = !(b.BlackoutLink == "only" && blackout == false);
         var mult = b.BlackoutLink == "boost" && blackout == true ? b.BlackoutMult : 1;
-        var link = blackout == null ? "" : blackout.Value ? L.T("(정전 판", " (blackout raid") + (mult > 1 ? $" ×{mult:0.#}" : "") + ")" : L.T("(정전 아님)", " (no blackout)");
+        var link = blackout == null ? "" : blackout.Value ? L.T("(블랙아웃 판", " (blackout raid") + (mult > 1 ? $" ×{mult:0.#}" : "") + ")" : L.T("(블랙아웃 아님)", " (no blackout)");
 
         // 웨지 무리
         var wedgeChance = Math.Min(100, b.WedgeChance * mult);
-        var wedge = list.FindIndex(e => e.BossName?.Equals(BdWedge, StringComparison.OrdinalIgnoreCase) == true);
+        var wedge = list.FindIndex(e => e.BossName?.Equals(roles.Wedge, StringComparison.OrdinalIgnoreCase) == true);
         string wedgeNote;
         if (!b.Wedge || !allowed || wedgeChance <= 0)
         {
-            list.RemoveAll(e => e.BossName?.Equals(BdWedge, StringComparison.OrdinalIgnoreCase) == true);
+            list.RemoveAll(e => e.BossName?.Equals(roles.Wedge, StringComparison.OrdinalIgnoreCase) == true);
             wedgeNote = L.T("웨지 없음", "no Wedge");
         }
         else
@@ -333,7 +409,7 @@ public static class FactionRaid
             if (wedge >= 0) list[wedge] = list[wedge] with { BossChance = wedgeChance, IgnoreMaxBots = ignoreCap };
             else list.Add(new BossLocationSpawn
             {
-                BossName = BdWedge, BossEscortType = BdGuard, BossChance = wedgeChance, BossEscortAmount = RaidSpawnApplier.Range(b.HuntMin - 1, b.HuntMax - 1),
+                BossName = roles.Wedge, BossEscortType = roles.WedgeEscort, BossChance = wedgeChance, BossEscortAmount = RaidSpawnApplier.Range(b.HuntMin - 1, b.HuntMax - 1),
                 BossDifficulty = "normal", BossEscortDifficulty = "normal", BossZone = "BotZoneFloor2,BotZoneFloor1,BotZoneBasement", Time = -1,
                 IsBossPlayer = false, IsRandomTimeSpawn = false, ForceSpawn = true, IgnoreMaxBots = ignoreCap,
                 TriggerId = "hunt", TriggerName = "", Delay = 0, Supports = null!, SpawnMode = Modes, SptId = "gravity"
@@ -355,7 +431,7 @@ public static class FactionRaid
                 {
                     list.Add(v with
                     {
-                        BossName = BdAssault, BossEscortType = BdAssault, BossChance = 100, BossEscortAmount = RaidSpawnApplier.Range(b.HuntMin - 1, b.HuntMax - 1),
+                        BossName = roles.Gate, BossEscortType = roles.Gate, BossChance = 100, BossEscortAmount = RaidSpawnApplier.Range(b.HuntMin - 1, b.HuntMax - 1),
                         BossDifficulty = "normal", BossEscortDifficulty = "normal", ForceSpawn = true, IgnoreMaxBots = ignoreCap, Supports = null!, SptId = "gravity"
                     });
                     taken++;
@@ -364,6 +440,6 @@ public static class FactionRaid
             }
         }
         var gateNote = data.LabGateVanilla.Count == 0 ? L.T("게이트 원본 없음(그대로)", "no original gate entries (unchanged)") : L.T($"게이트 {taken}곳({gateChance:0}%)", $"gates {taken} ({gateChance:0}%)");
-        return L.T("연구소 ", "Labs ") + $"{wedgeNote}, {gateNote}{link}";
+        return L.T("랩 (연구소) ", "Labs ") + $"{wedgeNote}, {gateNote}{link}";
     }
 }

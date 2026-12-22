@@ -192,7 +192,7 @@ namespace Gravity.Client.Directors
         }
 
         /// <summary>
-        /// 스캐브 관리를 끈 맵(연구소 allowScavLab 꺼짐 등)이 무한 방식이면 PMC 차례만 돌린다(0.3). 스캐브는 바닐라 자동 스폰 그대로.
+        /// 스캐브 관리를 끈 맵(랩 (연구소) allowScavLab 꺼짐 등)이 무한 방식이면 PMC 차례만 돌린다(0.3). 스캐브는 바닐라 자동 스폰 그대로.
         /// 차례 간격 = inf.delay ± jitter, 차례마다 inf.pmcShare 확률로 보충 PMC 분대 하나. 맵 상한에 막히면 차례를 쓰지 않고 다음 틱에 다시.
         /// </summary>
         internal static void TickPmcOnly(RaidContext c, BotsController? bc)
@@ -444,7 +444,11 @@ namespace Gravity.Client.Directors
                 var wave = WaveFactory.Scav(zone.NameZone, d, false);
                 if (!c.TryReserveScav(bc, wave, 1)) break;
                 c.ScavWaves.Add(wave, wave);
+#if SPT5
+                Watch(c, wave, bc.ActivateBotsByWave(wave).AsManaged()); // IL2CPP Task → awaitable managed Task
+#else
                 Watch(c, wave, bc.ActivateBotsByWave(wave));
+#endif
                 done++;
             }
             st.ScavSpawned += done;

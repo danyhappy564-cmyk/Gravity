@@ -2,8 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Gravity.Shared;
+#if SPT5
+// SPT 5.0: the game's Newtonsoft is an IL2CPP interop assembly (takes Il2CppSystem.Object) → use System.Text.Json like Fika 5.0.
+using System.Text.Json;
+using System.Text.Json.Nodes;
+#else
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
+#endif
 using SPT.Common.Http;
 
 namespace Gravity.Client
@@ -58,6 +64,16 @@ namespace Gravity.Client
 
         /// <summary>속성 이름만 camelCase. 사전 키(구역 이름, pmcUSEC 등)는 그대로 둔다.
         /// 레코드는 매개변수 있는 public 생성자가 하나뿐이라 Newtonsoft가 그 생성자로 만든다(이름은 대소문자 무시로 맞춤).</summary>
+#if SPT5
+        // Same wire rules with System.Text.Json: camelCase properties, dictionary keys as-is (DictionaryKeyPolicy null),
+        // case-insensitive read, unknown members ignored and nulls written (both STJ defaults), records via their constructor.
+        internal static readonly JsonSerializerOptions Wire = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true,
+            NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
+        };
+#else
         internal static readonly JsonSerializerSettings Wire = new JsonSerializerSettings
         {
             ContractResolver = new DefaultContractResolver
@@ -67,6 +83,7 @@ namespace Gravity.Client
             MissingMemberHandling = MissingMemberHandling.Ignore,
             NullValueHandling = NullValueHandling.Include
         };
+#endif
 
         public static HelloResponse? Hello()
         {
@@ -107,7 +124,11 @@ namespace Gravity.Client
             catch (Exception ex) { Fail<object>("report", ex); }
         }
 
+#if SPT5
+        internal static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Wire);
+#else
         internal static string Serialize<T>(T value) => JsonConvert.SerializeObject(value, Wire);
+#endif
 
         /// <summary>1.1.7 #108: 이번 레이드 봇 야투경 유지 표시(봇 id → "d"·"n"·"dn"). 실패하면 null(빼지 않음).</summary>
         public static Dictionary<string, string>? NvgFlags()
@@ -116,20 +137,32 @@ namespace Gravity.Client
             {
                 var json = RequestHandler.PostJson(NvgPath, "{}");
                 if (string.IsNullOrWhiteSpace(json)) return null;
+#if SPT5
+                if (JsonNode.Parse(json)?["flags"] is not JsonObject o) return null;
+                var d = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var kv in o)
+                    if (kv.Value is JsonValue v && v.GetValueKind() == JsonValueKind.String) d[kv.Key] = v.GetValue<string>();
+                return d;
+#else
                 var o = Newtonsoft.Json.Linq.JObject.Parse(json)["flags"] as Newtonsoft.Json.Linq.JObject;
                 if (o == null) return null;
                 var d = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var kv in o) if (kv.Value?.Type == Newtonsoft.Json.Linq.JTokenType.String) d[kv.Key] = (string)kv.Value!;
                 return d;
+#endif
             }
             catch (Exception ex) { Log.InfoOnce("nvgflags", "야투경 표 받기 실패: " + ex.Message); return null; }
         }
 
+#if SPT5
+        internal static T? Deserialize<T>(string json) where T : class => JsonSerializer.Deserialize<T>(json, Wire);
+#else
         internal static T? Deserialize<T>(string json) where T : class => JsonConvert.DeserializeObject<T>(json, Wire);
+#endif
 
         private static string HelloBody() => Serialize(new HelloRequest(GravityVersion.Current, Plugin.AbpsPresent));
 
-        private static string RaidBody(string mapId) => JsonConvert.SerializeObject(new { mapId }, Wire);
+        private static string RaidBody(string mapId) => Serialize(new { mapId });
 
         private static HelloResponse? ParseHello(string json)
         {

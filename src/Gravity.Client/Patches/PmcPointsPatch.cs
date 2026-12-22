@@ -37,7 +37,7 @@ namespace Gravity.Client.Patches
                 var ctx = PmcTrySpawnPatch.ActiveFor(creationData);
                 if (ctx == null || filteredPoints == null || zone == null) return true;
                 var c = RaidContext.Current;
-                if (c == null || !ReferenceEquals(c, ctx.Raid)) return true;
+                if (c == null || !Cast.Same(c, ctx.Raid)) return true;
                 var profiles = creationData.Profiles;
                 if (profiles == null || profiles.Count == 0) return true;
                 var role = profiles[0]?.Info?.Settings?.Role;
@@ -67,7 +67,7 @@ namespace Gravity.Client.Patches
 
         /// <summary>맵 전체 후보 중 사람에게서 시작 보호 반경 이상 떨어진 지점이 하나라도 있는지. 없으면(공장처럼 작은 맵) 가장 먼 지점을 허용한다.
         /// 구역 하나가 아니라 맵 전체로 본다: 큰 맵에서 플레이어 가까운 구역이 보호에 다 걸려도 다른 구역으로 넘어가야 하므로.
-        /// 1.2.2: 다른 분대가 예약한 지점은 "쓸 수 있는 반경 밖 지점"으로 세지 않는다(PointPicker.AnyFreeOutsideProtect).</summary>
+        /// 2.0.0: 다른 분대가 예약한 지점은 "쓸 수 있는 반경 밖 지점"으로 세지 않는다(PointPicker.AnyFreeOutsideProtect).</summary>
         private static bool AnyOutsideProtect(RaidContext c, List<Actor> actors, List<Vec3> reserved, PickRules r, bool playerOnly = false)
         {
             double reserveDist = r.ReserveDist * r.RelaxFactor;
@@ -100,7 +100,7 @@ namespace Gravity.Client.Patches
             for (int i = 0; i < list.Count && i < 64; i++)
             {
                 var p = list[i];
-                if (p == null || ReferenceEquals(p.Wave, ctx.Wave) || p.PotentialSpawnPoint == null) continue;
+                if (p == null || Cast.Same(p.Wave, ctx.Wave) || p.PotentialSpawnPoint == null) continue;
                 if (c.InFlight.Add(p, PmcZones.V(p.PotentialSpawnPoint.Position), now, SquadRules.InFlightMaxSec, into)) n++;
             }
             return n;
@@ -111,7 +111,7 @@ namespace Gravity.Client.Patches
         {
             if (!c.PointById.TryGetValue(id, out var sp) || sp == null) return false;
             if (!sp.IsValid(now) || !sp.IsValid(data.Side)) return false;
-            filteredPoints.InsertRange(new List<ISpawnPoint> { sp });
+            filteredPoints.InsertRange(Il2CppPoints(new List<ISpawnPoint> { sp }));
             c.Reserved.Add((PmcZones.V(sp.Position), now + ReserveSec));
             return true;
         }
@@ -164,9 +164,17 @@ namespace Gravity.Client.Patches
                 pts.Add(sp);
                 if (seen.Add(r.Ids[i])) c.Reserved.Add((PmcZones.V(sp.Position), now + ReserveSec));
             }
-            filteredPoints.InsertRange(pts);
+            filteredPoints.InsertRange(Il2CppPoints(pts));
             return true;
         }
+
+#if SPT5
+        // IL2CPP: the game takes Il2CppSystem IEnumerable<T>; interop interfaces are not C# interfaces → copy + Cast.
+        private static Il2CppSystem.Collections.Generic.IEnumerable<ISpawnPoint> Il2CppPoints(List<ISpawnPoint> pts) =>
+            pts.ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.IEnumerable<ISpawnPoint>>();
+#else
+        private static List<ISpawnPoint> Il2CppPoints(List<ISpawnPoint> pts) => pts;
+#endif
     }
 
     /// <summary>

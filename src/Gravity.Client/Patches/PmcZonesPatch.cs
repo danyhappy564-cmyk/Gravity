@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -28,14 +28,18 @@ namespace Gravity.Client.Patches
             var spawner = bc?.BotSpawner;
             if (bc == null || spawner == null) return false;
 
-            var all = new List<ISpawnPoint>((spawner.BossSpawner?._spawnSystem as SpawnSystem)?._spawnPoints
+            var all = new List<ISpawnPoint>(Cast.As<SpawnSystem>(spawner.BossSpawner?._spawnSystem)?._spawnPoints
                 ?? (IEnumerable<ISpawnPoint>)SpawnPointsCollection.CreateFromScene());
             c.PointsBuilt = true;
             // 게임은 생성 지점의 CorePointId로 봇의 AI 이동망 시작점을 정한다(BotCreatorClient.CreateBot). 그 점이 없으면 시작점이 비어
             // 분대장 순찰 시작(BotPathFinderCorePoints.GoToPosition)에서 예외가 나고 분대원이 안 붙는다(1.0 점검: 그라운드 제로 시작 PMC 12명 중 3명).
             // 플레이어 전용 지점에 흔하다(공장·그라운드 제로는 전부). 그런 지점은 가장 가까운 시작점(MaxCoreDist m 안)을 이어 주고, 없으면 후보에서 뺀다.
             var holder = bc.CoversData?.AICorePointsHolder;
+#if SPT5
+            var cores = holder?.CorePoints?.ToManagedList(); // IL2CPP list → managed copy (read-only use below)
+#else
             var cores = holder?.CorePoints;
+#endif
             // 1.1.1: 실제 NavMesh로 길 없음·큰 길과 끊긴 지점을 먼저 가린다(INBOX #84·#85). 그런 지점은 아래 후보 어디에도 넣지 않는다.
             PointNav.Build(c, all, cores);
 
@@ -225,27 +229,58 @@ namespace Gravity.Client.Patches
     /// <summary>BossLocationSpawn.GetPossibleZones(allZones, marked) 뒤: Gravity 분대면 구역 순서를 가중치로 다시 섞는다.</summary>
     internal sealed class PmcZoneOrderPatch : ModulePatch
     {
+#if SPT5
+        // IL2CPP: 인자 = Il2CppReferenceArray<BotZone>, Il2Cpp List<BotZone>
+        protected override MethodBase GetTargetMethod() =>
+            typeof(BossLocationSpawn).GetMethod(nameof(BossLocationSpawn.GetPossibleZones), BindingFlags.Instance | BindingFlags.Public,
+                null, new[] { typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<BotZone>), typeof(Il2CppSystem.Collections.Generic.List<BotZone>) }, null)!;
+
+        [PatchPostfix]
+        private static void Postfix(BossLocationSpawn __instance, Il2CppSystem.Collections.Generic.List<BotZone> __result) => PmcZoneOrder.After5(__instance, __result);
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(BossLocationSpawn).GetMethod(nameof(BossLocationSpawn.GetPossibleZones), BindingFlags.Instance | BindingFlags.Public,
                 null, new[] { typeof(BotZone[]), typeof(List<BotZone>) }, null)!;
 
         [PatchPostfix]
         private static void Postfix(BossLocationSpawn __instance, List<BotZone> __result) => PmcZoneOrder.After(__instance, __result);
+#endif
     }
 
     /// <summary>BossLocationSpawn.GetPossibleZones(allZones, marked, closestsPos) 뒤: 위와 같다(PerfectPos가 있는 웨이브).</summary>
     internal sealed class PmcZoneOrderPerfectPosPatch : ModulePatch
     {
+#if SPT5
+        protected override MethodBase GetTargetMethod() =>
+            typeof(BossLocationSpawn).GetMethod(nameof(BossLocationSpawn.GetPossibleZones), BindingFlags.Instance | BindingFlags.Public,
+                null, new[] { typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<BotZone>), typeof(Il2CppSystem.Collections.Generic.List<BotZone>), typeof(Vector3) }, null)!;
+
+        [PatchPostfix]
+        private static void Postfix(BossLocationSpawn __instance, Il2CppSystem.Collections.Generic.List<BotZone> __result) => PmcZoneOrder.After5(__instance, __result);
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(BossLocationSpawn).GetMethod(nameof(BossLocationSpawn.GetPossibleZones), BindingFlags.Instance | BindingFlags.Public,
                 null, new[] { typeof(BotZone[]), typeof(List<BotZone>), typeof(Vector3) }, null)!;
 
         [PatchPostfix]
         private static void Postfix(BossLocationSpawn __instance, List<BotZone> __result) => PmcZoneOrder.After(__instance, __result);
+#endif
     }
 
     internal static class PmcZoneOrder
     {
+#if SPT5
+        /// <summary>IL2CPP: 게임 목록을 관리 목록으로 복사해 같은 처리를 한 뒤 결과를 게임 목록에 다시 쓴다(섞기·끈 구역 지우기가 제자리 수정이라).</summary>
+        internal static void After5(BossLocationSpawn wave, Il2CppSystem.Collections.Generic.List<BotZone> il)
+        {
+            if (wave == null || il == null) return;
+            var m = il.ToManagedList();
+            After(wave, m);
+            il.Clear();
+            foreach (var z in m) il.Add(z);
+        }
+
+#endif
         internal static void After(BossLocationSpawn wave, List<BotZone> result)
         {
             try

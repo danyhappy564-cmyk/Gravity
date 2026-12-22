@@ -7,6 +7,14 @@ using EFT.Game.Spawning;
 using Gravity.Shared;
 using SPT.Reflection.Patching;
 using UnityEngine;
+#if SPT5
+// IL2CPP: 게임 함수의 Task·콜백은 Il2CppSystem 형식이라 패치 인자도 그 형식이어야 Harmony가 건다(12-08 실행 시험). 몸체는 관리 Task로 본다(NativeScope.M/G).
+using GTask = Il2CppSystem.Threading.Tasks.Task;
+using GOwnerCb = Il2CppSystem.Action<EFT.BotOwner>;
+#else
+using GTask = System.Threading.Tasks.Task;
+using GOwnerCb = System.Action<EFT.BotOwner>;
+#endif
 
 namespace Gravity.Client.Patches
 {
@@ -27,6 +35,9 @@ namespace Gravity.Client.Patches
         internal static bool PmcWave;
         internal static bool Blocked;
 
+        /// <summary>2.0.0 좀비판(스폰은 게임, 상한만 Gravity): 지금 검사받는 무리. 예약은 RaidContext.CapOnlyHeld.</summary>
+        internal static BossLocationSpawn? CapOnlyWave;
+
         internal static void Set(RaidContext c, object own, bool reserveOnPass = false, bool pmcWave = false)
         {
             Excluded = c.CountCapExcluded();
@@ -35,8 +46,18 @@ namespace Gravity.Client.Patches
             PmcWave = pmcWave;
         }
 
+        /// <summary>게임 Task ↔ 관리 Task(4.1은 같은 것).</summary>
+#if SPT5
+        internal static Task? M(GTask? t) => t?.AsManaged();
+        internal static GTask G(Task t) => t.ToIl2Cpp();
+#else
+        internal static Task? M(GTask? t) => t;
+        internal static GTask G(Task t) => t;
+#endif
+
         internal static void Clear()
         {
+            CapOnlyWave = null;
             Excluded = -1;
             Own = null;
             ReserveOnPass = false;
@@ -57,13 +78,20 @@ namespace Gravity.Client.Patches
 
         [PatchPrefix]
         private static bool Prefix(BotBossSpawn __instance, BossLocationSpawn wave, BotSpawnParams spawnParams,
-            BotCreationData data, ref Task __result, ref bool __state)
+            BotCreationData data, ref GTask __result, ref bool __state)
         {
             NativeScope.Clear();
             __state = wave != null && wave.IgnoreMaxBots;
             try
             {
                 var c = RaidContext.Current;
+                if (c == null && wave != null && RaidContext.CapOnly > 0)
+                {
+                    // 상한을 무시하는 무리는 검사 없이 나오므로 여기서 자리만 적어 둔다(뒤에 검사받는 무리가 이 인원을 보게).
+                    if (wave.IgnoreMaxBots) RaidContext.CapOnlyHeld.Pass(wave, ActualEscorts(wave) + 1, Time.time);
+                    else NativeScope.CapOnlyWave = wave;
+                    return true;
+                }
                 if (c == null || wave == null) return true;
                 // 근처 보충 웨이브: 생성 인자를 기억해 두면 ActivateBotPatch가 그 스캐브를 assault로 둔다(RaidContext.NearSpawnParams).
                 if (spawnParams != null && c.NearWaves.TryGetValue(wave, out _)) c.NearSpawnParams.GetValue(spawnParams, _ => wave);
@@ -71,7 +99,7 @@ namespace Gravity.Client.Patches
                 var kind = c.KindOf(wave.BossType);
                 if (!owned && (c.S.Caps == null || Array.IndexOf(CapKinds.Table, kind) < 0)) return true;
                 var watch = c.WatchWave(wave, spawnParams);
-                if (watch.Life.Terminal) { __result = Task.CompletedTask; return false; }
+                if (watch.Life.Terminal) { __result = NativeScope.G(Task.CompletedTask); return false; }
                 if (data != null) c.WatchSquad(data, wave);
                 c.SyncRequests();
                 bool blocked = wave.BossType.IsPmcBot() && c.PmcGroupsFull(wave);
@@ -103,7 +131,7 @@ namespace Gravity.Client.Patches
             return true;
         }
 
-        private static int ActualEscorts(BossLocationSpawn wave)
+        internal static int ActualEscorts(BossLocationSpawn wave)
         {
             var list = wave.GetEscors();
             if (list == null) return Math.Max(0, wave.EscortCount);
@@ -126,14 +154,15 @@ namespace Gravity.Client.Patches
         }
 
         [PatchPostfix]
-        private static void Postfix(BossLocationSpawn wave, Task __result, bool __state)
+        private static void Postfix(BossLocationSpawn wave, GTask __result, bool __state)
         {
             NativeScope.Clear();
             if (wave != null) wave.IgnoreMaxBots = __state;
             var c = RaidContext.Current;
             if (c == null || wave == null || __result == null || !c.Tracks(wave)) return;
-            if (__result.IsCompleted) { if (__result.IsFaulted || __result.IsCanceled) c.CancelWave(wave); return; }
-            __result.ContinueWith(t => { if (t.IsFaulted || t.IsCanceled) c.CancelWave(wave); }, TaskContinuationOptions.ExecuteSynchronously);
+            var r = NativeScope.M(__result)!;
+            if (r.IsCompleted) { if (r.IsFaulted || r.IsCanceled) c.CancelWave(wave); return; }
+            r.ContinueWith(t => { if (t.IsFaulted || t.IsCanceled) c.CancelWave(wave); }, TaskContinuationOptions.ExecuteSynchronously);
         }
 
         [PatchFinalizer]
@@ -156,9 +185,35 @@ namespace Gravity.Client.Patches
         protected override MethodBase GetTargetMethod() =>
             typeof(BotSpawner).GetMethod(nameof(BotSpawner.CheckOnMax), BindingFlags.Instance | BindingFlags.Public)!;
 
+        /// <summary>
+        /// 좀비판 상한 검사. 게임 검사는 이미 만들고 있는 봇만 세는데, 판 시작 무리는 같은 순간에 검사받아 서로를 못 보고 모두 통과한다
+        /// (12-10 좀비 공장: 상한 14에 37명). 방금 통과한 무리의 인원을 잠깐 같이 센다. 막힌 무리는 게임 대기열이 다시 부른다.
+        /// </summary>
+        private static bool CapOnly(BotSpawner spawner, BossLocationSpawn wave, int want, ref int toDelay, ref int toSpawn)
+        {
+            try
+            {
+                int size = BossSpawnScopePatch.ActualEscorts(wave) + 1; // 게임이 넘긴 want에는 만들지 않는 호위 수가 더해져 있다
+                int alive = Math.Max(spawner.AllBotsWithLoaded, spawner.AliveAndLoadingBotsCount);
+                if (RaidContext.CapOnlyHeld.TryPass(wave, size, RaidContext.CapOnly, alive, Time.time)) { toDelay = 0; toSpawn = want; }
+                else
+                {
+                    toDelay = want; toSpawn = 0;
+                    Log.Verbose($"좀비판 무리 대기({wave.BossName} {size}명): 지금 {alive}, 상한 {RaidContext.CapOnly}");
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("CapOnly", ex);
+                return true;
+            }
+        }
+
         [PatchPrefix]
         private static bool Prefix(BotSpawner __instance, int wantSpawn, ref int toDelay, ref int toSpawn, bool calcOnlySimpleBots)
         {
+            if (NativeScope.CapOnlyWave is { } zw && !calcOnlySimpleBots && __instance != null) return CapOnly(__instance, zw, wantSpawn, ref toDelay, ref toSpawn);
             int excluded = NativeScope.Excluded;
             if (excluded < 0 || calcOnlySimpleBots || __instance == null) return true;
             try
@@ -199,26 +254,26 @@ namespace Gravity.Client.Patches
             typeof(BotBossSpawn).GetMethod(nameof(BotBossSpawn.SpawnBossSupports), BindingFlags.Instance | BindingFlags.Public)!;
 
         [PatchPrefix]
-        private static bool Prefix(BossLocationSpawn wave, ref Task __result, out bool __state)
+        private static bool Prefix(BossLocationSpawn wave, ref GTask __result, out bool __state)
         {
             __state = false;
             var c = RaidContext.Current;
             if (c == null || wave == null || !c.WatchOf.TryGetValue(wave, out var w)) return true;
             if (w.Life.StartSupports()) { __state = true; return true; }
-            __result = Task.CompletedTask;
+            __result = NativeScope.G(Task.CompletedTask);
             return false;
         }
 
         [PatchPostfix]
-        private static void Postfix(BossLocationSpawn wave, Task __result, bool __state)
+        private static void Postfix(BossLocationSpawn wave, GTask __result, bool __state)
         {
             if (!__state) return; // 중복 호출을 건너뛴 Task로 진행 중인 예약을 풀지 않습니다.
             var c = RaidContext.Current;
             if (c == null || wave == null || !c.WatchOf.TryGetValue(wave, out var w) || w.EscortTask) return;
-            Finish(c, w, __result);
+            Finish(c, w, NativeScope.M(__result));
         }
 
-        internal static void Finish(RaidContext c, RaidContext.SquadWatch w, Task task)
+        internal static void Finish(RaidContext c, RaidContext.SquadWatch w, Task? task)
         {
             if (task == null || task.IsCompleted) { c.FinishSubmission(w); return; }
             task.ContinueWith(_ => c.FinishSubmission(w), TaskContinuationOptions.ExecuteSynchronously);
@@ -236,10 +291,10 @@ namespace Gravity.Client.Patches
             if (c != null && c.WatchOf.TryGetValue(wave, out var w)) w.EscortTask = true;
         }
         [PatchPostfix]
-        private static void Postfix(BossLocationSpawn wave, Task __result)
+        private static void Postfix(BossLocationSpawn wave, GTask __result)
         {
             var c = RaidContext.Current;
-            if (c != null && c.WatchOf.TryGetValue(wave, out var w)) BossSupportsPatch.Finish(c, w, __result);
+            if (c != null && c.WatchOf.TryGetValue(wave, out var w)) BossSupportsPatch.Finish(c, w, NativeScope.M(__result));
         }
     }
 
@@ -253,14 +308,15 @@ namespace Gravity.Client.Patches
             typeof(BotBossSpawn).GetMethod(nameof(BotBossSpawn.SpawnBossMain), BindingFlags.Instance | BindingFlags.Public)!;
 
         [PatchPrefix]
-        private static void Prefix(BotCreationData creationData, ref Action<BotOwner> callback)
+        private static void Prefix(BotCreationData creationData, ref GOwnerCb callback)
         {
             try
             {
                 var c = RaidContext.Current;
                 if (c == null || creationData == null || !c.SquadOf.TryGetValue(creationData, out var w)) return;
                 var inner = callback;
-                callback = owner =>
+                // 관리 람다 → GOwnerCb(5.0은 Il2CppSystem.Action 변환 연산자)
+                callback = (Action<BotOwner>)(owner =>
                 {
                     try
                     {
@@ -268,14 +324,14 @@ namespace Gravity.Client.Patches
                         if (owner != null && !c.LeaderOf.TryGetValue(owner, out _))
                         {
                             c.LeaderOf.Add(owner, w);
-                            Action<EBotState>? onState = null;
-                            onState = state =>
+                            Action? unsubscribe = null;
+                            Action<EBotState> onState = state =>
                             {
-                                if (state == EBotState.Active) owner.OnBotStateChange -= onState;
-                                else if (state == EBotState.ActiveFail) { owner.OnBotStateChange -= onState; c.SquadFailed(w, "활성화 실패"); }
+                                if (state == EBotState.Active) unsubscribe?.Invoke();
+                                else if (state == EBotState.ActiveFail) { unsubscribe?.Invoke(); c.SquadFailed(w, "활성화 실패"); }
                             };
                             if (owner.BotState == EBotState.ActiveFail) c.SquadFailed(w, "활성화 실패");
-                            else if (owner.BotState != EBotState.Active) owner.OnBotStateChange += onState;
+                            else if (owner.BotState != EBotState.Active) unsubscribe = BotStateEvents.Subscribe(owner, onState);
                         }
                     }
                     catch (Exception ex)
@@ -284,13 +340,13 @@ namespace Gravity.Client.Patches
                     }
                     inner?.Invoke(owner!);
                     // 로딩 중에는 분대장 Active 이벤트가 오지 않습니다. 몸체가 준비되면 같은 네이티브 대원 경로를 한 번 시작합니다.
-                    if (owner != null && !c.Started && ReferenceEquals(RaidContext.Current, c) && !w.Life.Terminal)
+                    if (owner != null && !c.Started && Cast.Same(RaidContext.Current, c) && !w.Life.Terminal)
                     {
                         var prepare = w.PrepareStarts;
                         w.PrepareStarts = null;
                         prepare?.Invoke();
                     }
-                };
+                });
             }
             catch (Exception ex)
             {
@@ -306,9 +362,17 @@ namespace Gravity.Client.Patches
     /// </summary>
     internal sealed class ActivateBotPatch : ModulePatch
     {
+#if SPT5
+        // 1.3.5: bool shallBeGroup → BotSpawnBossAndGroupParams(IsBoss·ShallBeGroup 구조체), 그룹 함수 Func`4, 콜백·취소 토큰은 Il2CppSystem 형식
+        protected override MethodBase GetTargetMethod() =>
+            typeof(BotCreatorClient).GetMethod(nameof(BotCreatorClient.ActivateBot), BindingFlags.Instance | BindingFlags.Public, null,
+                new[] { typeof(BotCreationData), typeof(BotZone), typeof(BotSpawnBossAndGroupParams), typeof(Il2CppSystem.Func<BotOwner, BotZone, BotSpawnBossAndGroupParams, BotsGroup>),
+                    typeof(Il2CppSystem.Action<BotOwner>), typeof(Il2CppSystem.Threading.CancellationToken) }, null)!;
+#else
         protected override MethodBase GetTargetMethod() =>
             typeof(BotCreatorClient).GetMethod(nameof(BotCreatorClient.ActivateBot), BindingFlags.Instance | BindingFlags.Public, null,
                 new[] { typeof(BotCreationData), typeof(BotZone), typeof(bool), typeof(Func<BotOwner, BotZone, BotsGroup>), typeof(Action<BotOwner>), typeof(System.Threading.CancellationToken) }, null)!;
+#endif
 
         internal sealed class Activation
         {
@@ -320,7 +384,19 @@ namespace Gravity.Client.Patches
         }
 
         [PatchPrefix]
-        private static bool Prefix(BotCreationData data, ref bool shallBeGroup, ref Action<BotOwner> callback, ref Task __result, ref Activation? __state)
+#if SPT5
+        private static bool Prefix(BotCreationData data, ref BotSpawnBossAndGroupParams groupParams, ref GOwnerCb callback, ref Activation? __state)
+        {
+            bool shallBeGroup = groupParams.ShallBeGroup;
+            bool run = Core(data, ref shallBeGroup, ref callback, ref __state);
+            groupParams.ShallBeGroup = shallBeGroup;
+            return run;
+        }
+
+        private static bool Core(BotCreationData data, ref bool shallBeGroup, ref GOwnerCb callback, ref Activation? __state)
+#else
+        private static bool Prefix(BotCreationData data, ref bool shallBeGroup, ref GOwnerCb callback, ref Task __result, ref Activation? __state)
+#endif
         {
             var c = RaidContext.Current;
             if (c == null || data == null) return true;
@@ -328,11 +404,11 @@ namespace Gravity.Client.Patches
             // 2명 이상 무리(StartCount = 호위 + 1)는 바닐라 무리 웨이브(BotSpawner의 ChanceGroup)처럼 assaultGroup으로 둔다.
             if (shallBeGroup && c.IsNearData(data) && (data.SpawnParams?.ShallBeGroup?.StartCount ?? 1) <= 1) shallBeGroup = false;
             if (!c.DataOf.TryGetValue(data, out var w)) return true;
-            bool leader = ReferenceEquals(w.LeaderData, data);
+            bool leader = Cast.Same(w.LeaderData, data);
             if (w.Life.Terminal && (leader || !w.SupportsStarted)) data.StopSpawn();
             var state = __state = new Activation { Raid = c, Watch = w };
             var inner = callback;
-            callback = owner =>
+            callback = (Action<BotOwner>)(owner =>
             {
                 if (owner == null) return;
                 if (w.Life.Terminal && (leader || !w.SupportsStarted))
@@ -354,17 +430,17 @@ namespace Gravity.Client.Patches
                 c.Requests.Register(w.Wave, owner.Profile.Id);
                 c.MarkStartBody(w.Wave, owner.Profile.Id);
                 if (leader && !c.LeaderOf.TryGetValue(owner, out _)) c.LeaderOf.Add(owner, w);
-                Action<EBotState>? onState = null;
-                onState = value =>
+                Action? unsubscribe = null;
+                Action<EBotState> onState = value =>
                 {
                     if (value == EBotState.Active)
                     {
-                        owner.OnBotStateChange -= onState;
+                        unsubscribe?.Invoke();
                         ReportActive(c, w, owner, leader);
                     }
                     else if (value == EBotState.ActiveFail)
                     {
-                        owner.OnBotStateChange -= onState;
+                        unsubscribe?.Invoke();
                         c.Requests.Retire(owner.Profile.Id);
                         if (leader) c.SquadFailed(w, "활성화 실패");
                     }
@@ -374,12 +450,12 @@ namespace Gravity.Client.Patches
                     c.Requests.Retire(owner.Profile.Id);
                     if (leader) c.SquadFailed(w, "활성화 실패");
                 }
-                else if (owner.BotState != EBotState.Active) owner.OnBotStateChange += onState;
+                else if (owner.BotState != EBotState.Active) unsubscribe = BotStateEvents.Subscribe(owner, onState);
                 else ReportActive(c, w, owner, leader);
                 if (WaveMark.IsExtraSpecial(w.Wave.TriggerId, w.Wave.TriggerName)) c.ExtraSpecialProfiles.Add(owner.Profile.Id);
                 inner?.Invoke(owner);
                 if (w.Wave.EscortCount == 0 && leader) c.FinishSubmission(w);
-            };
+            });
             return true;
         }
 
@@ -387,7 +463,7 @@ namespace Gravity.Client.Patches
         {
             try
             {
-                if (!w.Wave.BossType.IsPmcBot() || !ReferenceEquals(RaidContext.Current, c)) return;
+                if (!w.Wave.BossType.IsPmcBot() || !Cast.Same(RaidContext.Current, c)) return;
                 if (c.IsStartupWave(w.Wave)) c.Diag["startActive"]++;
                 double other = double.MaxValue;
                 if (leader)
@@ -418,11 +494,11 @@ namespace Gravity.Client.Patches
             for (int i = 0; i < alive.Count && i < 256; i++)
             {
                 var p = alive[i];
-                if (p == null || !p.IsAI || ReferenceEquals(p, me)) continue;
+                if (p == null || !p.IsAI || Cast.Same(p, me)) continue;
                 var role = p.Profile?.Info?.Settings?.Role;
                 if (role == null || !role.Value.IsPmcBot()) continue;
                 var o = p.AIData?.BotOwner;
-                if (o != null && group != null && ReferenceEquals(o.BotsGroup, group)) continue;
+                if (o != null && group != null && Cast.Same(o.BotsGroup, group)) continue;
                 best = Math.Min(best, Vector3.Distance(p.Position, me.Position));
             }
             return best;
@@ -436,7 +512,7 @@ namespace Gravity.Client.Patches
         {
             try
             {
-                if (!c.Started || w.LeaderActiveAt < 0 || !w.Wave.BossType.IsPmcBot() || !ReferenceEquals(RaidContext.Current, c)) return false;
+                if (!c.Started || w.LeaderActiveAt < 0 || !w.Wave.BossType.IsPmcBot() || !Cast.Same(RaidContext.Current, c)) return false;
                 var me = owner.GetPlayer;
                 if (me == null) return false;
                 float late = Time.time - w.LeaderActiveAt;
@@ -475,7 +551,7 @@ namespace Gravity.Client.Patches
         }
 
         [PatchPostfix]
-        private static void Postfix(BotCreationData data, Task __result, Activation? __state)
+        private static void Postfix(BotCreationData data, GTask __result, Activation? __state)
         {
             if (__state == null) return;
             var a = __state;
@@ -483,10 +559,11 @@ namespace Gravity.Client.Patches
             {
                 if (a.Callback) return;
                 a.Raid.Requests.Fail(a.Watch.Wave, 1);
-                if (ReferenceEquals(data, a.Watch.LeaderData)) a.Raid.SquadFailed(a.Watch, "생성 실패·취소");
+                if (Cast.Same(data, a.Watch.LeaderData)) a.Raid.SquadFailed(a.Watch, "생성 실패·취소");
             }
-            if (__result == null || __result.IsCompleted) Done(__result!);
-            else __result.ContinueWith(Done, TaskContinuationOptions.ExecuteSynchronously);
+            var r = NativeScope.M(__result);
+            if (r == null || r.IsCompleted) Done(r!);
+            else r.ContinueWith(Done, TaskContinuationOptions.ExecuteSynchronously);
         }
     }
 
