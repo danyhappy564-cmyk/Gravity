@@ -11,7 +11,8 @@ public sealed record MapMeta(string Id, int RaidMin, int BotMax, int BasePmc, in
     string[] PmcZones, string[] ScavZones, Dictionary<string, double> Bosses, string[]? BossZones = null,
     bool HasVariant = false, string[]? OriginalPmcZones = null, string[]? OriginalScavZones = null,
     Dictionary<string, double>? Roster = null, int SvmAddMin = 0, IReadOnlyList<SpawnEntry>? Entries = null,
-    string[]? ExtraZones = null, string[]? LairZones = null, string[]? OriginalExtraZones = null, string[]? OriginalLairZones = null);
+    string[]? ExtraZones = null, string[]? LairZones = null, string[]? OriginalExtraZones = null, string[]? OriginalLairZones = null,
+    bool OriginalFirst = false);
 
 /// <summary>
 /// 1.0.6 웹 타임라인·트리거 카드용 원래 항목 하나(서버 시작 때 DB 값, 다른 모드가 넣은 것 포함).
@@ -80,12 +81,40 @@ public sealed class MapCatalog
 
     public bool TryGet(string id, out MapInfo info) => _info.TryGetValue(id, out info!);
 
-    // 0.6 맵 변형: 서버 시작 때 걸려 있던 Base 참조(변형 모드가 있으면 변형 쪽, kb 1.28)와, Base 객체별로 다시 계산한 맵 정보.
+    // 2.0.0 Classic Maps가 판을 바꿔 끼우는 맵: 서버 시작 때 걸린 것이 원본이고 다른 Base가 변형이다(맵을 늘 바꿔 두는 모드와 반대).
+    private readonly HashSet<string> _swapped = new(StringComparer.OrdinalIgnoreCase);
+    public bool IsSwapped(string id) => _swapped.Contains(id);
+
+    /// <summary>이 맵을 '원본이 걸린 채 시작하는 맵'으로 표시하고, 웹에 두 배치의 구역을 싣는다. variant를 모르면(null) 지금 구역을 같이 쓴다.</summary>
+    public void MarkSwapped(string id, LocationBase? variant)
+    {
+        _swapped.Add(id);
+        for (var i = 0; i < _meta.Count; i++)
+        {
+            var m = _meta[i];
+            if (!string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) continue;
+            var v = variant == null ? null : Compute(m.Id, variant, _pmcConfig).Info;
+            _meta[i] = m with
+            {
+                HasVariant = true, OriginalFirst = true,
+                OriginalPmcZones = m.PmcZones, OriginalScavZones = m.ScavZones, OriginalExtraZones = m.ExtraZones, OriginalLairZones = m.LairZones,
+                PmcZones = v?.PmcZones ?? m.PmcZones, ScavZones = v?.ScavZones ?? m.ScavZones,
+                ExtraZones = v == null ? m.ExtraZones : v.ExtraZones, LairZones = v == null ? m.LairZones : v.LairZones
+            };
+        }
+    }
+
+    /// <summary>걸린 Base가 변형 배치인지(변형이 있는 맵에서만 묻는다).</summary>
+    public bool IsVariantBase(string id, LocationBase? current) =>
+        current is not null && _loaded.TryGetValue(id, out var b)
+        && (_swapped.Contains(id) ? !ReferenceEquals(b, current) || AutomaticVariants.Contains(id) : ReferenceEquals(b, current));
+
+    // 0.6 맵 변형: 서버 시작 때 걸려 있던 Base 참조(맵을 늘 바꿔 두는 모드가 있으면 변형 쪽)와, Base 객체별로 다시 계산한 맵 정보.
     private readonly Dictionary<string, LocationBase> _loaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<LocationBase, MapInfo> _byBase = new();
     private PmcConfig? _pmcConfig;
 
-    /// <summary>서버 시작 때 이 맵에 걸려 있던 Base와 같은 객체인지(MapVariants가 원본을 고르면 다른 객체가 걸린다).</summary>
+    /// <summary>서버 시작 때 이 맵에 걸려 있던 Base와 같은 객체인지(판을 바꿔 끼우는 모드가 다른 판을 고르면 다른 객체가 걸린다).</summary>
     public bool IsLoadedBase(string id, LocationBase? current) =>
         current is not null && _loaded.TryGetValue(id, out var b) && ReferenceEquals(b, current);
 

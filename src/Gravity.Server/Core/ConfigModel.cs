@@ -120,8 +120,6 @@ public sealed record EventSettings(
     public double ZFactory { get; init; } = 25;
     /// <summary>2.0.0 할로윈 좀비판(#164): 랩 (연구소)을 고를 때 좀비판(laboratory_event)으로 들어갈 확률(%). 블랙아웃판을 먼저 굴린다.</summary>
     public double ZLab { get; init; } = 25;
-    /// <summary>2.0.0 좀비판 담당: auto(MapVariants 5.0판이 있으면 그쪽)·gravity·mapvariants.</summary>
-    public string ZOwner { get; init; } = "auto";
     /// <summary>2.0.0(#166) 산타 시각·구역(events.christmas.santaT).</summary>
     public EventBotTime SantaT { get; init; } = EventBotTime.None;
     /// <summary>2.0.0(#166) 좀비 타길라 시각·구역(events.halloween.ztagT) — 좀비판에서만.</summary>
@@ -479,7 +477,6 @@ public static partial class ConfigModel
             ZTagilla = r.Str("events.halloween.zTagilla", "default", "default", "off", "set"), ZTagillaChance = r.Num("events.halloween.zTagillaChance", 25, 0, 100),
             Scourge = r.Str("events.scourge.mode", "auto", modes),
             ZFactory = r.Num("events.halloween.zFactory", 25, 0, 100), ZLab = r.Num("events.halloween.zLab", 25, 0, 100),
-            ZOwner = r.Str("events.halloween.zOwner", "auto", "auto", "gravity", "mapvariants"),
             SantaT = ReadEventTime(r, "events.christmas.santaT."), ZTagT = ReadEventTime(r, "events.halloween.ztagT."),
             ZFactoryRows = ReadZombieMap(r, "events.halloween.zmap.factory.", Gravity.Events.ZombieMapRows.Factory),
             ZLabRows = ReadZombieMap(r, "events.halloween.zmap.lab.", Gravity.Events.ZombieMapRows.Lab),

@@ -25,7 +25,14 @@ public sealed record DarkLabSettings(bool On = true, double Chance = 25, int Gro
 public static class DarkLabGate
 {
     private static int? _labMax, _darkMin;
+    private static string? _labHigh;
     private static readonly object Lock = new();
+
+    /// <summary>
+    /// 블랙아웃 랩이 지도에 따로 있는지(Classic Maps blackoutLabs = true: 랩의 연결 칸을 비우고 블랙아웃판을 직접 고르게 함).
+    /// 이때 랩 최대 레벨을 0으로 내리면 이어질 맵이 없어 랩에 못 들어가므로 굴리지 않는다.
+    /// </summary>
+    public static bool OwnTile { get { lock (Lock) return _labHigh is { } h && h != DarkLabRaid.MapId; } }
 
     /// <summary>이번 목록의 블랙아웃 여부. 두 맵 자료 중 하나라도 없으면 아무것도 안 하고 null.</summary>
     public static bool? Roll(LocationBase? lab, LocationBase? dark, DarkLabSettings s, Random rnd)
@@ -35,7 +42,8 @@ public static class DarkLabGate
         {
             _labMax ??= lab.RequiredPlayerLevelMax;
             _darkMin ??= dark.RequiredPlayerLevelMin;
-            var on = s.On && s.Chance > 0 && rnd.NextDouble() * 100 < s.Chance;
+            _labHigh ??= lab.HighLevelLocationId; // 처음 본 값(좀비 랩이 나중에 잠깐 바꾼다)
+            var on = !OwnTile && s.On && s.Chance > 0 && rnd.NextDouble() * 100 < s.Chance;
             lab.RequiredPlayerLevelMax = on ? 0 : _labMax.Value;
             dark.RequiredPlayerLevelMin = on ? 0 : _darkMin.Value;
             return on;
@@ -43,7 +51,7 @@ public static class DarkLabGate
     }
 
     /// <summary>시험용: 기억한 원래 값을 지운다.</summary>
-    internal static void Forget() { lock (Lock) { _labMax = null; _darkMin = null; } }
+    internal static void Forget() { lock (Lock) { _labMax = null; _darkMin = null; _labHigh = null; } }
 }
 
 /// <summary>블랙아웃판 레이드 복제본의 블랙 디비전(pmcBotBlackDiv)·웨지(bossWedgeLab) 항목만 설정대로 고친다. 나머지 봇은 평소 랩 설정이 맡는다(GravityRuntime.PlanBlackoutAsLab).</summary>

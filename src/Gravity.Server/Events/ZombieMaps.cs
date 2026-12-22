@@ -17,15 +17,7 @@ public static class ZombieMapGate
     private static Orig? _fac, _lab;
     private static readonly object Lock = new();
 
-    /// <summary>좀비판 담당: gravity(굴림)·mapvariants(맡기고 손대지 않음). auto는 MapVariants 5.0판이 있으면 mapvariants.</summary>
-    public static string ResolveOwner(string owner, bool mapVariants50) => owner switch
-    {
-        "gravity" => "gravity",
-        "mapvariants" => "mapvariants",
-        _ => mapVariants50 ? "mapvariants" : "gravity"
-    };
-
-    /// <param name="active">Gravity가 굴릴 때인지(할로윈 켜짐 + 담당 Gravity). 아니면 두 맵을 원래대로 되돌린다.</param>
+    /// <param name="active">Gravity가 굴릴 때인지(할로윈 켜짐). 아니면 두 맵을 원래대로 되돌린다.</param>
     /// <param name="darkOn">이번 랩 (연구소) 굴림이 블랙아웃판이면 true — 랩 좀비판은 굴리지 않는다.</param>
     /// <returns>(공장 좀비판, 랩 (연구소) 좀비판). 맵 자료가 없으면 그 칸은 null.</returns>
     public static (bool? Factory, bool? Lab) Roll(LocationBase? fac, LocationBase? facEv, LocationBase? lab, LocationBase? labEv,

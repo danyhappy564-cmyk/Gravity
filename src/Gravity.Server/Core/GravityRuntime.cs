@@ -102,7 +102,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     /// <summary>ORBIT 설정에서 읽은 값(0.6). 없으면 None.</summary>
     public OrbitInfo Orbit { get; set; } = OrbitInfo.None;
 
-    /// <summary>지금 맵 표에 걸린 Base(MapVariants가 판마다 바꿔 끼움, kb 1.28). 시험에서는 null.</summary>
+    /// <summary>지금 맵 표에 걸린 Base(Classic Maps가 판마다 바꿔 끼움). 시험에서는 null.</summary>
     public Func<string, LocationBase?>? CurrentBase { get; set; }
     /// <summary>2.0.0(#167) 게임이 쓰는 맵 동시 봇 상한(globals MaxBotsAliveOnMap). 좀비판 화면에 보여 준다.</summary>
     public int GameBotCap { get; set; }
@@ -118,9 +118,20 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     /// <summary>맵 id → 마지막 판이 원본(original)인지 변형(variant)인지(웹 표시용).</summary>
     public ConcurrentDictionary<string, string> LastLayout { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>이 맵의 지금 판이 변형 배치인지: 변형 모드가 있는 맵이고, 서버 시작 때 걸려 있던 Base가 그대로 걸려 있음(판정 54).</summary>
+    /// <summary>이 맵의 지금 판이 변형 배치인지: 변형 모드가 있는 맵이고, 걸린 Base가 변형 쪽임(MapCatalog.IsVariantBase, 판정 54).</summary>
     public bool IsVariant(string id, LocationBase? current) =>
-        (ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id)) && Catalog.IsLoadedBase(id, current);
+        (ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id)) && Catalog.IsVariantBase(id, current);
+
+    /// <summary>2.0.0 Classic Maps가 판을 바꿔 끼우는 맵을 등록한다(ClassicMapsLink.Bind 뒤, 서버 시작 때 한 번).</summary>
+    public void UseClassicMaps()
+    {
+        var known = Detect.VariantMaps.Where(kv => kv.Value.Contains(ClassicMapsLink.Label)).Select(kv => kv.Key);
+        foreach (var id in (ClassicMapsLink.Managed() ?? known).Where(m => ConfigModel.KnownMaps.Contains(m)))
+        {
+            Catalog.MarkSwapped(id, CurrentBase == null ? null : ClassicMapsLink.Peek(id, CurrentBase));
+            (ActiveVariants ??= new(StringComparer.OrdinalIgnoreCase)).Add(id);
+        }
+    }
 
     /// <summary>변형 모드가 실제로 배치를 바꾼 맵(서버 시작 때 SPT 원본과 비교). null이면 감지 목록 그대로(시험).</summary>
     public HashSet<string>? ActiveVariants { get; set; }
@@ -149,8 +160,11 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     public GravityConfig ConfigForLayout(GravityConfig cfg, string id, LocationBase? current)
     {
         var variant = IsVariant(id, current);
-        var c = cfg.ForLayout(id, variant, ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id));
+        // 구역 칸: zones = 서버 시작 때 걸려 있던 배치, zonesAlt = 다른 배치. Classic Maps 맵은 원본이 걸려 있던 배치라 반대로 넘긴다.
+        var c = cfg.ForLayout(id, Catalog.IsSwapped(id) ? !variant : variant, ActiveVariants?.Contains(id) ?? Detect.VariantMaps.ContainsKey(id));
         if (!variant || Detect.VariantMaps.GetValueOrDefault(id) is not { } labels) return c;
+        // 다른 모드가 Classic Maps에 올린 판이면 그 판의 보스는 Classic Maps가 맡지 않는다.
+        if (Catalog.IsSwapped(id) && ClassicMapsLink.Installed(id) is { } word && word != ClassicMapsLink.Classic) return c;
         var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (label, map, roles) in ModDetector.VariantBossOwners)
             if (string.Equals(map, id, StringComparison.OrdinalIgnoreCase) && labels.Contains(label)) keep.UnionWith(roles);
@@ -524,21 +538,17 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         catch (Exception ex) { warn($"{GravityInfo.Tag} dark lab roll: {ex.Message}"); return null; }
     }
 
-    /// <summary>2.0.0 MapVariants 5.0판이 깔렸는지(로더가 정함). 좀비판 담당 auto가 이것을 본다.</summary>
-    public bool MapVariants50 { get; set; }
-    /// <summary>웹 진단용: 지금 좀비판 담당(gravity·mapvariants)과 마지막 굴림.</summary>
-    public string ZombieOwner { get; private set; } = "gravity";
+    /// <summary>웹 진단용: 좀비판 마지막 굴림.</summary>
     public (bool? Factory, bool? Lab) LastZombieRoll { get; private set; }
 
-    /// <summary>2.0.0 할로윈 좀비판(#164): 블랙아웃 굴림 다음에 공장·랩 (연구소) 좀비판을 굴린다. 할로윈이 꺼졌거나 담당이 MapVariants면 원래대로.</summary>
+    /// <summary>2.0.0 할로윈 좀비판(#164): 블랙아웃 굴림 다음에 공장·랩 (연구소) 좀비판을 굴린다. 할로윈이 꺼졌으면 원래대로.</summary>
     private void RollZombieMaps(bool darkOn)
     {
         try
         {
             var ev = Store.Current.Events;
             if (ev == null) return;
-            ZombieOwner = Gravity.Events.ZombieMapGate.ResolveOwner(ev.ZOwner, MapVariants50);
-            var active = ZombieOwner == "gravity" && ActiveEvents().Halloween && !Detect.SpawnLocked;
+            var active = ActiveEvents().Halloween && !Detect.SpawnLocked;
             var r = Gravity.Events.ZombieMapGate.Roll(CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Factory), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.FactoryEvent),
                 CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Lab), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.LabEvent), ev.ZFactory, ev.ZLab, active, darkOn, Random.Shared);
             LastZombieRoll = r;
