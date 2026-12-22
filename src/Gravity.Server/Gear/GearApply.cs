@@ -398,7 +398,7 @@ public static class GearApply
         int unknown = known == null ? 0 : set.RemoveWhere(m => !known(m));
         if (unknown > 0) NoteUnknown(parentId, slotName, unknown);
         // 1.1.5(1차 하네스 A-slot): 총의 약실이 받는 탄과 하나도 겹치지 않는 탄창은 뺀다(다른 후보가 남을 때만).
-        // SalcosArmory는 .300 BLK AK 탄창을 5.45 AK 탄창 칸에도 넣어, 봇이 .300 탄창에 5.45 탄을 채운 채 들고 나왔다.
+        // 어떤 무기 모드는 .300 BLK AK 탄창을 5.45 AK 탄창 칸에도 넣어, 봇이 .300 탄창에 5.45 탄을 채운 채 들고 나왔다.
         if (slotName == "mod_magazine" && parentId != null && GearRuntime.Templates is { } tp) DropWrongCaliberMags(set, parentId, tp);
         // 1.2.2(#209): 그 칸 필터가 받지 않는 후보는 뺀다. SPT는 봇 표만 믿고 칸 필터를 다시 보지 않는다.
         // 다른 봇 표에서 빌려 온 칸(BlackDiv 표의 Wilcox L4G24 (Coyote) → PVS-31A 등)이 그대로 달려 게임에서 빨간(맞지 않는) 부품으로 보였다.
