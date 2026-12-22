@@ -25,7 +25,7 @@ The full changelog (133 entries) is in the [`changelog/`](changelog/) folder, 10
 
 If you like the mod, you can support it here: https://buymeacoffee.com/real_feels
 
-A server + client mod for SPT **5.0** (for SPT 4.1, get 1.3.0). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
+A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0); its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
 ## What it does
 
