@@ -575,6 +575,9 @@ public class GearBotPatch : AbstractPatch
             if (GearRuntime.Templates is { } mt)
                 GearExtras.TrimSpareMags(__result.Inventory.Items, __result.Inventory.Equipment?.ToString(), g.Weapons.SpareMagOn ? Math.Max(caps.Mags, 1) : caps.Mags,
                     GearMagPatch.IsMag, t => mt.GetValueOrDefault(t));
+            // 2.0.2: 같은 부목은 봇마다 하나(세트 격자 물건을 넣기 전에 — 세트가 담은 것은 세지 않는다)
+            if (GearRuntime.Templates is { } st && GearMeds.MayTrim(worn, g.TableFor(pick.RoleId, pick.Tier).Pools.ContainsKey("meds/meds")))
+                GearMeds.OneSplintEach(__result.Inventory.Items, st);
             // AppleTree 세트의 격자 물건·완장은 예비 탄창 자르기 뒤에(세트 탄창이 잘리지 않게)
             FinishSet(worn, __result.Inventory.Items, __result.Inventory.Equipment?.ToString(), GearRuntime.Templates);
             if (GearRuntime.LogBots) Gravity.Core.DiagLog.GearLine(BotLine(pick, __result));

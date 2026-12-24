@@ -680,11 +680,7 @@ public static class GearApply
                 // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 — 범위 아래 티어는 뺀다.
                 // '아래 전부'면 그대로, 그 종류가 다 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
                 if (c.TierRange != "all")
-                {
-                    int floor = RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown);
-                    var under = list.Where(m => TierOf(m) < floor).ToList();
-                    if (under.Count < list.Count) foreach (var m in under) res.Remove(m);
-                }
+                    GearMeds.Floor(res, list, RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown), c.Pick.Tier, TierOf, GearRuntime.Templates);
                 continue;
             }
             int lo = list.Min(TierOf);
@@ -988,11 +984,7 @@ public static class GearApply
                 // 2.0.0 외부 제보 #209(고티어에도 아날긴): 장비 고르기 범위(바로 아래까지·정확히·몇 단계 아래)를 소모품에도 적용한다 — 범위 아래 티어는 뺀다.
                 // '아래 전부'면 그대로, 표에 직접 넣은 목록은 사용자가 고른 것이라 그대로, 전부 빠지게 되면 빼지 않는다(소모품이 통째로 사라지지 않게).
                 if (!ownList && c.TierRange != "all" && wl.Count > 0)
-                {
-                    int floor = RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown);
-                    var under = wl.Keys.Where(m => TierOfMed(m) < floor).ToList();
-                    if (under.Count < wl.Count) foreach (var m in under) wl.Remove(m);
-                }
+                    GearMeds.Floor(wl, wl.Keys.ToList(), RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown), c.Pick.Tier, TierOfMed, GearRuntime.Templates);
             }
             if (!table.Gen.TryGetValue(key, out var mm)) return;
             int mx = cap.HasValue ? Math.Min(mm.Max, cap.Value) : mm.Max;
