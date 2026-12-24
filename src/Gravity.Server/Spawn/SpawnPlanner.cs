@@ -8,15 +8,15 @@ namespace Gravity.Spawn;
 /// </summary>
 public static class SpawnPlanner
 {
-    private static readonly string[] DiffNames = ["easy", "normal", "hard", "impossible"];
     private const int MaxWaves = 400;
 
     /// <param name="clientAliveCap">클라 플러그인이 "동시에 살아 있는" 그룹 제한을 직접 거는 세션이면 true:
     /// scope=alive일 때 서버는 레이드 전체 기준 제한을 대신 걸지 않는다(죽거나 탈출하면 다시 나올 수 있어야 함).</param>
-    public static SpawnPlan Plan(GravityConfig cfg, MapInfo map, int raidSec, int simStartSec, int seed, bool clientAliveCap = false)
+    public static SpawnPlan Plan(GravityConfig cfg, MapInfo map, int raidSec, int simStartSec, int seed, bool clientAliveCap = false, PmcDiffMix? diff = null)
     {
         var rnd = new Random(seed);
         var s = cfg.SpawnFor(map.Id);
+        diff ??= new(s.Diff, s.Diff);
         // 대원 난이도 전용 난수: 시드에서 정해져 프로세스가 달라도 같고, 메인 난수 열을 건드리지 않는다.
         var escortRnd = s.DiffPerMember ? new Random(unchecked(seed * 7919 + 104729)) : null;
         var ms = cfg.MapFor(map.Id);
@@ -141,7 +141,8 @@ public static class SpawnPlanner
                 foreach (var size in fit)
                 {
                     if (isStart && size > 1) startSquads++;
-                    groups.Add(new PmcGroup(time(), rnd.NextDouble() * 100 < s.UsecPct, size, Pick(DiffNames, s.Diff, rnd), isStart, PickEscorts(size, s.Diff, escortRnd)));
+                    var (at, usec) = (time(), rnd.NextDouble() * 100 < s.UsecPct);
+                    groups.Add(new PmcGroup(at, usec, size, Pick(SpawnDiff.Names, diff.For(usec), rnd), isStart, PickEscorts(size, diff.For(usec), escortRnd)));
                 }
                 lost += l;
             }
@@ -248,17 +249,18 @@ public static class SpawnPlanner
     }
 
     /// <summary>무한 보충용 PMC 분대 목록(크기·진영·난이도를 계획기와 같은 비율로 미리 뽑는다). 시드가 같으면 같은 목록.</summary>
-    public static List<Gravity.Shared.RefillGroup> PlanRefill(GravityConfig cfg, int seed, int count)
+    public static List<Gravity.Shared.RefillGroup> PlanRefill(GravityConfig cfg, int seed, int count, PmcDiffMix? diff = null)
     {
         var rnd = new Random(unchecked(seed * 31 + 7));
         var s = cfg.Spawn;
         var escortRnd = s.DiffPerMember ? new Random(unchecked(seed * 6007 + 13)) : null;
+        diff ??= new(s.Diff, s.Diff);
         var list = new List<Gravity.Shared.RefillGroup>();
         for (var i = 0; i < count; i++)
         {
             var usec = rnd.NextDouble() * 100 < s.UsecPct;
             var size = PickSize(s.Squad, rnd);
-            list.Add(new Gravity.Shared.RefillGroup(usec, size, Pick(DiffNames, s.Diff, rnd), PickEscorts(size, s.Diff, escortRnd)));
+            list.Add(new Gravity.Shared.RefillGroup(usec, size, Pick(SpawnDiff.Names, diff.For(usec), rnd), PickEscorts(size, diff.For(usec), escortRnd)));
         }
         return list;
     }
@@ -308,7 +310,7 @@ public static class SpawnPlanner
     {
         if (rnd is null || size <= 1) return null;
         var escorts = new string[size - 1];
-        for (var i = 0; i < escorts.Length; i++) escorts[i] = Pick(DiffNames, diff, rnd);
+        for (var i = 0; i < escorts.Length; i++) escorts[i] = Pick(SpawnDiff.Names, diff, rnd);
         return escorts;
     }
 

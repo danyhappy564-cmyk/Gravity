@@ -1006,6 +1006,8 @@ public static class GearApply
         Set(items.Food, "food");
         Set(items.Drink, "drink");
         Set(items.BackpackLoot, "backpackLoot", zero: !role.Loot);
+        // 2.0.2 봇 가방 비우기: 무작위 가방 전리품(가방 속 예비 총 포함)만 0개. 표에 개수가 없어도 비운다.
+        if (BagLoot.Empty(c) && items.BackpackLoot is { } bag) bag.Weights = Uniform(0, 0);
         Set(items.PocketLoot, "pocketLoot", zero: !role.Loot);
         Set(items.VestLoot, "vestLoot", zero: !role.Loot);
         Set(items.Drugs, "-");

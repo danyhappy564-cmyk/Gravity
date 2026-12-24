@@ -20,7 +20,8 @@ public class GravityLoader(
     PmcConfig pmcConfig, BotConfig botConfig, ProfileActivityService activity, SeasonalEventService seasonal, JsonUtil json,
     TemplateTable templates, BotTable bots, GlobalTable globals, SPTarkov.Server.Core.Models.Spt.Tables.TradersTable traders, SPTarkov.Server.Core.Services.Locales.LocaleService locales,
     SPTarkov.Server.Core.Utils.Cloners.ICloner cloner, SPTarkov.Server.Core.Services.Bot.BotInventoryContainerService containers,
-    SPTarkov.Server.Core.Helpers.Bot.BotGeneratorHelper botHelper, SPTarkov.Server.Core.Helpers.Bot.BotWeaponGeneratorHelper weaponHelper, IServiceProvider services) : IOnLoad
+    SPTarkov.Server.Core.Helpers.Bot.BotGeneratorHelper botHelper, SPTarkov.Server.Core.Helpers.Bot.BotWeaponGeneratorHelper weaponHelper, IServiceProvider services,
+    SPTarkov.Server.Core.Helpers.Profile.ProfileHelper profiles) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -62,6 +63,7 @@ public class GravityLoader(
             Verbose = DiagLog.Verbose(m => logger.Info(m)),
             CurrentBase = id => locations.GetLocation(id)?.Base,
             GameBotCap = (int)globals.Configuration.MaxBotsAliveOnMap,
+            LevelOf = sid => profiles.GetPmcProfile(sid)?.Info?.Level,
             BtrTable = templates.LocationServices?.BtrServerSettings?.ServerMapBTRSettings,
             CloneBase = id => locations.GetLocation(id)?.Base is { } b ? cloner.Clone(b) : null,
             MaxBotCap = botConfig.MaxBotCap,
@@ -162,6 +164,7 @@ public class GravityLoader(
             try { Gravity.Gear.GearRuntime.BotBase = Gravity.Gear.BotBaseCatalog.Build(bots.Types.Select(kv => new KeyValuePair<string, SPTarkov.Server.Core.Models.Eft.Common.Tables.BotType?>(kv.Key.ToString(), kv.Value))); }
             catch (Exception ex) { logger.Warning($"{GravityInfo.Tag} bot base preview: {ex.Message}"); }
             Gravity.Gear.GearRuntime.Activity = activity;
+            Gravity.Gear.GearRuntime.OrbitInstalled = orbit.Installed;
             Gravity.Gear.GearVariants.Source = role => bots.Types.GetValueOrDefault(role.ToLowerInvariant());
             Gravity.Gear.GearRuntime.Templates = templates.Items;
             Gravity.Gear.GearRuntime.CustomizationIds = (templates.Customization ?? new()).Keys.ToHashSet();

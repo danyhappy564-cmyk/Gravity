@@ -174,7 +174,9 @@ public class GearMagPatch : AbstractPatch
         if (chance <= 0 || ids.Count == 0 || Random.Shared.NextDouble() * 100 >= chance) return;
         if (GearExtras.PickByBand(GearExtras.Pool(c, ids), c.Pick.Tier, Random.Shared) is not { } tpl) return;
         var id = new MongoId();
-        var r = helper.AddItemWithChildrenToEquipmentSlot(botId, [EquipmentSlots.Backpack, EquipmentSlots.Pockets, EquipmentSlots.TacticalVest], id, tpl,
+        // 2.0.2: 가방을 비우고 나오는 봇은 귀중품·열쇠도 가방이 아니라 주머니·조끼에
+        HashSet<EquipmentSlots> into = BagLoot.Empty(c) ? [EquipmentSlots.Pockets, EquipmentSlots.TacticalVest] : [EquipmentSlots.Backpack, EquipmentSlots.Pockets, EquipmentSlots.TacticalVest];
+        var r = helper.AddItemWithChildrenToEquipmentSlot(botId, into, id, tpl,
             [new Item { Id = id, Template = tpl, Upd = new Upd { StackObjectsCount = 1 } }], inventory);
         if (r == ItemAddedResult.SUCCESS) Interlocked.Increment(ref ExtrasAdded);
     }

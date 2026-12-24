@@ -55,7 +55,7 @@ public static class ClientSettingsBuilder
             if (map.Id != "labyrinth" || s.AllowPmcLabyrinth)
             {
                 var n = (int)Math.Min(MaxRefill, Math.Max(1, Math.Ceiling(raid / Math.Max(1.0, ms.Inf.DelaySec))));
-                refill = SpawnPlanner.PlanRefill(cfg, plan.Seed, n);
+                refill = SpawnPlanner.PlanRefill(cfg, plan.Seed, n, plan.DiffMix);
             }
         }
 

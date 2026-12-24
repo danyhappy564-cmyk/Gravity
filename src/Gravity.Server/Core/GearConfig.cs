@@ -144,6 +144,8 @@ public sealed record GearSettings(
     public string TierRange { get; init; } = "near";
     /// <summary>1.1.9 부착물 티어 보정(−3~+3, 기본 0): 직접 티어를 안 정한 부착물의 자동 티어를 이만큼 옮긴다. 음수면 낮은 티어 봇도 좋은 부착물.</summary>
     public int PartsShift { get; init; }
+    /// <summary>2.0.2 봇 가방의 무작위 전리품(gear.bagLoot): auto = ORBIT이 있으면 PMC 가방을 비움, empty = 모두 비움, loot = 모두 넣음.</summary>
+    public string BagLoot { get; init; } = "auto";
     /// <summary>2.0.0 #176 모드 아이템 등급 물려받기(웹 gear.inheritTier, 기본 끔): 직접 티어가 없는 모드 방어구가 방호 수치(등급·내구도·재질·무게·칸)가 같은 바닐라 아이템의 자동 티어를 쓴다.</summary>
     public bool InheritTier { get; init; }
     /// <summary>AppleTree를 쓰는지(addons.appletree, 기본 꺼짐). 이 칸이 없는 저장본은 세트가 들어 있을 때만 켜진 것으로 본다.</summary>
@@ -417,7 +419,7 @@ public static partial class ConfigModel
             ClothingOn = r.Node("mods.clothingOn") is System.Text.Json.Nodes.JsonArray ? r.StringList("mods.clothingOn").ToHashSet(StringComparer.Ordinal) : null, PartTiers = r.Bool("weapons.partTiers", true),
             Belts = new BeltSettings(r.Bool(g + "pns.on", true), r.Bool(g + "pns.pmcOnly", true), r.Bool(g + "pns.unlootable", true)),
             Weapons = Gravity.Gear.WeaponExtras.Read(r), SplitAmmo = v110 && r.Bool(g + "splitAmmo", true), Seasonal = r.Bool(g + "seasonal", true), ClothingLevel = r.Bool(g + "clothingLevel", true), ClothingRange = r.Str(g + "clothingRange", "near", "exact", "near", "all"), ModClothUnlockTier = (int)r.Num(g + "modClothUnlockTier", 4, 1, 7), ModClothCheap = r.Bool(g + "modClothCheap", false),
-            TierRange = r.Str(g + "tierRange", "near", "exact", "near", "all"), PartsShift = (int)Math.Round(r.Num(g + "partsShift", 0, -3, 3)), InheritTier = r.Bool(g + "inheritTier", false),
+            TierRange = r.Str(g + "tierRange", "near", "exact", "near", "all"), PartsShift = (int)Math.Round(r.Num(g + "partsShift", 0, -3, 3)), BagLoot = r.Str(g + "bagLoot", "auto", "auto", "empty", "loot"), InheritTier = r.Bool(g + "inheritTier", false),
             AppleTreeOn = AppleTreeFlag(r), Loadouts = AppleTreeFlag(r) ? Gravity.Gear.LoadoutConfig.Parse(r.Node("appletree"), r.Clamped) : Gravity.Gear.LoadoutConfig.Off };
     }
 

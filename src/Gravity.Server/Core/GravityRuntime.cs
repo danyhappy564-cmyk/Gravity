@@ -181,9 +181,11 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
     public Gravity.Spawn.BossProgress BossProgress { get; set; } = new();
 
     /// <param name="realRaid">실제 레이드 시작이면 true: 보스 점증·점감을 굴리고 저장한다(미리 보기·시뮬레이션은 false).</param>
-    public RaidBuild BuildRaid(string id, LocationBase loc, GravityConfig cfg, MapInfo info, int raidSec, int simStart, int s, bool hasClient, bool scavRaid, bool realRaid = false)
+    public RaidBuild BuildRaid(string id, LocationBase loc, GravityConfig cfg, MapInfo info, int raidSec, int simStart, int s, bool hasClient, bool scavRaid, bool realRaid = false, int? playerLevel = null)
     {
-        var plan = SpawnPlanner.Plan(cfg, info, raidSec, simStart, s, clientAliveCap: hasClient);
+        // 2.0.2 PMC 난이도 정하는 방법: 레벨을 모르면(미리 보기) 가장 최근 레이드의 레벨, 그것도 없으면 1.
+        var diff = Gravity.Spawn.SpawnDiff.Resolve(cfg.SpawnFor(id), cfg.Gear, playerLevel ?? LastPlayerLevel, !Detect.GearLocked);
+        var plan = SpawnPlanner.Plan(cfg, info, raidSec, simStart, s, clientAliveCap: hasClient, diff: diff) with { DiffMix = diff };
         // 스캐브: 클라 플러그인이 없으면 바닐라 그대로(웨이브 밖 자동 스폰이 있어 웨이브만 바꿔서는 통제가 안 된다).
         // 클라가 있으면 시작 스캐브(설정한 지연 시각의 묶음)만 서버가 넣고 이후는 클라의 ScavDirector가 맡는다.
         plan = plan with { ScavWaves = hasClient && cfg.MapFor(id).StartScav ? plan.ScavWaves.Where(w => w.IsStart).ToList() : [] };
@@ -193,6 +195,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         else if (id == "labyrinth" && !hasClient) pmcWhy = L.T("클라 플러그인 없음", "no client plugin");
         else if (id == "labyrinth" && !cfg.Spawn.AllowPmcLabyrinth) pmcWhy = L.T("미궁 PMC 꺼짐", "Labyrinth PMCs off");
         if (pmcWhy != null) plan = plan with { Groups = [] };
+        if (realRaid && pmcWhy == null && cfg.SpawnFor(id) is { DiffMode: "tier" } ds) Gravity.Gear.GearRuntime.DiffTables[id] = ds.DiffTiers;
         // 무한 방식: 클라가 있으면 0.1의 촘촘한 PMC 웨이브 대신 시작 분대만 넣고, 이후 PMC는 클라가 RefillGroups로 보충한다(spec 4.6).
         else if (hasClient && cfg.MapFor(id).Style == "infinite") plan = plan with { Groups = plan.Groups.Where(g => g.IsStart).ToList() };
         string? scavNote = null;
@@ -283,6 +286,10 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         return note;
     }
 
+    /// <summary>2.0.2: 세션 → PMC 레벨(로더가 채움). 난이도를 '내 레벨별'·'봇 티어별'로 정할 때 씀.</summary>
+    public Func<string, int?>? LevelOf { get; init; }
+    public int LastPlayerLevel { get; private set; } = 1;
+
     public bool TryApplyToRaid(string name, LocationBase loc, double? simulatedStartSeconds, string? sessionId, int? seed = null, bool scavRaid = false)
     {
         var id = name.ToLowerInvariant();
@@ -291,6 +298,10 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         {
             var cfg = EffectiveConfig(Store.Current);
             LastClientSettings.TryRemove(id, out _);
+            if (Gravity.Gear.GearRuntime.GearMap(id) is { } gm) Gravity.Gear.GearRuntime.DiffTables.TryRemove(gm, out _);
+            int? playerLevel = null;
+            try { playerLevel = sessionId == null ? null : LevelOf?.Invoke(sessionId); } catch { /* 레벨을 못 읽으면 가장 최근 값 */ }
+            if (playerLevel is { } pl) LastPlayerLevel = pl;
             // 장비는 스폰 모듈과 따로: 스폰이 잠기거나 꺼진 판에도 이번 판 모드 아이템 묶음을 새로 고른다.
             var gearNote = PrepareGear(seed ?? Random.Shared.Next(1, int.MaxValue), id);
             var abpsClient = Sessions.AbpsClient(sessionId);
@@ -348,7 +359,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             var simStart = (int)Math.Max(0, simulatedStartSeconds ?? 0);
             var raidSec = (int)Math.Round(loc.EscapeTimeLimit * 60) + simStart; // 5.0: double? → double
             var s = seed ?? Random.Shared.Next(1, int.MaxValue);
-            var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true);
+            var b = BuildRaid(id, loc, cfg, info, raidSec, simStart, s, hasClient, scavRaid, realRaid: true, playerLevel: playerLevel);
             var darkNote = darkBots != null ? AddBlackoutBots(loc, darkBots, cfg, raidSec - simStart, s) : null;
             // 2.0.0(#167) 이벤트 봇마다 정한 상한 방식(상한 표보다 나중에)
             var roleCaps = Gravity.Events.EventCaps.ForRaid(cfg, darkBots != null);

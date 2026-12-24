@@ -19,6 +19,8 @@ public sealed record SpawnPlan(
     string MapId, int RaidSec, int SimStartSec, int Seed, string Style,
     List<PmcGroup> Groups, List<ScavWave> ScavWaves, int BotCap, int DroppedPmcs)
 {
+    /// <summary>이 판 PMC 난이도 비율(보충 분대도 같은 비율을 쓴다).</summary>
+    public PmcDiffMix? DiffMix { get; init; }
     public int PmcTotal => Groups.Sum(g => g.Size);
     public int StartPmcs => Groups.Where(g => g.IsStart).Sum(g => g.Size);
 

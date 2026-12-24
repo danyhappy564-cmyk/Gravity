@@ -102,6 +102,15 @@ public static class GearRuntime
 
     [ThreadStatic] internal static GearContext? Current;
     [ThreadStatic] internal static int? PmcLevel;
+    /// <summary>2.0.2: 난이도에 맞춰 레벨과 함께 미리 뽑은 PMC 티어(난이도를 '봇 티어별'로 정할 때만).</summary>
+    [ThreadStatic] internal static int? PmcTier;
+    /// <summary>이번 판 맵 → 티어별 난이도 표('봇 티어별'일 때만, 레이드 시작 때 넣음).</summary>
+    internal static readonly ConcurrentDictionary<string, double[][]> DiffTables = new();
+    /// <summary>이 봇을 만들 때 쓸 티어별 난이도 표. 맵 이름이 비어 오면(레이드 정보 없이 만든 봇) 표가 하나뿐일 때 그것.</summary>
+    internal static double[][]? DiffTable(string? location) =>
+        GearMap(location) is { } m ? DiffTables.GetValueOrDefault(m) : DiffTables.Count == 1 ? DiffTables.Values.FirstOrDefault() : null;
+    /// <summary>ORBIT 설치 여부(로더가 채움). 봇 가방 '자동'이 씀.</summary>
+    public static bool OrbitInstalled { get; set; }
     /// <summary>AppleTree 세트: 이번 봇에 입힌 세트(필터 후처리에서 넣고 봇 생성이 끝나면 비움). 전리품(약·수류탄) 고르기와 예시 봇 표시가 씀.</summary>
     [ThreadStatic] internal static LoadoutSet? CurrentSet;
     // One reference swap (not a 3-field struct) so threads generating bots at once never read a half-written cache entry
@@ -206,6 +215,7 @@ public class GearLevelPatch : AbstractPatch
     public static void Postfix(BotGenerationDetails botGenerationDetails, ref RandomisedBotLevelResult __result)
     {
         GearRuntime.PmcLevel = null;
+        GearRuntime.PmcTier = null;
         try
         {
             var g = GearRuntime.Active();
@@ -213,6 +223,16 @@ public class GearLevelPatch : AbstractPatch
             var id = GearTier.RoleId(botGenerationDetails.Role, true, botGenerationDetails.Side);
             if (id == null || !g.RoleFor(id).On) return;
             var rnd = Random.Shared;
+            // 2.0.2 난이도를 '봇 티어별'로 정했으면 부탁받은 난이도에 맞는 레벨·티어를 함께 뽑는다.
+            if (GearSample.PreviewTier.Value == null && GearRuntime.DiffTable(botGenerationDetails.Location) is { } table)
+            {
+                var (lv, tier) = Gravity.Spawn.SpawnDiff.DrawFor(g, g.RoleFor(id), botGenerationDetails.PlayerLevel ?? 1,
+                    GearRuntime.ExpTable.Length > 0 ? GearRuntime.ExpTable.Length : int.MaxValue, botGenerationDetails.BotDifficulty, table, rnd);
+                __result = new RandomisedBotLevelResult { Level = lv, Exp = GearRuntime.ExpFor(lv, rnd) };
+                GearRuntime.PmcLevel = lv;
+                GearRuntime.PmcTier = tier;
+                return;
+            }
             // 1.1.6 예시 봇: 고정한 티어의 레벨 구간에서 레벨을 고른다.
             int L = GearSample.PreviewTier.Value is int pt ? GearSample.LevelFor(g, pt, rnd) : GearTier.RandomLevel(g, botGenerationDetails.PlayerLevel ?? 1, false, rnd);
             if (GearRuntime.ExpTable.Length > 0) L = Math.Min(L, GearRuntime.ExpTable.Length);
@@ -274,9 +294,10 @@ public class GearFilterPatch : AbstractPatch
             int? lvl = botGenerationDetails.IsPmc ? GearRuntime.PmcLevel ?? botGenerationDetails.BotLevel : null;
             // 1.1.6 예시 봇: 미리보기 생성이면 그 티어로 고정한다.
             var preview = GearSample.PreviewTier.Value;
-            int tier = preview ?? GearTier.Pick(g, role, group, botGenerationDetails.PlayerLevel ?? 1, lvl, rnd);
+            int? drawn = preview == null && botGenerationDetails.IsPmc ? GearRuntime.PmcTier : null;
+            int tier = preview ?? drawn ?? GearTier.Pick(g, role, group, botGenerationDetails.PlayerLevel ?? 1, lvl, rnd);
             // 1.1.0 장비 다시 굴리기: 이 확률로 한 번 더 굴려 높은 쪽을 쓴다.
-            if (preview == null && role.Reroll > 0 && rnd.NextDouble() * 100 < role.Reroll) tier = Math.Max(tier, GearTier.Pick(g, role, group, botGenerationDetails.PlayerLevel ?? 1, lvl, rnd));
+            if (preview == null && drawn == null && role.Reroll > 0 && rnd.NextDouble() * 100 < role.Reroll) tier = Math.Max(tier, GearTier.Pick(g, role, group, botGenerationDetails.PlayerLevel ?? 1, lvl, rnd));
             var pick = new GearPick(id, group, tier, botGenerationDetails.IsPmc);
             var night = GearRuntime.Night(sessionId);
             var ctx = GearApply.Context(g, pick, GearRuntime.Items, GearRuntime.Raid, night, rnd, GearRuntime.GearMap(botGenerationDetails.Location));
@@ -521,6 +542,7 @@ public class GearBotPatch : AbstractPatch
         GearRuntime.Current = null;
         GearRuntime.CurrentSet = null;
         GearRuntime.PmcLevel = null;
+        GearRuntime.PmcTier = null;
     }
 
     [PatchPostfix]
@@ -529,6 +551,7 @@ public class GearBotPatch : AbstractPatch
         var ctx = GearRuntime.Current;
         GearRuntime.Current = null;
         GearRuntime.PmcLevel = null;
+        GearRuntime.PmcTier = null;
         var worn = GearRuntime.CurrentSet;
         GearRuntime.CurrentSet = null;
         if (worn != null && __result?.Id?.ToString() is { Length: > 0 } wornId) GearSample.RememberSet(wornId, worn.Name, GearSample.PreviewTier.Value != null);

@@ -51,6 +51,12 @@ public sealed record SpawnSettings(
     public int MaxRespawnScav { get; init; }
     // 1.1.4(PR #5) 대원마다 난이도(spawn.diffPerMember, 모든 맵 공통): 켜면 분대장은 분대 난이도, 대원은 난이도 비율에서 따로 뽑는다. 꺼짐 = 분대 전체가 같은 난이도.
     public bool DiffPerMember { get; init; }
+    /// <summary>2.0.2 PMC 난이도 정하는 방법(spawn.diffMode): same = 모두 같게(Diff), tier = 봇 장비 티어별(DiffTiers), level = 내 레벨별(DiffLevels).</summary>
+    public string DiffMode { get; init; } = "same";
+    /// <summary>티어 1~7마다 쉬움·보통·어려움·불가능 비율. 레벨 구간은 여기 두지 않는다(장비 티어의 구간을 그대로 따라감).</summary>
+    public double[][] DiffTiers { get; init; } = Gravity.Spawn.SpawnDiff.Recommended;
+    /// <summary>내 레벨 구간마다의 비율. 비어 있으면 장비 티어 구간 7줄 + 추천값.</summary>
+    public IReadOnlyList<Gravity.Spawn.DiffLevelRow> DiffLevels { get; init; } = [];
 
     // 1.0.8 TotalCap(INBOX #61): 레이드 전체에서 활성화되는 봇 누적 수 상한(0 = 끔). 닿으면 Gravity가 내는 스폰만 멈춘다.
     // 보스·트리거·이벤트·다른 모드 봇은 세기만 하고 막지 않으며, 이미 생성 중인 분대의 대원도 막지 않는다. 사람은 세지 않는다.
@@ -769,11 +775,28 @@ public static partial class ConfigModel
             MaxRespawnPmc = (int)r.Num(sp + "maxRespawn.pmc", 0, 0, 200),
             MaxRespawnScav = (int)r.Num(sp + "maxRespawn.scav", 0, 0, 500),
             DiffPerMember = r.Bool(sp + "diffPerMember", false),
+            DiffMode = r.Str(sp + "diffMode", "same", "same", "tier", "level"),
+            DiffTiers = Gravity.Spawn.SpawnDiff.Recommended.Select((row, t) => row.Select((def, d) => r.Num($"{sp}diffTiers.{t}.{d}", def, 0, 100)).ToArray()).ToArray(),
+            DiffLevels = ReadDiffLevels(r, sp + "diffLevels"),
             KillHoldSec = r.Num(sp + "killHold", 45, 0, 300)
         };
         var startSquad = Squad(r, sp + "startSquad.", 5);
         spawn = spawn with { StartSquad = r.Bool(sp + "startSquad.own", false) && startSquad != null ? startSquad : StartFromChance(spawn.Squad, spawn.StartGroupChance) };
         return spawn;
+    }
+
+    /// <summary>2.0.2 내 레벨별 난이도 줄(spawn.diffLevels = [{from,to,easy,normal,hard,imp}], 최대 20줄).</summary>
+    private static List<Gravity.Spawn.DiffLevelRow> ReadDiffLevels(Reader r, string path)
+    {
+        var rows = new List<Gravity.Spawn.DiffLevelRow>();
+        int n = r.Node(path) is JsonArray a ? Math.Min(a.Count, 20) : 0;
+        for (int i = 0; i < n; i++)
+        {
+            string p = $"{path}.{i}.";
+            int from = (int)r.Num(p + "from", 1, 1, 79), to = (int)r.Num(p + "to", 79, 1, 79);
+            rows.Add(new(from, Math.Max(from, to), [r.Num(p + "easy", 0, 0, 100), r.Num(p + "normal", 0, 0, 100), r.Num(p + "hard", 0, 0, 100), r.Num(p + "imp", 0, 0, 100)]));
+        }
+        return rows;
     }
 
     /// <summary>2.0.0(#184): 옛 '시작 분대 확률'(분대 크기를 뽑은 뒤 2명 이상이면 한 번 더 굴려 실패하면 솔로)을 결과가 같은 비율 한 벌로.
@@ -894,7 +917,7 @@ public static partial class ConfigModel
             var p when p.StartsWith("spawn.protect.", StringComparison.Ordinal) || p.StartsWith("spawn.spacing.", StringComparison.Ordinal) || p is "spawn.pmcDist" or "spawn.scavDist" or "spawn.killHold" => "dist",
             "spawn.placement" or "spawn.hotspotShare" or "spawn.hotspotBoost" or "spawn.wavePoints" => "hotspot",
             var p when p.StartsWith("spawn.groupCap.", StringComparison.Ordinal) || p.StartsWith("spawn.caps.", StringComparison.Ordinal) || p == "spawn.totalCap" => "limits",
-            var p when p.StartsWith("spawn.squad.", StringComparison.Ordinal) || p.StartsWith("spawn.startSquad.", StringComparison.Ordinal) || p.StartsWith("spawn.diff.", StringComparison.Ordinal) || p is "spawn.usecPct" or "spawn.diffPerMember" or "spawn.allowPmcLabyrinth" or "spawn.allowScavLab" => "common",
+            var p when p.StartsWith("spawn.squad.", StringComparison.Ordinal) || p.StartsWith("spawn.startSquad.", StringComparison.Ordinal) || p.StartsWith("spawn.diff.", StringComparison.Ordinal) || p.StartsWith("spawn.diffTiers", StringComparison.Ordinal) || p.StartsWith("spawn.diffLevels", StringComparison.Ordinal) || p == "spawn.diffMode" || p is "spawn.usecPct" or "spawn.diffPerMember" or "spawn.allowPmcLabyrinth" or "spawn.allowScavLab" => "common",
             _ => "flow"
         };
 
