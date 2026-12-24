@@ -59,6 +59,11 @@ public static class LoadoutApply
         if (wb != null) inv.WeaponBuilds = wb;
         if (eb != null) inv.EquipmentBuilds = eb;
         if (!allowClash) DropClashes(inv, chances, set, lk);
+        // 2.0.2 세트가 방탄 리그만 정했으면 방탄복은 안 입힌다. SPT는 방탄복을 먼저 고르고, 입혔으면 방탄 리그를 후보에서 빼므로 세트 리그가 사라졌다.
+        // '같이 입기 허용'이어도 SPT가 둘을 같이 입히지 않으니 똑같이 막는다.
+        if (chances != null && set.Slots.TryGetValue("TacticalVest", out var rig) && rig.Mode != "gravity" && rig.Root is { } rigRoot
+            && (!set.Slots.TryGetValue("ArmorVest", out var armor) || armor.Mode == "gravity") && lk.BlocksSlot(rigRoot.Tpl, "ArmorVest"))
+            chances["ArmorVest"] = 0;
 
         if (bot.BotAppearance is { } app && (set.Side == "any" || string.Equals(set.Side, botSide, StringComparison.OrdinalIgnoreCase)))
         {
@@ -91,7 +96,7 @@ public static class LoadoutApply
         {
             var name = es.ToString();
             if (pool == null || pool.Count == 0 || (set.Slots.TryGetValue(name, out var own) && own.Mode != "gravity")) continue;
-            var bad = pool.Keys.Where(k => { var t = k.ToString(); return mine.Any(m => lk.Conflicts(t, m.Tpl) || lk.BlocksSlot(t, m.Slot)); }).ToList();
+            var bad = pool.Keys.Where(k => { var t = k.ToString(); return mine.Any(m => lk.Conflicts(t, m.Tpl) || lk.BlocksSlot(t, m.Slot) || lk.BlocksSlot(m.Tpl, name)); }).ToList();
             if (bad.Count == 0) continue;
             foreach (var k in bad) pool.Remove(k);
             if (pool.Count == 0 && chances != null) chances[name] = 0;
