@@ -98,13 +98,14 @@ public static class GearTier
     /// <summary>SPT 역할 이름 → 웹 봇 id. 모르는 역할은 null(손대지 않음).</summary>
     public static string? RoleId(string? sptRole, bool isPmc, string? side)
     {
+        // 감염자(이벤트 좀비)는 장비·옷·세트를 건드리지 않는다. PMC 검사보다 먼저 본다(감염된 PMC가 PMC로 표시돼도 막히게, 2.0.2).
+        if ((sptRole ?? "").StartsWith("infected", StringComparison.OrdinalIgnoreCase)) return null;
         if (isPmc) return string.Equals(side, "Bear", StringComparison.OrdinalIgnoreCase) || (sptRole ?? "").Contains("bear", StringComparison.OrdinalIgnoreCase) ? "bear" : "usec";
         var r = (sptRole ?? "").ToLowerInvariant();
         if (r.StartsWith("ruaf")) return "ruaf";
         if (r == "blackdivib") return "wedge";
         if (r == "blackdivision") return null; // 2.0.0: 게임 기본 블랙 디비전(5.0)은 게임 장비 그대로 — 모드 표(blackDivAssault 등)로 보내지 않는다
         if (r.StartsWith("blackdiv")) return "blackdiv";
-        if (r.StartsWith("infected")) return null; // 1.1.6: 감염자(이벤트 좀비)는 장비를 건드리지 않는다
         if (r.StartsWith("sectant")) return r switch // 1.1.6 #106 컬티스트를 갈래마다 따로
         {
             "sectantpriest" => "cult_priest", "sectantpredvestnik" => "cult_predvestnik", "sectantprizrak" => "cult_prizrak", "sectantoni" => "cult_oni",

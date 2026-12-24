@@ -76,6 +76,9 @@ public static class GearClothing
 
     private static string? SideOf(string roleId) => roleId switch { "usec" => "usec", "bear" => "bear", "scav" => "savage", _ => null };
 
+    /// <summary>장비를 끈 이 봇의 옷을 의상 설정이 고치는지(PMC·스캐브만, 의상 탭을 저장한 적이 있을 때).</summary>
+    public static bool Touches(GearSettings g, string roleId) => g.ClothingOn != null && g.Module && SideOf(roleId) != null;
+
     /// <returns>바꾼 항목 수(더함 + 뺌 + 무게 고침).</returns>
     /// <summary>장비를 고치는 봇: 의상 탭대로 모드 옷을 넣은 뒤, 바닐라·모드 옷을 함께 레벨 티어로 거른다(1.1.5).</summary>
     public static int Apply(BotType bot, GearContext c, Random rnd) => Apply(bot, c.Settings, c.Pick.RoleId, c.Items, c.Raid) + LevelFilter(bot, c);

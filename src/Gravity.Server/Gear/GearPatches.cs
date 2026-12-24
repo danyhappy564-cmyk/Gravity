@@ -142,6 +142,7 @@ public static class GearRuntime
     public static void NewRaid(GearSettings g, int seed)
     {
         NvgPhaseStore.Clear();
+        GearVariants.Reset();
         Raid = GearRaid.Pick(Items, g.ModSubset, g.ModWeapons, g.ModEquipment, g.ModAttachments, g.ModOther, g.ModClothing, seed);
         Stats.Clear();
         Dressed = 0;
@@ -226,6 +227,23 @@ public class GearLevelPatch : AbstractPatch
 public class GearFilterPatch : AbstractPatch
 {
     protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BotEquipmentFilterService), nameof(BotEquipmentFilterService.FilterBotEquipment));
+
+    /// <summary>2.0.2: SPT 레벨 필터 바로 앞에서 난이도별 장비·옷 목록을 하나로 합친다(무장은 티어가 정함). Gravity가 안 입히는 봇은 그대로.</summary>
+    [PatchPrefix]
+    public static void Prefix(BotType baseBotNode, BotGenerationDetails botGenerationDetails)
+    {
+        try
+        {
+            var g = GearRuntime.Active();
+            if (g == null || GearVariants.Source == null || botGenerationDetails.IsPlayerScav || GearRuntime.OffMap(botGenerationDetails.Location)) return;
+            var id = GearTier.RoleId(botGenerationDetails.Role, botGenerationDetails.IsPmc, botGenerationDetails.Side);
+            if (id == null) return;
+            bool on = g.RoleFor(id).On;
+            if (!on && !GearClothing.Touches(g, id)) return;
+            GearVariants.ApplyNeutral(baseBotNode, GearVariants.Source(botGenerationDetails.Role), !on);
+        }
+        catch (Exception ex) { GearRuntime.LastError = ex.Message; }
+    }
 
     [PatchPostfix]
     public static void Postfix(MongoId sessionId, BotType baseBotNode, BotGenerationDetails botGenerationDetails)
@@ -520,7 +538,14 @@ public class GearBotPatch : AbstractPatch
         if (ctx is { NvgFollow: true } && __result?.Inventory?.Items != null && __result.Id?.ToString() is { Length: > 0 } nvgBotId)
             try { GearNvg.Record(nvgBotId, ctx.NvgDay, ctx.NvgNight, __result.Inventory.Items, Random.Shared.NextDouble(), worn); }
             catch (Exception ex) { GearRuntime.LastError = ex.Message; }
-        if (pick == null || __result?.Inventory?.Items == null) return;
+        if (__result?.Inventory?.Items == null) return;
+        // 2.0.2: Gravity 장비를 끈 봇도 세트를 입으면 세트의 가방·조끼 속 물건까지 그대로(예전에는 티어가 없어 여기서 끝나 무작위 전리품이 남음).
+        if (pick == null)
+        {
+            try { FinishSet(worn, __result.Inventory.Items, __result.Inventory.Equipment?.ToString(), GearRuntime.Templates); }
+            catch (Exception ex) { GearRuntime.LastError = ex.Message; }
+            return;
+        }
         try
         {
             var g = GearRuntime.Active();
@@ -550,23 +575,29 @@ public class GearBotPatch : AbstractPatch
             if (GearRuntime.Templates is { } mt)
                 GearExtras.TrimSpareMags(__result.Inventory.Items, __result.Inventory.Equipment?.ToString(), g.Weapons.SpareMagOn ? Math.Max(caps.Mags, 1) : caps.Mags,
                     GearMagPatch.IsMag, t => mt.GetValueOrDefault(t));
-            // AppleTree 세트: 조끼·가방·벨트 등 격자 안 물건을 저장한 칸 위치 그대로(봇이 그 칸에 세트와 같은 물건을 입었을 때만). 예비 탄창 자르기 뒤라 세트 탄창은 그대로.
-            if (worn != null && GearRuntime.Templates is { } gt && __result.Inventory.Equipment?.ToString() is { Length: > 0 } eqId)
-            {
-                // SPT forces a side armband on PMCs after the set was applied (pmc.json forceArmband) — put the set armband back
-                if (LoadoutApply.KeepSetArmband(worn, __result.Inventory.Items, eqId, () => new MongoId()) && GearRuntime.LogBots)
-                    Gravity.Core.DiagLog.GearLine($"AppleTree armband {worn.Name}: set armband kept");
-                var (placed, dropped) = LoadoutGrid.Place(worn, __result.Inventory.Items, eqId,
-                    t => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties is { } p ? (Math.Max(1, p.Width), Math.Max(1, p.Height)) : null,
-                    (t, n) => gt.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids?.FirstOrDefault(x => x?.Name == n) is { Properties: { } gp }
-                        ? (gp.CellsH ?? 0, gp.CellsV ?? 0) : null,
-                    () => new MongoId());
-                if (dropped > 0) GearRuntime.LastError = $"AppleTree '{worn.Name}': 격자 물건 {dropped}개를 못 넣음(겹침·밖·없는 격자) / {dropped} grid item(s) did not fit";
-                if (GearRuntime.LogBots && placed + dropped > 0) Gravity.Core.DiagLog.GearLine($"AppleTree grid {worn.Name}: placed {placed}, dropped {dropped}");
-            }
+            // AppleTree 세트의 격자 물건·완장은 예비 탄창 자르기 뒤에(세트 탄창이 잘리지 않게)
+            FinishSet(worn, __result.Inventory.Items, __result.Inventory.Equipment?.ToString(), GearRuntime.Templates);
             if (GearRuntime.LogBots) Gravity.Core.DiagLog.GearLine(BotLine(pick, __result));
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
+    }
+
+    /// <summary>
+    /// AppleTree 세트 마무리: 조끼·가방·벨트 등 격자 안 물건을 저장한 칸 위치 그대로 넣고(봇이 그 칸에 세트와 같은 물건을 입었을 때만), SPT가 바꾼 완장을 되돌린다.
+    /// </summary>
+    internal static void FinishSet(LoadoutSet? worn, List<Item> items, string? equipmentId, IReadOnlyDictionary<MongoId, TemplateItem>? tpls)
+    {
+        if (worn == null || tpls == null || string.IsNullOrEmpty(equipmentId)) return;
+        // SPT forces a side armband on PMCs after the set was applied (pmc.json forceArmband) — put the set armband back
+        if (LoadoutApply.KeepSetArmband(worn, items, equipmentId, () => new MongoId()) && GearRuntime.LogBots)
+            Gravity.Core.DiagLog.GearLine($"AppleTree armband {worn.Name}: set armband kept");
+        var (placed, dropped) = LoadoutGrid.Place(worn, items, equipmentId,
+            t => tpls.TryGetValue(new MongoId(t), out var ti) && ti?.Properties is { } p ? (Math.Max(1, p.Width), Math.Max(1, p.Height)) : null,
+            (t, n) => tpls.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids?.FirstOrDefault(x => x?.Name == n) is { Properties: { } gp }
+                ? (gp.CellsH ?? 0, gp.CellsV ?? 0) : null,
+            () => new MongoId());
+        if (dropped > 0) GearRuntime.LastError = $"AppleTree '{worn.Name}': 격자 물건 {dropped}개를 못 넣음(겹침·밖·없는 격자) / {dropped} grid item(s) did not fit";
+        if (GearRuntime.LogBots && placed + dropped > 0) Gravity.Core.DiagLog.GearLine($"AppleTree grid {worn.Name}: placed {placed}, dropped {dropped}");
     }
 
     /// <summary>
