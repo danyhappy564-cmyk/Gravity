@@ -654,6 +654,9 @@ public class GearBotPatch : AbstractPatch
         string? weapon = null, weaponItem = null;
         double armor = 0;
         bool vest = false, ear = false, plate = false, helmEar = false;
+        // 가방 바로 안에 든 물건 수(-1 = 가방 없음): 봇 가방 설정이 레이드에서 지켜졌는지 확인용
+        var bagId = bot.Inventory?.Items?.FirstOrDefault(i => i.SlotId == "Backpack")?.Id.ToString();
+        int bag = bagId == null ? -1 : bot.Inventory!.Items!.Count(i => i.ParentId == bagId);
         string head = "-"; string? headId = null;
         foreach (var it in bot.Inventory?.Items ?? [])
         {
@@ -685,7 +688,8 @@ public class GearBotPatch : AbstractPatch
             + $"\t{L.T("조준경", "scope")} {On(scope)}\t{L.T("부품", "parts")} {parts}"
             + $"\t{L.T("머리", "head")} {head}"
             + Belt(bot, items)
-            + (ear || helmEar ? "" : EarDiag(pick, bot, tpls));
+            + (ear || helmEar ? "" : EarDiag(pick, bot, tpls))
+            + $"\t{L.T("난이도", "difficulty")} {bot.Info?.Settings?.BotDifficulty ?? "-"}\t{L.T("가방", "bag")} {bag}";
     }
 
     /// <summary>
