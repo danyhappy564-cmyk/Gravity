@@ -28,7 +28,7 @@ namespace Gravity.Client
     public sealed class Plugin : BaseUnityPlugin
 #endif
     {
-        public const string Guid = "com.rf.gravity.client";
+        public const string Guid = "com.realfeels.gravity"; // same as the server ModGuid and the GUID registered on the Forge
         public const string AbpsGuid = "com.acidphantasm.botplacementsystem";
 
         /// <summary>ABPS 플러그인이 같이 깔려 있으면 true(Awake에서 정함).</summary>

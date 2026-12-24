@@ -10,7 +10,7 @@ namespace Gravity;
 /// </summary>
 public record ModMetadata : IModMetadata, IModBlazorMetadata
 {
-    public string ModGuid { get; init; } = "com.rf.gravity";
+    public string ModGuid { get; init; } = "com.realfeels.gravity"; // same as the client GUID and the GUID registered on the Forge
     public string Name { get; init; } = "Gravity";
     public string Author { get; init; } = "R_F";
     public List<string>? Contributors { get; init; }
