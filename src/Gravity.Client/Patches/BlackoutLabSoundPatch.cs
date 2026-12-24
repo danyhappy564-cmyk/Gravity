@@ -30,7 +30,8 @@ namespace Gravity.Client.Patches
             try
             {
                 var info = __instance._locationInfo;
-                var path = info == null ? null : info.relativeBakeDataPath;
+                // 게임 자료에는 폴더 구분이 역슬래시로 적혀 있다
+                var path = info == null ? null : info.relativeBakeDataPath?.Replace('\\', '/');
                 if (path != EventFile && path != DarkFile) return;
 
                 int portals = 0, last = 0;
