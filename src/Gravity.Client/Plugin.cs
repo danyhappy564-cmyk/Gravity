@@ -89,6 +89,7 @@ namespace Gravity.Client
             Enable(new GameStartedPatch());
             Enable(new GameWorldDisposePatch());
 #if SPT5
+            Enable(new BlackoutLabSoundPatch()); // 블랙아웃 랩 (연구소)이 할로윈 연구소 소리 파일을 읽던 것
             Enable(new SoundPortalPatch()); // 블랙아웃 랩 (연구소) 소리 자료의 없는 문 → 게임 튕김 막기, 스폰과 무관
 #endif
             Enable(new NvgPhasePatch()); // 1.1.7 #108: 스폰 잠금·ABPS와 무관(장비 쪽), 인사 판 호환일 때만 동작

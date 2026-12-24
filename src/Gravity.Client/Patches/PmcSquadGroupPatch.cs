@@ -36,6 +36,9 @@ namespace Gravity.Client.Patches
         private static RaidContext? _squadsRaid;
         private static int _squadNo;
 
+        /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
+        internal static void Forget() { Squads5.Clear(); _squadsRaid = null; _squadNo = 0; }
+
         // 1.3.5 GetGroupAndSetEnemies(bot, zone, BotSpawnBossAndGroupParams): 네이티브 호출 목록(interop MethodXrefScanCache, 2026-12-08)은
         // IsBoss/IsFollower → Groups.TryGetValue → new BotsGroup(zone, BotGame, bot, _deadBodiesController, forBoss) → Groups.Add/AddNoKey 뿐.
         // 4.1의 GetBotEnemiesList·SetBotAsEnemy(무리 배정 때 적 등록)는 1.3.5에 없다 → 원래 함수와 같게 무리만 고른다.

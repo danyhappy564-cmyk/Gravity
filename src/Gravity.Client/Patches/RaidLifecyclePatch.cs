@@ -83,7 +83,11 @@ namespace Gravity.Client.Patches
                 if (srv.BossLocationSpawn != null) location.BossLocationSpawn = srv.BossLocationSpawn;
                 if (srv.waves != null) location.waves = srv.waves;
                 if (srv.MinMaxBots != null) location.MinMaxBots = srv.MinMaxBots;
-                Log.Info($"SPT 5.0: 레이드 시작 응답의 웨이브를 레이드에 넣음(보스·PMC 웨이브 {before}→{location.BossLocationSpawn?.Length ?? 0}개, 스캐브 웨이브 {location.waves?.Length ?? 0}개)");
+                // 2.0.1: 봇끼리 적대 표도 서버 것으로. 메뉴 자료의 표는 USEC와 BEAR가 네 번에 한 번만 싸운다.
+                var hostility = srv.BotLocationModifier?.AdditionalHostilitySettings;
+                bool taken = hostility != null && hostility.Length > 0 && location.BotLocationModifier != null;
+                if (taken) location.BotLocationModifier!.AdditionalHostilitySettings = hostility;
+                Log.Info($"SPT 5.0: 레이드 시작 응답의 웨이브를 레이드에 넣음(보스·PMC 웨이브 {before}→{location.BossLocationSpawn?.Length ?? 0}개, 스캐브 웨이브 {location.waves?.Length ?? 0}개, 봇끼리 적대 표 {(taken ? hostility!.Length + "종" : "없음")})");
             }
             catch (Exception ex)
             {
@@ -153,6 +157,23 @@ namespace Gravity.Client.Patches
             catch (Exception ex)
             {
                 Log.ErrorOnce("GameWorldDispose", ex);
+            }
+            try
+            {
+                // 지난 레이드 물건을 하나라도 정적 칸에 들고 있으면 게임이 그 맵을 메모리에서 못 내린다(다음 레이드까지 남음)
+                PointNav.Forget();
+                ScavPointFilter.Forget();
+                PmcZones.Forget();
+                NvgFlagCache.Forget();
+                PmcTrySpawnPatch.Forget();
+                PmcCapDelayPatch.Forget();
+#if SPT5
+                PmcSquadGroupPatch.Forget();
+#endif
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("RaidForget", ex);
             }
         }
     }

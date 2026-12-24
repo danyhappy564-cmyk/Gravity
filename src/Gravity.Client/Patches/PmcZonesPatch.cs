@@ -92,6 +92,9 @@ namespace Gravity.Client.Patches
         private static readonly NavMeshPath CorePath = new NavMeshPath();
         private static readonly List<KeyValuePair<float, AICorePoint>> Near = new List<KeyValuePair<float, AICorePoint>>();
 
+        /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
+        internal static void Forget() => Near.Clear();
+
         /// <summary>
         /// 위치에서 가까운 AI 이동망 시작점(MaxCoreDist m 안, 위아래 차이는 3배로 셈). 가까운 순서로 PathTries개까지 NavMesh 경로가 끝까지
         /// 이어지는지 보고(다른 층·막힌 건물 안팎에 붙지 않게, Codex 6차 9번) 이어지는 첫 시작점을 고른다. 하나도 확인 못 하면 가장 가까운 것
