@@ -35,6 +35,9 @@ namespace Gravity.Client.Patches
         private static RaidContext? _owner;
         private static bool _off;
 
+        /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
+        internal static void Forget() { Bad.Clear(); Near.Clear(); _cores = null; _owner = null; }
+
         /// <summary>이 지점에 봇을 올리면 안 되는지(검사 전·검사 꺼짐이면 false).</summary>
         internal static bool IsBad(ISpawnPoint? p)
         {
@@ -296,6 +299,9 @@ namespace Gravity.Client.Patches
         private static readonly List<ISpawnPoint> Pool = new List<ISpawnPoint>();
         private static readonly HashSet<ISpawnPoint> Seen = new HashSet<ISpawnPoint>();
         private static readonly Dictionary<string, float> LastDelayLog = new Dictionary<string, float>();
+
+        /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
+        internal static void Forget() { Humans.Clear(); Pool.Clear(); Seen.Clear(); }
 
         private static bool ScavRole(WildSpawnType r) =>
             r == WildSpawnType.assault || r == WildSpawnType.assaultGroup || r == WildSpawnType.cursedAssault || r == WildSpawnType.marksman;

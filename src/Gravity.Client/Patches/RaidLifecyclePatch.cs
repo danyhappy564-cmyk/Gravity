@@ -158,6 +158,23 @@ namespace Gravity.Client.Patches
             {
                 Log.ErrorOnce("GameWorldDispose", ex);
             }
+            try
+            {
+                // 지난 레이드 물건을 하나라도 정적 칸에 들고 있으면 게임이 그 맵을 메모리에서 못 내린다(다음 레이드까지 남음)
+                PointNav.Forget();
+                ScavPointFilter.Forget();
+                PmcZones.Forget();
+                NvgFlagCache.Forget();
+                PmcTrySpawnPatch.Forget();
+                PmcCapDelayPatch.Forget();
+#if SPT5
+                PmcSquadGroupPatch.Forget();
+#endif
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("RaidForget", ex);
+            }
         }
     }
 }

@@ -221,6 +221,9 @@ namespace Gravity.Client.Patches
 
         private static readonly Dictionary<BossLocationSpawn, float> TryLast = new Dictionary<BossLocationSpawn, float>();
 
+        /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
+        internal static void Forget() => TryLast.Clear();
+
         /// <summary>진단(verbose): Gravity PMC 분대 TrySpawn 결과. 성공은 매번, 실패는 분대마다 15초에 한 줄.</summary>
         private static void TryDiag(RaidContext c, Ctx ctx, BossLocationSpawn wave, bool result, float now)
         {
@@ -333,6 +336,9 @@ namespace Gravity.Client.Patches
         }
 
         private static readonly Dictionary<BossLocationSpawn, float> DiagLast = new Dictionary<BossLocationSpawn, float>();
+
+        /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
+        internal static void Forget() => DiagLast.Clear();
 
         /// <summary>진단(diag.log = verbose일 때만): PMC 분대가 대기열로 갈 때 게임 상한 상태를 분대마다 20초에 한 줄.</summary>
         private static void QueueDiag(RaidContext c, BotBossSpawn? boss, BossLocationSpawn wave)

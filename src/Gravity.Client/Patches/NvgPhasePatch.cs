@@ -69,6 +69,9 @@ namespace Gravity.Client.Patches
         private static Dictionary<string, string>? _flags;
         private static float _last = -999f;
 
+        /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
+        internal static void Forget() { _world = null; _flags = null; _last = -999f; }
+
         internal static IReadOnlyDictionary<string, string>? Get(GameWorld world, string botId)
         {
             if (!Cast.Same(world, _world)) { _world = world; _flags = null; _last = -999f; }
