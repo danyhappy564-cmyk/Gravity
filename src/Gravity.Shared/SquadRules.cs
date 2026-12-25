@@ -24,6 +24,13 @@ namespace Gravity.Shared
         /// 1.0 3차 점검에서 레이드 중 불린 분대는 몸 읽기로 2~4분 늦게 나왔다.</summary>
         public const double InFlightMaxSec = 240;
 
+        /// <summary>
+        /// 2.0.3 같은 분대 대원이라 적 판정을 건너뛸지. wave는 웨이브 자료 주소(0 = 모름)이고, 같은 웨이브여도 진영이 다르면 다른 무리다.
+        /// 죽은 대원은 게임이 시체로 처리해야 하므로 건너뛰지 않는다.
+        /// </summary>
+        public static bool KeepFriendly(long groupWave, long botWave, bool sameSide, bool alive) =>
+            groupWave != 0 && groupWave == botWave && sameSide && alive;
+
         public static bool Overlaps(double nearestOtherPmc) => nearestOtherPmc < OverlapDist;
 
         public static bool IsLate(double lateSec) => lateSec >= LateReportSec;

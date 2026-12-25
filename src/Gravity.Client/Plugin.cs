@@ -117,6 +117,11 @@ namespace Gravity.Client
                 Enable(new PmcCapDelayPatch());
                 // 웨이브 하나 = 무리 하나: 같은 구역·같은 진영 분대가 게임 무리 배정에서 한 무리로 합쳐지지 않게
                 Enable(new PmcSquadGroupPatch());
+#if SPT5
+                // 2.0.3: 같은 분대 PMC가 합류하기 전에 자기 분대의 적으로 오르던 것
+                Enable(new SquadHostilityPatch());
+                Enable(new SquadJoinPatch());
+#endif
                 // 게임 자체 상한 검사(BotBossSpawn.Spawn 안 CheckOnMax)도 Gravity 분대는 상한 제외 팩션을 빼고 본다(1.0, Codex 검토 1번)
                 Enable(new BossSpawnScopePatch());
                 Enable(new CheckOnMaxPatch());

@@ -33,11 +33,23 @@ namespace Gravity.Client.Patches
         /// </summary>
         private static readonly Dictionary<IntPtr, (ShallBeGroupParams Key, BotsGroup Group, int No, WildSpawnType Side)> Squads5 =
             new Dictionary<IntPtr, (ShallBeGroupParams, BotsGroup, int, WildSpawnType)>();
+        /// <summary>무리의 적대 판정 자료(네이티브 포인터) → 그 무리를 만든 웨이브와 진영(2.0.3 분대 적대). 무리를 붙잡아 포인터가 다시 쓰이지 않는다.</summary>
+        private static readonly Dictionary<IntPtr, (IntPtr Wave, WildSpawnType Side, BotsGroup Hold)> Waves5 =
+            new Dictionary<IntPtr, (IntPtr, WildSpawnType, BotsGroup)>();
         private static RaidContext? _squadsRaid;
         private static int _squadNo;
 
         /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
-        internal static void Forget() { Squads5.Clear(); _squadsRaid = null; _squadNo = 0; }
+        internal static void Forget() { Squads5.Clear(); Waves5.Clear(); _squadsRaid = null; _squadNo = 0; }
+
+        /// <summary>Gravity가 묶은 PMC 분대 무리면 그 웨이브와 진영.</summary>
+        internal static bool TryGetWave(BotGroupInnerHostilityData? data, out IntPtr wave, out WildSpawnType side)
+        {
+            wave = IntPtr.Zero; side = default;
+            if (data == null || Waves5.Count == 0 || !Waves5.TryGetValue(data.Pointer, out var e)) return false;
+            wave = e.Wave; side = e.Side;
+            return true;
+        }
 
         // 1.3.5 GetGroupAndSetEnemies(bot, zone, BotSpawnBossAndGroupParams): 네이티브 호출 목록(interop MethodXrefScanCache, 2026-12-08)은
         // IsBoss/IsFollower → Groups.TryGetValue → new BotsGroup(zone, BotGame, bot, _deadBodiesController, forBoss) → Groups.Add/AddNoKey 뿐.
@@ -50,7 +62,7 @@ namespace Gravity.Client.Patches
             {
                 var c = RaidContext.Current;
                 if (c == null || bot == null || zone == null) return true;
-                if (!Cast.Same(_squadsRaid, c)) { Squads5.Clear(); _squadsRaid = c; _squadNo = 0; }
+                if (!Cast.Same(_squadsRaid, c)) { Squads5.Clear(); Waves5.Clear(); _squadsRaid = c; _squadNo = 0; }
                 var role = bot.Profile?.Info?.Settings?.Role;
                 if (role == null || !role.Value.IsPmcBot()) return true;
                 var squad = bot.SpawnProfileData?.SpawnParams?.ShallBeGroup;
@@ -76,6 +88,9 @@ namespace Gravity.Client.Patches
                 group.TargetMembersCount = squad.StartCount;
                 int no = ++_squadNo;
                 Squads5[key] = (squad, group, no, side);
+                var hostility = group.BotGroupHostility?.InnerHostilityData;
+                if (hostility != null) Waves5[hostility.Pointer] = (key, side, group);
+                else Log.WarnOnce("squad-hostility", "분대 무리: 적대 판정 자료가 없어 분대 아군 판정을 못 겁니다");
                 Log.Verbose($"분대 무리 새로: {role} {bot.Profile?.Nickname} → 무리#{no}({side}, {zone.NameZone}, 목표 {squad.StartCount}, 웨이브 {key.ToInt64():X})");
                 __result = group;
                 return false;
