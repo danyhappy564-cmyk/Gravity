@@ -656,7 +656,8 @@ public class GearBotPatch : AbstractPatch
         bool vest = false, ear = false, plate = false, helmEar = false;
         // 가방 바로 안에 든 물건 수(-1 = 가방 없음): 봇 가방 설정이 레이드에서 지켜졌는지 확인용
         var bagId = bot.Inventory?.Items?.FirstOrDefault(i => i.SlotId == "Backpack")?.Id.ToString();
-        int bag = bagId == null ? -1 : bot.Inventory!.Items!.Count(i => i.ParentId == bagId);
+        var inBag = bagId == null ? [] : bot.Inventory!.Items!.Where(i => i.ParentId == bagId).Select(i => GearRuntime.NameOf(i.Template.ToString()) ?? i.Template.ToString()).ToList();
+        var bag = bagId == null ? "-1" : inBag.Count == 0 ? "0" : $"{inBag.Count} ({string.Join(", ", inBag)})";
         string head = "-"; string? headId = null;
         foreach (var it in bot.Inventory?.Items ?? [])
         {
