@@ -17,9 +17,9 @@
 
 ## Changelog
 
-The full changelog (143 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-015.md`](changelog/CHANGELOG-015.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (144 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-015.md`](changelog/CHANGELOG-015.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 2.0.4
+# Gravity 2.0.5
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
@@ -71,6 +71,8 @@ A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.c
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**2.0.5:** Fixed USEC and BEAR rarely fighting on the level 1–20 version of **Ground Zero**. The game's data for that map has no PMC hostility entries, so the chances set by the server had nowhere to go. It now gets the same entries as the level 21+ version. Expect more PMC fights on that map.
 
 **2.0.4:** Fixed low-tier PMCs carrying ammo above their tier. Calibers with only one high-tier round in the game's bot ammo list caused it, such as FMJ SX in the MP7. Gravity now picks a round of the same caliber that fits the tier and penetration cap. Fixed mod guns made from a copy of another gun sometimes spawning with the original gun's caliber. Fixed bots losing all their spare magazines when an AppleTree set had any item in its rig. New option to mark items in PMC backpacks and pockets as **found in raid**. Off by default, which keeps the game's rule.
 
