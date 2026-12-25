@@ -141,6 +141,10 @@ public class GravityLoader(
                 logger.Info($"{GravityInfo.Tag} {L.T("RUAF 검문소 반경은 RUAF 값 그대로", "RUAF checkpoint radius left to RUAF")}: {Gravity.Factions.RuafLink.Status}");
         }
         new RaidStartPatch().Enable();
+        PmcHostilityPatch.Donor = () => locations.GetLocation(PmcHostility.DonorMap)?.Base;
+        PmcHostilityPatch.Info = DiagLog.Info(m => logger.Info(m));
+        PmcHostilityPatch.Warn = DiagLog.Warn(m => logger.Warning(m));
+        new PmcHostilityPatch().Enable();
         new DarkLabPatch().Enable();
         GravityRuntime.Instance?.RollDarkLab(); // 서버 시작 직후 첫 목록도 설정을 따르게
 
