@@ -198,6 +198,7 @@ public static class GearApply
                     }
                     if (drop) { pool.Remove(mid); removed++; }
                 }
+                if (managed && useTable && controls) TableShare(pool, orig, slot, table, c);
                 // 1.1.5 장비 후보 범위(gear.tierRange): 자동 티어 아이템 중 봇 티어(near는 한 단계 아래까지)보다 낮은 것은 뺀다.
                 // 사람이 표에 무게를 직접 준 아이템은 그대로 둔다. 다 빠지면 남은 것 중 가장 가까운 아래 티어만 남긴다(스캐브처럼 원래 목록이 낮은 봇).
                 // 1.1.6 #106 모드 자동 끼우기: 원래 목록·표에 없는 모드 아이템을 아이템 티어대로 더한다(이번 판 모드 묶음·블랙리스트·PMC 전용 등은 Blocked가 거름).
@@ -781,6 +782,30 @@ public static class GearApply
             kept += grp.Count();
         }
         foreach (var m in below) if (!back.Contains(m)) pool.Remove(m);
+    }
+
+    /// <summary>
+    /// 2.0.2: 표에서 한 종류(예: 돌격소총)만 채우고 다른 종류는 비워 자동으로 둔 칸. 표 무게(10 안팎)는 5.0 게임 자료의 무게(합이 수만)와 자가 달라
+    /// 그대로 섞으면 직접 넣은 총이 거의 안 나왔다(인게임 시험: 125명 중 1명). 직접 채운 종류마다, 그 종류가 원래 차지하던 몫만큼 무게를 맞춘다.
+    /// 종류 안 비율은 표 그대로. 자동인 종류가 하나도 없으면(모두 채움·목록 전용 표) 건드리지 않는다.
+    /// </summary>
+    internal static void TableShare(Dictionary<MongoId, double> pool, List<KeyValuePair<MongoId, double>> orig, string slot, GearTable table, GearContext c)
+    {
+        double? Own(MongoId m) => c.Info(m.ToString()) is { } i ? GearPools.Weight(table, i, m.ToString(), slot) : null;
+        string Kind(MongoId m) => c.Info(m.ToString())?.Slot ?? "";
+        var auto = pool.Where(kv => kv.Value > 0 && Own(kv.Key) == null).Select(kv => kv.Value).ToList();
+        if (auto.Count == 0) return;
+        int lo = c.TierRange == "all" ? 0 : RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown);
+        foreach (var grp in pool.Where(kv => kv.Value > 0 && Own(kv.Key) is > 0).GroupBy(kv => Kind(kv.Key)).ToList())
+        {
+            var had = orig.Where(kv => kv.Value > 0 && Kind(kv.Key) == grp.Key && !c.Blocked(kv.Key.ToString()))
+                .Select(kv => (W: kv.Value, T: c.TierOf(slot, kv.Key.ToString()))).Where(x => x.T <= c.Pick.Tier).ToList();
+            if (had.Any(x => x.T >= lo)) had = had.Where(x => x.T >= lo).ToList();
+            double share = had.Sum(x => x.W * Factor(c.Pick.Tier - x.T));
+            if (share <= 0) share = auto.Average() * grp.Count(); // 원래 목록에 없던 종류: 다른 아이템 하나만큼씩
+            double k = share / grp.Sum(kv => kv.Value);
+            foreach (var (m, w) in grp.ToList()) pool[m] = w * k;
+        }
     }
 
     internal static void DropWrongCaliberMags(HashSet<MongoId> set, string weaponId, IReadOnlyDictionary<MongoId, TemplateItem> tpls)
