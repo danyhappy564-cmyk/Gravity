@@ -194,8 +194,8 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         if (id.StartsWith("factory4") && !hasClient) pmcWhy = L.T("클라 플러그인 없음", "no client plugin");
         else if (id == "labyrinth" && !hasClient) pmcWhy = L.T("클라 플러그인 없음", "no client plugin");
         else if (id == "labyrinth" && !cfg.Spawn.AllowPmcLabyrinth) pmcWhy = L.T("미궁 PMC 꺼짐", "Labyrinth PMCs off");
+        if (realRaid && pmcWhy == null && cfg.SpawnFor(id) is { DiffMode: "tier" } ds) Gravity.Gear.GearRuntime.SetDiffTable(id, ds.DiffTiers);
         if (pmcWhy != null) plan = plan with { Groups = [] };
-        if (realRaid && pmcWhy == null && cfg.SpawnFor(id) is { DiffMode: "tier" } ds) Gravity.Gear.GearRuntime.DiffTables[id] = ds.DiffTiers;
         // 무한 방식: 클라가 있으면 0.1의 촘촘한 PMC 웨이브 대신 시작 분대만 넣고, 이후 PMC는 클라가 RefillGroups로 보충한다(spec 4.6).
         else if (hasClient && cfg.MapFor(id).Style == "infinite") plan = plan with { Groups = plan.Groups.Where(g => g.IsStart).ToList() };
         string? scavNote = null;
@@ -298,7 +298,8 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         {
             var cfg = EffectiveConfig(Store.Current);
             LastClientSettings.TryRemove(id, out _);
-            if (Gravity.Gear.GearRuntime.GearMap(id) is { } gm) Gravity.Gear.GearRuntime.DiffTables.TryRemove(gm, out _);
+            if (cfg.SpawnFor(id).DiffMode != "tier") Gravity.Gear.GearRuntime.DiffTables.Clear(); // 방법을 바꿨으면 앞 판의 표를 남기지 않는다
+            else if (Gravity.Gear.GearRuntime.GearMap(id) is { } gm) Gravity.Gear.GearRuntime.DiffTables.TryRemove(gm, out _);
             int? playerLevel = null;
             try { playerLevel = sessionId == null ? null : LevelOf?.Invoke(sessionId); } catch { /* 레벨을 못 읽으면 가장 최근 값 */ }
             if (playerLevel is { } pl) LastPlayerLevel = pl;

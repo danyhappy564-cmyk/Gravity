@@ -106,9 +106,10 @@ public static class GearRuntime
     [ThreadStatic] internal static int? PmcTier;
     /// <summary>이번 판 맵 → 티어별 난이도 표('봇 티어별'일 때만, 레이드 시작 때 넣음).</summary>
     internal static readonly ConcurrentDictionary<string, double[][]> DiffTables = new();
-    /// <summary>이 봇을 만들 때 쓸 티어별 난이도 표. 맵 이름이 비어 오면(레이드 정보 없이 만든 봇) 표가 하나뿐일 때 그것.</summary>
+    /// <summary>이 봇을 만들 때 쓸 티어별 난이도 표. 맵 이름이 비어 오면(레이드 정보 없이 만든 봇) 아무 표나 — 표는 모든 맵 공통이다.</summary>
     internal static double[][]? DiffTable(string? location) =>
-        GearMap(location) is { } m ? DiffTables.GetValueOrDefault(m) : DiffTables.Count == 1 ? DiffTables.Values.FirstOrDefault() : null;
+        GearMap(location) is { } m ? DiffTables.GetValueOrDefault(m) : DiffTables.Values.FirstOrDefault();
+    internal static void SetDiffTable(string id, double[][] table) => DiffTables[GearMap(id) ?? id] = table;
     /// <summary>ORBIT 설치 여부(로더가 채움). 봇 가방 '자동'이 씀.</summary>
     public static bool OrbitInstalled { get; set; }
     /// <summary>AppleTree 세트: 이번 봇에 입힌 세트(필터 후처리에서 넣고 봇 생성이 끝나면 비움). 전리품(약·수류탄) 고르기와 예시 봇 표시가 씀.</summary>
