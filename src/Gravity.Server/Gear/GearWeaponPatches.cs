@@ -121,30 +121,38 @@ public class GearMagPatch : AbstractPatch
             // 12-19: 이 봇의 예비 탄창 수에 0개가 없으면(늘 1개 이상이어야 하면) 스위치와 상관없이 주무기에 하나는 넣는다.
             // SPT는 조끼·주머니에 안 들어가는 100~200발 상자 탄창을 그냥 버려, 기관총 봇이 여분 탄 없이 나왔다(PMC 1800명 중 2%).
             bool must = AlwaysSpare(magWeights?.Weights) && ctx.Caps.Mags > 0 && generatedWeaponResult.Weapon.FirstOrDefault()?.SlotId == "FirstPrimaryWeapon";
-            if ((w.SpareMagOn || must) && MagHelper is { } magHelper) EnsureSpareMag(helper, magHelper, botId, generatedWeaponResult, inventory, ctx);
+            bool instead = (w.SpareMagOn || must) && MagHelper is { } magHelper && !EnsureSpareMag(helper, magHelper, botId, generatedWeaponResult, inventory, ctx);
+            // 2.0.4(12-26 전수조사): 2x2 드럼만 맞는 총(RPDN)에 작은 칸 조끼·가방 없음이면 탄창이 어디에도 안 들어가 여분이 0이었다 → 낱탄으로 대신한다.
+            if (instead) AddLoose(helper, botId, generatedWeaponResult.ChosenAmmoTemplate, inventory, w, stack => [stack, stack]);
             if (generatedWeaponResult.Weapon.FirstOrDefault()?.SlotId != "FirstPrimaryWeapon") return;
             // 1.1.0 상탄 따로 넣기: 총·여분 탄창 위쪽 일부를 더 좋은 탄으로(주무기 차례에 한 번).
             GearExtras.TopLoad(inventory.Items, ctx, Random.Shared);
             // 1.1.0 티어 귀중품·열쇠/카드: 확률에 걸리면 하나를 가방·주머니·조끼 빈자리에.
             AddOne(helper, botId, inventory, ctx, ctx.Caps.Valuables, GearRuntime.ValuableIds);
             if (ctx.Role.Keys) AddOne(helper, botId, inventory, ctx, ctx.Caps.Keycard, GearRuntime.KeyIds);
-            if (!w.LooseOn) return;
-            var ammo = generatedWeaponResult.ChosenAmmoTemplate;
-            if (GearRuntime.Templates?.GetValueOrDefault(ammo) is not { } t) return;
-            var slots = LooseSlots;
-            // 1.1.2: 한 칸 크기 기준 = EFT 기본(원본 items.json, 기본값) 또는 게임 값(SVM 등이 바꾼 값 그대로).
-            var (vs, vc) = GearRuntime.VanillaAmmo.Lookup(ammo.ToString(), t.Properties?.Caliber);
-            var stack = w.LooseStackBase(t.Properties?.StackMaxSize ?? 0, vs, vc);
-            foreach (var n in w.LooseStacks(Random.Shared, stack))
-            {
-                var id = new MongoId();
-                var r = helper.AddItemWithChildrenToEquipmentSlot(botId, slots, id, ammo,
-                    [new Item { Id = id, Template = ammo, Upd = new Upd { StackObjectsCount = n } }], inventory);
-                if (r != ItemAddedResult.SUCCESS) break;
-                Interlocked.Increment(ref LooseAdded);
-            }
+            if (!w.LooseOn || instead) return;
+            AddLoose(helper, botId, generatedWeaponResult.ChosenAmmoTemplate, inventory, w, stack => w.LooseStacks(Random.Shared, stack));
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
+    }
+
+    /// <summary>낱개 탄 묶음을 주머니·조끼·가방 빈자리에 넣는다. 묶음 수·크기는 stacks가 한 칸 크기를 받아 정한다.</summary>
+    private static void AddLoose(BotGeneratorHelper helper, MongoId botId, MongoId ammo, BotBaseInventory inventory, WeaponExtras w, Func<int, List<int>> stacks)
+    {
+        if (GearRuntime.Templates?.GetValueOrDefault(ammo) is not { } t) return;
+        var slots = LooseSlots;
+        // 1.1.2: 한 칸 크기 기준 = EFT 기본(원본 items.json, 기본값) 또는 게임 값(SVM 등이 바꾼 값 그대로).
+        var (vs, vc) = GearRuntime.VanillaAmmo.Lookup(ammo.ToString(), t.Properties?.Caliber);
+        var stack = w.LooseStackBase(t.Properties?.StackMaxSize ?? 0, vs, vc);
+        if (stack <= 0) return;
+        foreach (var n in stacks(stack))
+        {
+            var id = new MongoId();
+            var r = helper.AddItemWithChildrenToEquipmentSlot(botId, slots, id, ammo,
+                [new Item { Id = id, Template = ammo, Upd = new Upd { StackObjectsCount = n } }], inventory);
+            if (r != ItemAddedResult.SUCCESS) break;
+            Interlocked.Increment(ref LooseAdded);
+        }
     }
 
     /// <summary>예비 탄창 수 가중치에 0개가 없는지(비었으면 거짓).</summary>
@@ -184,22 +192,23 @@ public class GearMagPatch : AbstractPatch
     /// <summary>
     /// 여분 탄창 최소 1개: 이 총이 탈착식 탄창을 쓰는데 봇(보안 컨테이너 밖)에 예비 탄창이 하나도 없으면, 예비 탄(상탄/하탄 분리 반영)을 채운 탄창 하나를
     /// 조끼·주머니·가방 빈자리에 넣는다. SPT는 예비 탄창을 조끼·주머니에만 넣고 수 가중치에 0개가 있을 수 있다(티어 탄창 상한 0·대용량 탄창 최대 0 포함).
-    /// 탄창 후보: 꽂힌 탄창 → 총 기본 탄창 → 맞는 다른 탈착식 탄창(작은 칸부터, 막힌 아이템 제외). 어디에도 안 들어가면 넣지 않는다.
+    /// 탄창 후보: 꽂힌 탄창 → 총 기본 탄창 → 맞는 다른 탈착식 탄창(작은 칸부터, 막힌 아이템 제외). 어디에도 안 들어가면 거짓(부른 쪽이 낱탄으로 대신한다).
     /// </summary>
-    private static void EnsureSpareMag(BotGeneratorHelper helper, BotWeaponGeneratorHelper magHelper, MongoId botId, GenerateWeaponResult result, BotBaseInventory inventory, GearContext c)
+    private static bool EnsureSpareMag(BotGeneratorHelper helper, BotWeaponGeneratorHelper magHelper, MongoId botId, GenerateWeaponResult result, BotBaseInventory inventory, GearContext c)
     {
         var tpls = GearRuntime.Templates;
-        if (tpls == null || result.Weapon is not { } weapon || weapon.FirstOrDefault() is not { } root || result.WeaponTemplate == null || inventory.Items is not { } items) return;
+        if (tpls == null || result.Weapon is not { } weapon || weapon.FirstOrDefault() is not { } root || result.WeaponTemplate == null || inventory.Items is not { } items) return true;
         var loaded = weapon.FirstOrDefault(i => i.SlotId == "mod_magazine" && i.ParentId == root.Id.ToString());
-        if (loaded == null || tpls.GetValueOrDefault(loaded.Template) is not { } loadedTpl || !Detachable(loadedTpl)) return;
-        if (GearExtras.SpareMags(items, inventory.Equipment?.ToString(), IsMag).Count > 0) return;
+        if (loaded == null || tpls.GetValueOrDefault(loaded.Template) is not { } loadedTpl || !Detachable(loadedTpl)) return true;
+        if (GearExtras.SpareMags(items, inventory.Equipment?.ToString(), IsMag).Count > 0) return true;
         foreach (var mag in SpareMagCandidates(result.WeaponTemplate, loadedTpl, tpls, c))
         {
             var withAmmo = magHelper.CreateMagazineWithAmmo(mag.Id, result.ChosenAmmoTemplate, mag);
             var r = helper.AddItemWithChildrenToEquipmentSlot(botId, MagSlots, withAmmo[0].Id, mag.Id, withAmmo, inventory);
-            if (r == ItemAddedResult.SUCCESS) { Interlocked.Increment(ref SpareMagAdded); return; }
-            if (r == ItemAddedResult.NO_CONTAINERS) return;
+            if (r == ItemAddedResult.SUCCESS) { Interlocked.Increment(ref SpareMagAdded); return true; }
+            if (r == ItemAddedResult.NO_CONTAINERS) break;
         }
+        return false;
     }
 
     /// <summary>탈착식 탄창(내장 탄창·총열 장전이 아님). 탈착식인데 내부 장전도 되는 탄창 포함.</summary>
