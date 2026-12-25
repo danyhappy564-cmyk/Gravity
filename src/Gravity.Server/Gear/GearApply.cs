@@ -84,6 +84,52 @@ public static class GearApply
         ["Headwear", "Earpiece", "FaceCover", "ArmorVest", "TacticalVest", "Backpack", "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster", "Eyewear"];
     private static readonly string[] ClassCapped = ["Headwear", "ArmorVest", "TacticalVest"];
 
+    /// <summary>
+    /// 2.0.4 #293: Gravity가 쥐여 준 총의 구경이 봇 탄 목록에 없으면 SPT는 총의 기본 탄을 그대로 쓴다(T1 PMC의 .357 리볼버가 관통 35 FMJ,
+    /// 다른 총을 복제해 만든 모드 총은 원본 총의 탄). 그 기본 탄이 봇 티어·관통 상한을 넘거나 총의 구경이 아닐 때만, 같은 구경에서 맞는 탄 목록을 만들어 준다.
+    /// 총이 실제로 받는 탄만 넣고, 그 구경 총 가운데 하나라도 맞는 탄이 없으면 손대지 않는다(SPT가 다른 구경을 찾다 오류가 날 수 있음).
+    /// </summary>
+    private static void AddMissingCalibers(BotTypeInventory inv, GearContext c, GearTable table, double penCap)
+    {
+        if (inv.Equipment == null || inv.Ammo == null) return;
+        var guns = new Dictionary<string, List<ItemInfo>>(StringComparer.Ordinal);
+        foreach (var (slot, list) in inv.Equipment)
+        {
+            if (list == null || !GearItems.WeaponSlots.Contains(slot.ToString())) continue;
+            foreach (var (gun, w) in list)
+            {
+                if (w <= 0 || c.Info(gun.ToString()) is not { Caliber: { Length: > 0 } cal, GunAmmo.Count: > 0 } info) continue;
+                if (cal == "Caliber9x18PMM") cal = "Caliber9x18PM"; // SPT도 이렇게 고쳐 읽는다
+                if (inv.Ammo.TryGetValue(cal, out var have) && have is { Count: > 0 }) continue;
+                if (!guns.TryGetValue(cal, out var g)) guns[cal] = g = [];
+                g.Add(info);
+            }
+        }
+        foreach (var (cal, list) in guns)
+        {
+            bool Bad(ItemInfo gun) => c.Info(gun.DefAmmo) is { } def && (def.Slot != cal || def.Pen > 0 && (def.Pen > penCap || c.TierOf("ammo/" + def.Slot, gun.DefAmmo) > c.Pick.Tier));
+            if (!list.Any(Bad)) continue;
+            var fit = FittingAmmo(c, table, cal, penCap, false).Select(x => x.Id).ToList();
+            if (list.Any(g => !g.GunAmmo!.Overlaps(fit))) fit = FittingAmmo(c, table, cal, penCap, true).Select(x => x.Id).ToList(); // 모드 구경은 모드 탄뿐
+            if (fit.Count == 0 || list.Any(g => !g.GunAmmo!.Overlaps(fit))) continue;
+            inv.Ammo[cal] = fit.Where(id => list.Any(g => g.GunAmmo!.Contains(id))).ToDictionary(id => (MongoId)id, _ => 1.0);
+        }
+    }
+
+    /// <summary>2.0.4 #293: 이 구경에서 봇 티어와 관통 상한을 모두 지키는 쓸 수 있는 탄과 그 티어(막힌 탄·표에서 0으로 둔 탄 제외). 없으면 빈 목록.</summary>
+    private static List<(string Id, int Tier)> FittingAmmo(GearContext c, GearTable table, string caliber, double penCap, bool mods)
+    {
+        var res = new List<(string, int)>();
+        foreach (var id in c.Items.AmmoByPen(caliber))
+        {
+            var info = c.Items.Info[id];
+            if (info.Pen > penCap || (info.Mod && !mods) || c.Blocked(id) || GearPools.Weight(table, info, id) is <= 0) continue;
+            int at = c.TierOf("ammo/" + caliber, id);
+            if (at <= c.Pick.Tier) res.Add((id, at));
+        }
+        return res;
+    }
+
     /// <summary>티어 거리 d(봇 티어 − 아이템 티어, 0 이상)의 무게 배율. 웹 기본 표 max(2, 30 − 6d)와 같은 모양.</summary>
     public static double Factor(int d) => Math.Max(2, 30 - 6 * d) / 30.0;
 
@@ -265,6 +311,7 @@ public static class GearApply
         if (inv?.Ammo != null)
         {
             foreach(var key in table.Pools.Keys.Where(k=>k.StartsWith("ammo/")))inv.Ammo.TryAdd(key[5..],new());
+            AddMissingCalibers(inv, c, table, penCap);
             foreach (var (caliber, pool) in inv.Ammo)
             {
                 if (pool == null) continue;
@@ -293,7 +340,11 @@ public static class GearApply
                     if (keep.Count == 0) keep = orig;
                     // 티어 위만 남았으면 가장 낮은 티어(같으면 관통 낮은 것) 하나를 되살린다.
                     var low = keep.OrderBy(kv => c.TierOf("ammo/" + caliber, kv.Key.ToString())).ThenBy(kv => c.Info(kv.Key.ToString())?.Pen ?? 0).First();
-                    pool[low.Key] = Math.Max(1, low.Value);
+                    // 2.0.4 #293: 게임 기본 목록에 티어 위 탄뿐인 구경(USEC 4.6x30은 FMJ SX 하나)은 되살리기 전에 같은 구경에서 티어·상한에 맞는 탄을 넣는다.
+                    // 관통이 0인 탄(신호탄)은 순위에 뜻이 없어 바꾸지 않는다. 모드 탄은 원래 목록에 모드 탄이 있던 구경만.
+                    var fit = (c.Info(low.Key.ToString())?.Pen ?? 0) > 0 ? FittingAmmo(c, table, caliber, penCap, orig.Any(kv => c.Info(kv.Key.ToString())?.Mod == true)) : [];
+                    foreach (var (id, at) in fit) pool[id] = Factor(pick.Tier - at);
+                    if (fit.Count == 0) pool[low.Key] = Math.Max(1, low.Value);
                     restored++;
                 }
                 // 탄약을 모두 0으로 정한 구경은 그 탄을 쓰는 총도 빼서 빈 탄약 목록으로 봇 생성이 실패하지 않게 한다.

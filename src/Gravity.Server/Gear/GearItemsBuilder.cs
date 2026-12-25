@@ -296,6 +296,8 @@ public static class GearItemsBuilder
                 PlatePositions = positions.TryGetValue(id,out var pos) ? pos.Order(StringComparer.Ordinal).ToArray() : [],
                 Source = GearItemSource.Resolve(id,vanilla,sources), Name = t.Name,
                 Caliber = pr?.Caliber ?? pr?.AmmoCaliber ?? "",
+                DefAmmo = pr?.DefAmmo?.ToString() ?? "",
+                GunAmmo = GunAmmoOf(pr, tpls),
                 Twin = TwinKey(pr, cls.Slots, tpls),
                 TraderLevel = traderLevels?.GetValueOrDefault(id) ?? 0,
                 // 1.1.5(1차 하네스): 수류탄·지뢰 파편 템플릿(shrapnel_F1 등)은 구경이 9x18PM인 '탄'이라 저티어 9x18 탄으로 뽑혔다. 실제 탄이 아니므로 뺀다.
@@ -413,6 +415,20 @@ public static class GearItemsBuilder
         foreach (var s in slots)
             if (s?.Required == true && !string.IsNullOrEmpty(s.Name)) (set ??= new(StringComparer.Ordinal)).Add(s.Name.ToLowerInvariant());
         return set;
+    }
+
+    /// <summary>총이 받는 탄: 첫 약실의 첫 목록, 약실이 없으면(리볼버 등) 첫 탄창의 목록 — SPT BotWeaponGenerator.GetCompatibleCartridgesFromWeaponTemplate과 같은 순서.</summary>
+    private static IReadOnlySet<string>? GunAmmoOf(TemplateItemProperties? pr, IReadOnlyDictionary<MongoId, TemplateItem> tpls)
+    {
+        if (string.IsNullOrEmpty(pr?.AmmoCaliber)) return null;
+        var list = pr.Chambers?.FirstOrDefault()?.Properties?.Filters?.FirstOrDefault()?.Filter;
+        if (list == null)
+        {
+            var mag = pr.Slots?.FirstOrDefault(s => s.Name == "mod_magazine")?.Properties?.Filters?.FirstOrDefault()?.Filter;
+            if (mag is not { Count: > 0 } || !tpls.TryGetValue(mag.First(), out var m)) return null;
+            list = m.Properties?.Slots?.FirstOrDefault()?.Properties?.Filters?.FirstOrDefault()?.Filter ?? m.Properties?.Cartridges?.FirstOrDefault()?.Properties?.Filters?.FirstOrDefault()?.Filter;
+        }
+        return list?.Select(k => k.ToString()).ToHashSet(StringComparer.Ordinal);
     }
 
     public static int[] ExpTable(GlobalTable globals) =>

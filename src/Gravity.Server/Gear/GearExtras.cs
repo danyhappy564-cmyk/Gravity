@@ -20,7 +20,7 @@ public static class GearExtras
         foreach (var (id, info) in c.Items.Info)
         {
             if (info.Section != "ammo" || info.Slot != caliber || info.Pen > penCap || c.Blocked(id)) continue;
-            if (c.TierOf("ammo/" + caliber, id) > c.Pick.Tier && !c.Settings.ItemTier.ContainsKey(id)) continue;
+            if (c.TierOf("ammo/" + caliber, id) > c.Pick.Tier) continue;   // 2.0.4: 직접 정한 티어도 지킨다(전에는 높은 티어로 정해 둔 탄이 상탄으로 들어갈 수 있었음)
             o.Add((id, info.Pen));
         }
         return o.OrderBy(x => x.Item2).ThenBy(x => x.Item1, StringComparer.Ordinal).ToList();

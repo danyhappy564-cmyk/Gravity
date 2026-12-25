@@ -13,6 +13,10 @@ public sealed record ItemInfo(double Price, int ArmorClass, double Pen, bool Que
     public string? Name { get; init; }
     public bool Available { get; init; } = true;
     public string Caliber { get; init; } = "";
+    /// <summary>2.0.4 #293: 총의 기본 탄(봇 탄 목록에 그 구경이 없으면 SPT가 이 탄을 그대로 쓴다).</summary>
+    public string DefAmmo { get; init; } = "";
+    /// <summary>2.0.4 #293: 총이 받는 탄(약실, 약실이 없으면 첫 탄창). SPT가 봇 탄을 고를 때 보는 목록과 같다.</summary>
+    public IReadOnlySet<string>? GunAmmo { get; init; }
     /// <summary>1.1.9: 이 아이템을 파는 상인의 가장 낮은 충성도 레벨(1~4). 0 = 상인이 안 판다(모드 상인 포함, Fence 제외).</summary>
     public int TraderLevel { get; init; }
     /// <summary>2.0.0 #176: 방어구 방호 지문(장비 칸·등급·최대 내구도·재질·무게·칸 크기). 방호가 없는 아이템은 빈 값.</summary>

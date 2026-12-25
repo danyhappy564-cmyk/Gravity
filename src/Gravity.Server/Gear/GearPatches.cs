@@ -566,7 +566,7 @@ public class GearBotPatch : AbstractPatch
         // 2.0.2: Gravity 장비를 끈 봇도 세트를 입으면 세트의 가방·조끼 속 물건까지 그대로(예전에는 티어가 없어 여기서 끝나 무작위 전리품이 남음).
         if (pick == null)
         {
-            try { FinishSet(worn, __result.Inventory.Items, __result.Inventory.Equipment?.ToString(), GearRuntime.Templates); }
+            try { FinishSet(worn, __result.Inventory.Items, __result.Inventory.Equipment?.ToString(), GearRuntime.Templates); MarkPmcLoot(botGenerationDetails, __result); }
             catch (Exception ex) { GearRuntime.LastError = ex.Message; }
             return;
         }
@@ -604,9 +604,17 @@ public class GearBotPatch : AbstractPatch
                 GearMeds.OneSplintEach(__result.Inventory.Items, st);
             // AppleTree 세트의 격자 물건·완장은 예비 탄창 자르기 뒤에(세트 탄창이 잘리지 않게)
             FinishSet(worn, __result.Inventory.Items, __result.Inventory.Equipment?.ToString(), GearRuntime.Templates);
+            MarkPmcLoot(botGenerationDetails, __result);
             if (GearRuntime.LogBots) Gravity.Core.DiagLog.GearLine(BotLine(pick, __result));
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
+    }
+
+    /// <summary>2.0.4 #294: 켜 두었으면 PMC 가방·주머니 물건에 "레이드에서 발견" 표시(세트 물건까지 넣은 뒤 마지막에).</summary>
+    private static void MarkPmcLoot(BotGenerationDetails? d, BotBase bot)
+    {
+        if (d is { IsPmc: true } && GearRuntime.Active() is { PmcLootFir: true } && bot.Inventory?.Items is { } items)
+            LootMark.Apply(items, bot.Inventory.Equipment?.ToString(), t => GearRuntime.Items.Info.GetValueOrDefault(t));
     }
 
     /// <summary>
@@ -622,7 +630,9 @@ public class GearBotPatch : AbstractPatch
             t => tpls.TryGetValue(new MongoId(t), out var ti) && ti?.Properties is { } p ? (Math.Max(1, p.Width), Math.Max(1, p.Height)) : null,
             (t, n) => tpls.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids?.FirstOrDefault(x => x?.Name == n) is { Properties: { } gp }
                 ? (gp.CellsH ?? 0, gp.CellsV ?? 0) : null,
-            () => new MongoId());
+            () => new MongoId(), GearMagPatch.IsMag,
+            t => tpls.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids is { } gs
+                ? gs.Where(g => g?.Name != null && g.Properties != null).Select(g => (g.Name!, g.Properties!.CellsH ?? 0, g.Properties.CellsV ?? 0)).ToList() : []);
         if (dropped > 0) GearRuntime.LastError = $"AppleTree '{worn.Name}': 격자 물건 {dropped}개를 못 넣음(겹침·밖·없는 격자) / {dropped} grid item(s) did not fit";
         if (GearRuntime.LogBots && placed + dropped > 0) Gravity.Core.DiagLog.GearLine($"AppleTree grid {worn.Name}: placed {placed}, dropped {dropped}");
     }

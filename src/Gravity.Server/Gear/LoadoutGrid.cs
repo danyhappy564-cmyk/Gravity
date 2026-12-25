@@ -16,7 +16,8 @@ public static class LoadoutGrid
     /// <param name="size">tpl → (가로, 세로) 칸 수. 모르면 1×1.</param>
     /// <param name="grid">(그릇 tpl, 격자 이름) → (가로 칸 수 CellsH, 세로 칸 수 CellsV). 없는 격자면 null.</param>
     public static (int Placed, int Dropped) Place(LoadoutSet set, List<Item> botItems, string equipmentId,
-        Func<string, (int W, int H)?> size, Func<string, string, (int H, int V)?> grid, Func<MongoId> newId)
+        Func<string, (int W, int H)?> size, Func<string, string, (int H, int V)?> grid, Func<MongoId> newId,
+        Func<string, bool>? isMag = null, Func<string, IReadOnlyList<(string Name, int H, int V)>>? grids = null)
     {
         int placed = 0, dropped = 0;
         foreach (var (slotKey, slot) in set.Slots)
@@ -37,6 +38,10 @@ public static class LoadoutGrid
                 if (more.Count == 0) break;
                 gone.UnionWith(more);
             }
+            // 2.0.4 #289: 세트가 이 그릇에 탄창을 담지 않았으면 봇의 예비 탄창(탄째)은 남는 자리에 다시 넣는다 — 탄 한 묶음만 담아도 예비 탄창 0이 되던 것
+            var spare = isMag == null || inGrid.Any(i => isMag(i.Tpl)) ? []
+                : botItems.Where(i => i.ParentId == wornId && gone.Contains(i.Id.ToString()) && isMag(i.Template.ToString()))
+                    .Select(m => (Mag: m, Inside: botItems.Where(i => i.ParentId == m.Id.ToString()).ToList())).ToList();
             botItems.RemoveAll(i => gone.Contains(i.Id.ToString()));
 
             var used = new Dictionary<string, bool[,]>(StringComparer.Ordinal);
@@ -77,8 +82,43 @@ public static class LoadoutGrid
                 }
                 placed++;
             }
+            foreach (var (mag, inside) in spare)
+                if (FreeSpot(size(mag.Template.ToString()) ?? (1, 1), grids?.Invoke(wornTpl) ?? [], used) is { } spot)
+                {
+                    mag.SlotId = spot.Grid;
+                    mag.Location = new ItemLocation { X = spot.X, Y = spot.Y, R = spot.R ? ItemRotation.Vertical : ItemRotation.Horizontal, IsSearched = true };
+                    botItems.Add(mag);
+                    botItems.AddRange(inside);
+                }
         }
         return (placed, dropped);
+    }
+
+    /// <summary>격자들에서 이 크기가 들어갈 첫 빈자리(안 되면 돌려서). 찾으면 그 칸을 찬 것으로 표시한다.</summary>
+    private static (string Grid, int X, int Y, bool R)? FreeSpot((int W, int H) s, IReadOnlyList<(string Name, int H, int V)> grids, Dictionary<string, bool[,]> used)
+    {
+        foreach (var (name, gh, gv) in grids)
+        {
+            if (gh <= 0 || gv <= 0) continue;
+            if (!used.TryGetValue(name, out var cells)) used[name] = cells = new bool[gh, gv];
+            foreach (var r in s.W == s.H ? new[] { false } : [false, true])
+            {
+                var (w, h) = r ? (s.H, s.W) : s;
+                for (var y = 0; y + h <= gv; y++)
+                    for (var x = 0; x + w <= gh; x++)
+                    {
+                        var free = true;
+                        for (var i = x; i < x + w && free; i++)
+                            for (var j = y; j < y + h; j++)
+                                if (cells[i, j]) { free = false; break; }
+                        if (!free) continue;
+                        for (var i = x; i < x + w; i++)
+                            for (var j = y; j < y + h; j++) cells[i, j] = true;
+                        return (name, x, y, r);
+                    }
+            }
+        }
+        return null;
     }
 
     private static Item Make(LoadoutItem src, string id, string parentId, string? slotId, ItemLocation? loc)
