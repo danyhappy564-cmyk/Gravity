@@ -17,7 +17,7 @@
 
 ## Changelog
 
-The full changelog (137 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-014.md`](changelog/CHANGELOG-014.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (138 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-014.md`](changelog/CHANGELOG-014.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.2
 

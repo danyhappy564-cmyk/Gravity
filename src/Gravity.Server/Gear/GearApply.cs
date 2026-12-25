@@ -149,7 +149,7 @@ public static class GearApply
         var inv = bot.BotInventory;
         var addedEquipment = new HashSet<string>();
 
-        var table = g.TableFor(pick.RoleId, pick.Tier);
+        var table = WithoutDeadGuns(g.TableFor(pick.RoleId, pick.Tier), c);
         bool allowArmouredRig = rnd.NextDouble() * 100 < table.Chance.GetValueOrDefault("armouredRig", 100);
 
         // 1) 장비 목록
@@ -782,6 +782,21 @@ public static class GearApply
             kept += grp.Count();
         }
         foreach (var m in below) if (!back.Contains(m)) pool.Remove(m);
+    }
+
+    /// <summary>
+    /// 2.0.2: 무게를 준 총을 하나도 못 쓰는 무기 종류(모드 삭제·블랙리스트·위 티어로 직접 지정)는 표에 없는 것으로 보고 티어대로 고른다.
+    /// 전에는 다른 종류가 남아 있으면 그 종류가 통째로 사라졌다(인게임 시험: 돌격소총 0정). 0만 넣어 끈 종류와 목록 전용 표는 그대로.
+    /// </summary>
+    internal static GearTable WithoutDeadGuns(GearTable table, GearContext c)
+    {
+        if (table.Only) return table;
+        bool Usable(string id) => c.Items.Info.TryGetValue(id, out var i) && !c.Blocked(id)
+            && !(c.Settings.ItemTier.ContainsKey(id) && c.TierOf(i.EquipmentSlots.FirstOrDefault() ?? "FirstPrimaryWeapon", id) > c.Pick.Tier);
+        var dead = table.Pools.Where(kv => kv.Key.StartsWith("weapons/", StringComparison.Ordinal) && kv.Value.Any(x => x.Value > 0) && !kv.Value.Any(x => x.Value > 0 && Usable(x.Key))).Select(kv => kv.Key).ToHashSet();
+        if (dead.Count == 0) return table;
+        if (GearRuntime.LogBots) DiagLog.GearLine($"못 쓰는 총만 든 표는 아이템 티어로 / No usable gun in table, item tiers used: {c.Pick.RoleId} T{c.Pick.Tier + 1} {string.Join(",", dead)}");
+        return table with { Pools = table.Pools.Where(kv => !dead.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value) };
     }
 
     /// <summary>
