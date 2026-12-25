@@ -288,19 +288,18 @@ p, li { text-wrap: pretty; }
 .replay { display: block; margin: 10px 0 0 auto; min-height: 36px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); color: var(--muted); font: 500 13px/1 var(--font); cursor: pointer; }
 .replay:hover { color: var(--text); border-color: var(--blue); }
 .replay[hidden] { display: none; }
+/* 단추 때문에 창 자리가 밀리지 않게 창 아래에 띄운다 */
+@media (min-width: 961px) { .replay { position: absolute; right: 0; top: 100%; } }
 @media (max-width: 640px) { .replay { min-height: 44px; } }
 
 /* ── 본문을 SAIN 소개 페이지와 같은 틀로(차분한 회색, 같은 모서리). 첫 화면은 원래 모습 그대로 둔다 ── */
-.hero { --bg: #0b0f1a; --bg-2: #0f1524; --panel: #131b2d; --panel-2: #18223a; --line: #24304a; --line-2: #2f3d5c; --text: #e6ecf7; --muted: #9aa8c2; --dim: #7886a2; --radius: 14px; color: var(--text);
+.hero, .site-header { --bg: #0b0f1a; --bg-2: #0f1524; --panel: #131b2d; --panel-2: #18223a; --line: #24304a; --line-2: #2f3d5c; --text: #e6ecf7; --muted: #9aa8c2; --dim: #7886a2; }
+.hero { --radius: 14px; color: var(--text);
   /* 남색 바탕을 화면 폭 전체로 깔고 아래에서 본문 회색으로 이어 준다 */
   border-image: linear-gradient(#0b0f1a 72%, #121418) fill 0 // 80px 100vw 0; }
 .site-header { background: rgba(11, 15, 26, .78); }
 .scrolled .site-header { background: rgba(18, 20, 24, .92); }
-.brand small { letter-spacing: 0; font-weight: 500; }
 .kicker, .copy h3 small, .sub-heading, .kicker [lang="en"], .copy h3 small [lang="en"], .sub-heading [lang="en"] { letter-spacing: 0; text-transform: none; font-weight: 600; font-size: 14px; }
-.main-nav a:hover, .main-nav a.is-here { background: none; color: var(--blue); }
-.language-switch { padding: 3px; gap: 2px; }
-.language-switch button { border-radius: 7px; padding: 5px 10px; }
 .section .btn, .shot-tab, .demo-toggle { border-radius: 8px; }
 .section .shot-frame { box-shadow: none; }
 .points li, .notice, .flow li, .faq details, .rel-list > li, .rel-older { border-radius: 10px; }
