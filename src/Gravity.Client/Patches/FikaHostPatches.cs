@@ -35,10 +35,25 @@ namespace Gravity.Client.Patches
         protected override MethodBase GetTargetMethod()
         {
             var type = FikaHost.ControllerType;
-            foreach (var ctor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public))
+            // Fika 3 (IL2CPP): the public ctor chains to a protected (IntPtr pointer, ..., location, ...) ctor, and
+            // Fika.Headless' HeadlessGameController calls that protected ctor directly. Patch it so both hosts are covered
+            // (the public path runs through it once, so no double call). Older Fika has no such ctor: fall back to public.
+            ConstructorInfo? fallback = null;
+            foreach (var ctor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                foreach (var p in ctor.GetParameters())
-                    if (p.Name == "location" && p.ParameterType == typeof(LocationSettings.Location)) return ctor;
+                var ps = ctor.GetParameters();
+                if (!Array.Exists(ps, p => p.Name == "location" && p.ParameterType == typeof(LocationSettings.Location))) continue;
+                if (ps.Length > 0 && ps[0].ParameterType == typeof(IntPtr))
+                {
+                    Log.Info("FikaHostCreate: patching base ctor (IntPtr, ..., location) - covers host and headless");
+                    return ctor;
+                }
+                if (ctor.IsPublic) fallback ??= ctor;
+            }
+            if (fallback != null)
+            {
+                Log.Info("FikaHostCreate: patching public ctor (..., location)");
+                return fallback;
             }
             throw new MissingMethodException(type.FullName, ".ctor(..., LocationSettings.Location location, ...)");
         }
