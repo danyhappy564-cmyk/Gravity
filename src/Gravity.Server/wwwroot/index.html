@@ -1246,7 +1246,7 @@ const MAPS=[
  ['interchange','인터체인지','Interchange',40,40,'',15,22],['laboratory','랩 (연구소)','The Lab',35,35,'',10,0],['lighthouse','등대','Lighthouse',40,40,'',13,20],
  ['tarkovstreets','타르코프 시내','Streets of Tarkov',50,50,'',18,24],['sandbox','그라운드 제로','Ground Zero',35,35,'',8,12],
  ['sandbox_high','그라운드 제로 21+','Ground Zero 21+',35,35,'',10,12],['labyrinth','미궁','The Labyrinth',15,15,'',4,6]
-].map(([id,ko,en,base,det,src,pmc,scav])=>({id,name:T(ko,en),base,pmc,scav,get det(){return base+(SVM.on?SVM.raidAdd:0);},get src(){return SVM.on&&SVM.raidAdd?'SVM +'+SVM.raidAdd:'';}}));
+].map(([id,ko,en,base,det,src,pmc,scav])=>({id,name:T(ko,en),base,pmc,scav,get det(){return this.base+(SVM.on?SVM.raidAdd:0);},get src(){return SVM.on&&SVM.raidAdd?'SVM +'+SVM.raidAdd:'';}}));
 const mapById=id=>MAPS.find(m=>m.id===id);
 const mname=id=>tr(mapById(id).name);
 const Z=(id,ko,en,kind,w=100,lair=false)=>({id,name:T(ko,en),kind,w,lair});
@@ -5414,7 +5414,7 @@ function applyMeta(meta){
   // 1.1.3(#92): 서버에 붙으면 왼쪽 아래 '오프라인 미리보기'를 '서버 연결됨'으로(전에는 늘 오프라인 글자).
   if(!DEMO){UI.offline=T('서버 연결됨','Connected to server');document.querySelectorAll('.drawer-foot [data-k="offline"]').forEach(el=>el.textContent=u('offline'));const dot=document.querySelector('.drawer-foot .dot');if(dot)dot.classList.add('on');}
   if(FACMETA)['ruaf','untar','blackdiv'].forEach(id=>{const fm=FACMETA[id],f=FACTIONS.find(x=>x.id===id);if(f&&fm&&fm.maps&&fm.maps.length)f.maps=fm.maps.filter(m=>MAPS.some(x=>x.id===m));});
-  if(EVMETA){const sv=EVMETA.svm;SVM.disableEvents=!!(sv&&sv.disableEvents);SVM.forceXmas=!!(sv&&sv.christmas);SVM.forceHallo=!!(sv&&sv.halloween);}
+  if(EVMETA){const sv=EVMETA.svm;SVM.disableEvents=!!(sv&&sv.disableEvents);SVM.forceXmas=!!(sv&&sv.christmas);SVM.forceHallo=!!(sv&&sv.halloween);const su=EVMETA.svmUse;SVM.bots=!!(su&&su.bots);SVM.pmc=!!(su&&su.pmc);SVM.aiOverride=!!(su&&su.aiOverride);}
   abpsDemo=!!(meta.detect&&meta.detect.abps);apbsDemo=!!(meta.locked&&meta.locked.gear);qbDemo=!!(meta.detect&&meta.detect.questingBots);
   SVM.on=!!(meta.detect&&meta.detect.svm);SVM.raidAdd=0;
   (meta.maps||[]).forEach(mm=>{const m=mapById(mm.id);if(!m)return;

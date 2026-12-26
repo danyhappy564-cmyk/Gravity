@@ -121,6 +121,7 @@ public class GravityWeb : IHttpListener
                             {
                                 owner = Gravity.Events.GravityEventLoader.ResolvedOwner,
                                 svm = Gravity.Events.GravityEventLoader.Svm,
+                                svmUse = Gravity.Events.GravityEventLoader.SvmUse,
                                 applied = Gravity.Events.GravityEventLoader.Applied,
                                 active = Gravity.Events.GravityEventLoader.ActiveNow(),
                                 darkTile = Gravity.Spawn.DarkLabGate.OwnTile,

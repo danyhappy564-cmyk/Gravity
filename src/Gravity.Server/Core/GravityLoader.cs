@@ -112,7 +112,9 @@ public class GravityLoader(
         // 1.0: SVM 추가 레이드 시간(사용 중인 프리셋)을 웹 맵 정보에 반영
         // 2.0.0: 5.0판 SVM일 때만(4.1판 폴더는 로드되지 않아 레이드 시간을 안 늘림)
         var svmDir = detect.SvmFolder == null ? null : Path.Combine(GravityBoot.ModsDir!, detect.SvmFolder);
-        var svmAdd = Gravity.Events.EventControl.IsSpt50Build(svmDir) ? Gravity.Events.EventControl.ReadSvmRaidMinutes(svmDir) : 0;
+        var svm50 = Gravity.Events.EventControl.IsSpt50Build(svmDir);
+        var svmAdd = svm50 ? Gravity.Events.EventControl.ReadSvmRaidMinutes(svmDir) : 0;
+        Gravity.Events.GravityEventLoader.SvmUse = svm50 ? Gravity.Events.EventControl.ReadSvmUse(svmDir) : null;
         if (svmAdd > 0)
         {
             catalog.ApplySvmRaidTime(svmAdd, id =>

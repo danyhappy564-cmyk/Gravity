@@ -15,6 +15,9 @@ public sealed record SvmEvents(bool DisableEvents, bool Christmas, bool Hallowee
     public bool TouchesEvents => DisableEvents || Christmas || Halloween;
 }
 
+/// <summary>2.0.6 지금 쓰는 SVM 프리셋이 Gravity와 겹치는 것을 바꾸는지(웹 안내용): 보스 확률, PMC, 스캐브 웨이브 교체.</summary>
+public sealed record SvmUse(bool Bots, bool Pmc, bool AiOverride);
+
 /// <summary>
 /// 0.3 시즌 이벤트 켜고 끄기. SPT는 GameCallbacks 단계(PostDbLoadService)에서 날짜를 보고 이벤트를 DB에 한 번 적용한다.
 /// Gravity는 그 직전에 SPT 이벤트 설정(SeasonalEventConfig)만 고친다. DB는 건드리지 않는다.
@@ -31,18 +34,37 @@ public static class EventControl
         _ => "gravity"
     };
 
-    /// <summary>2.0.0: 폴더의 DLL이 SPT 5.0(SPTushonka) 서버를 참조하는지. 4.1판 모드를 5.0에 넣으면 로드되지 않으므로
-    /// 그 폴더 설정을 믿고 담당을 넘기면 이벤트가 아무도 안 켜진다 — 5.0판일 때만 SVM 설정을 읽는다.</summary>
+    /// <summary>2.0.0: 폴더의 DLL이 SPT 5.0 서버를 참조하는지. 4.1판 모드를 5.0에 넣으면 로드되지 않으므로
+    /// 그 폴더 설정을 믿고 담당을 넘기면 이벤트가 아무도 안 켜진다 — 5.0판일 때만 SVM 설정을 읽는다.
+    /// 2.0.6: 서버 어셈블리 이름은 4.1과 5.0이 같다(SPTarkov.Server.Core). 이름이 아니라 참조한 판(5 이상)으로 가린다.
+    /// 전에는 베타 때 이름을 찾아서 정식판용 SVM도 전부 "5.0판 아님"이 되었고, 추가 레이드 시간과 이벤트 칸을 못 읽었다.</summary>
     public static bool IsSpt50Build(string? dir)
     {
         try
         {
             if (dir == null || !Directory.Exists(dir)) return false;
-            var mark = System.Text.Encoding.ASCII.GetBytes("SPTushonka.Server.Core");
             foreach (var f in Directory.EnumerateFiles(dir, "*.dll", SearchOption.TopDirectoryOnly))
-                if (File.ReadAllBytes(f).AsSpan().IndexOf(mark) >= 0) return true;
+                if (ReferencesSpt50Server(f)) return true;
         }
         catch { /* 못 읽으면 5.0판으로 보지 않음 */ }
+        return false;
+    }
+
+    private static bool ReferencesSpt50Server(string dll)
+    {
+        try
+        {
+            using var stream = File.OpenRead(dll);
+            using var pe = new System.Reflection.PortableExecutable.PEReader(stream);
+            if (!pe.HasMetadata) return false;
+            var md = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+            foreach (var h in md.AssemblyReferences)
+            {
+                var r = md.GetAssemblyReference(h);
+                if (r.Version.Major >= 5 && md.GetString(r.Name) is ("SPTarkov.Server.Core" or "SPTushonka.Server.Core")) return true;
+            }
+        }
+        catch { /* .NET DLL이 아니거나 못 읽음: 다음 파일 */ }
         return false;
     }
 
@@ -137,7 +159,25 @@ public static class EventControl
         }
     }
 
-    /// <summary>SVM 폴더의 Loader/loader.json이 고른 프리셋에서 Raids.RaidEvents를 읽는다. 못 읽으면 null.</summary>
+    /// <summary>2.0.6 지금 쓰는 프리셋에서 켜진 구역. 못 읽으면 null. 전에는 웹이 이 값을 받지 못해 SVM 안내(보스 확률·PMC·스캐브 교체)가 늘 "꺼짐"이었다.</summary>
+    public static SvmUse? ReadSvmUse(string? svmDir)
+    {
+        try
+        {
+            if (svmDir == null || !Directory.Exists(svmDir)) return null;
+            var loader = JsonNode.Parse(File.ReadAllText(Path.Combine(svmDir, "Loader", "loader.json")));
+            var preset = loader?["CurrentlySelectedPreset"]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(preset) || preset.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+            var p = JsonNode.Parse(File.ReadAllText(Path.Combine(svmDir, "Presets", preset + ".json")));
+            static bool On(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+            return new SvmUse(On(p?["Bots"]?["EnableBots"]), On(p?["PMC"]?["EnablePMC"]),
+                On(p?["Raids"]?["EnableRaids"]) && On(p?["Raids"]?["RaidEvents"]?["AITypeOverride"]));
+        }
+        catch { return null; }
+    }
+
+    /// <summary>SVM 폴더의 Loader/loader.json이 고른 프리셋에서 Raids.RaidEvents를 읽는다. 못 읽으면 null.
+    /// 2.0.6: Raids.EnableRaids가 꺼져 있으면 SVM은 이벤트 칸도 적용하지 않으므로 null(담당을 넘기면 아무도 이벤트를 안 맡는다).</summary>
     public static SvmEvents? ReadSvm(string? svmDir)
     {
         try
@@ -147,6 +187,7 @@ public static class EventControl
             var preset = loader?["CurrentlySelectedPreset"]?.GetValue<string>();
             if (string.IsNullOrWhiteSpace(preset) || preset.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
             var p = JsonNode.Parse(File.ReadAllText(Path.Combine(svmDir, "Presets", preset + ".json")));
+            if (p?["Raids"]?["EnableRaids"] is JsonValue en && en.TryGetValue<bool>(out var on) && !on) return null;
             var re = p?["Raids"]?["RaidEvents"];
             if (re == null) return null;
             bool B(string k) => re[k] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
@@ -175,6 +216,7 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
     /// <summary>웹 진단용: 실제 담당과 SVM 이벤트 칸.</summary>
     public static string? ResolvedOwner { get; private set; }
     public static SvmEvents? Svm { get; private set; }
+    public static SvmUse? SvmUse { get; internal set; }
     public static List<string> Applied { get; } = [];
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
