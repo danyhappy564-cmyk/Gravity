@@ -17,7 +17,7 @@
 
 ## Changelog
 
-The full changelog (148 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-015.md`](changelog/CHANGELOG-015.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (149 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-015.md`](changelog/CHANGELOG-015.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.5
 
@@ -74,6 +74,7 @@ Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.
 
 **2.0.5:** Fixed USEC and BEAR rarely fighting on the level 1–20 version of **Ground Zero**. The game's data for that map has no PMC hostility entries, so the chances set by the server had nowhere to go. It now gets the same entries as the level 21+ version. Expect more PMC fights on that map.
 
+- Fixed **scav refills** ending after about 10 scavs. The game has its own limit of 10 scavs per player per raid (12 on Streets), so raising the soft cap or the bot limit did nothing past that point. Refills now continue up to your own limits. **Expect more scavs in the middle and late raid.** If that is too many, lower the soft cap or the per-player limit.
 - Fixed Gravity spawns going missing for a whole raid, with no message, when the game had failed to reach the server. It now retries in the menu and checks again right before the raid is made. If it still fails, the game log says so.
 - Fixed about one PMC in ten spawning without a sight while **Always fill the scope slot** was on. Guns now pick a cover or handguard with a rail first. Guns with no place for a sight (such as the AA-12 Gen 1) stay as they are.
 - **Fika** 3.0.0: fixed spawns being planned for the side you played last raid (PMC or Scav), and scav waves, bot limits and refills not running on a headless client. A headless raid now uses the level of whoever started it. Not yet tried in a real co-op raid.

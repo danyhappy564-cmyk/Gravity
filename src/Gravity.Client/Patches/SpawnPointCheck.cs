@@ -309,11 +309,21 @@ namespace Gravity.Client.Patches
         internal static void After(SpawnSystem sys, BotCreationData data, BotZone zone, int maxCount, Vector3? perfectPos,
             ActionIfNotEnoughPoints mode, ref List<ISpawnPoint> result)
         {
-            if (result == null || result.Count == 0 || maxCount <= 0 || data == null || zone == null) return; // 바닐라가 못 고른 호출은 그대로
+            if (result == null || maxCount <= 0 || data == null || zone == null) return;
             var c = RaidContext.Current;
             if (c == null) return;
             if (c.S.Scav == null || !c.S.Scav.Managed) return; // 1.1.4: 스캐브를 바닐라에 맡긴 맵(scavVanilla·랩 (연구소) 기본)은 지점도 바닐라 그대로
             if (data._profileData == null || !data._profileData.TryGetRole(out var role, out _) || !ScavRole(role)) return;
+            if (result.Count == 0) // 바닐라가 못 고른 호출은 그대로(게임 대기열에서 다시 시도). 2.0.5: 계속되면 보충이 멎으므로 기록은 남긴다
+            {
+                float at = Time.time;
+                if (!LastDelayLog.TryGetValue("", out var last) || at - last > 60f || at < last)
+                {
+                    LastDelayLog[""] = at;
+                    Log.Info($"{c.S.MapId} 게임이 스캐브 지점을 못 줌 → 대기: {role} {maxCount}명, 구역 {zone.NameZone}(경과 {c.Elapsed:0}초)");
+                }
+                return;
+            }
             PmcZones.EnsurePoints(c);
 
             bool near = perfectPos.HasValue;

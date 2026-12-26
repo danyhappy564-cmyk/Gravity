@@ -431,6 +431,9 @@ namespace Gravity.Client
         internal bool TryReserveScav(EFT.BotsController bc, object key, int size) =>
             ScavRoom(bc) >= size && TryReserve(bc, key, size);
 
+        /// <summary>2.0.5 레이드 동안 푼 플레이어당 스캐브 한도를 원래 값으로(ScavDirector.RaisePlayerLimit).</summary>
+        internal Action? RestorePlayerLimit;
+
         /// <summary>1분마다 기록한 [분, PMC, 스캐브, 전체] (살아 있는 봇 수). 보고용.</summary>
         public readonly List<int[]> AlivePerMinute = new List<int[]>();
 
@@ -602,6 +605,8 @@ namespace Gravity.Client
             if (c == null) return;
             c.ResumeSpawnTimers?.Invoke();
             c.ResumeSpawnTimers = null;
+            c.RestorePlayerLimit?.Invoke();
+            c.RestorePlayerLimit = null;
             if (c.Startup.Expected > 0)
                 Log.Info($"{c.S.MapId} 시작 PMC 결과: 계획 {c.Startup.Expected}명 → 활성화 {c.Diag["startActive"]}명, 버린 분대 {c.Diag["startDropped"]}"
                     + (c._startDrops.Count > 0 ? "(" + string.Join(" ", System.Linq.Enumerable.Select(c._startDrops, kv => kv.Key + " " + kv.Value)) + ")" : ""));

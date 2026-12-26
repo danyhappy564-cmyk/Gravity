@@ -45,6 +45,8 @@ namespace Gravity.Client.Directors
             public int RefillIndex;
             public int ScavSpawned;
             public bool CapEpisode;
+            /// <summary>2.0.5 게임의 플레이어당 스캐브 한도를 이 레이드에서 풀었는지.</summary>
+            public bool LimitRaised;
             /// <summary>1.0.6 스캐브 강도 진단 줄(2분마다) 다음 시각.</summary>
             public float NextCurveLog;
             public bool ZonesBuilt;
@@ -101,6 +103,7 @@ namespace Gravity.Client.Directors
             if (bc == null && Singleton<IBotGame>.Instantiated) bc = Singleton<IBotGame>.Instance.BotsController;
             var spawner = bc?.BotSpawner;
             if (bc == null || spawner == null || !bc._canSpawn) return;
+            if (!st.LimitRaised) { st.LimitRaised = true; RaisePlayerLimit(c, bc); }
             PruneQueue(c, spawner);
 
             st.Priority.BeginTick();
@@ -160,6 +163,27 @@ namespace Gravity.Client.Directors
             if (done < part) st.Drip = 0;
             if (done > 0) st.CapEpisode = false;
         }
+
+        /// <summary>
+        /// 2.0.5 게임의 플레이어당 스캐브 한도(BotSpawnLimiter, 맵 자료 NonWaveSpawnBotsLimitPerPlayer·PvE, 대부분 10)를 이 레이드 동안 푼다.
+        /// 죽어도 줄지 않는 누적 수라, 차면 모든 지점이 거르기에서 떨어져 설정한 상한과 상관없이 보충이 끝났다. 인원은 Gravity 설정이 정한다.
+        /// 맵 자료는 레이드가 끝나도 메뉴에 남으므로 RaidContext.End에서 원래 값으로 되돌린다. 스캐브를 게임에 맡긴 맵은 여기 오지 않는다.
+        /// </summary>
+        private static void RaisePlayerLimit(RaidContext c, BotsController bc)
+        {
+            try
+            {
+                var m = bc.BotLocationModifier;
+                if (m == null) return;
+                var a = RaisedValue.Raise(() => m.NonWaveSpawnBotsLimitPerPlayer, v => m.NonWaveSpawnBotsLimitPerPlayer = v, PlayerLimitOff);
+                var b = RaisedValue.Raise(() => m.NonWaveSpawnBotsLimitPerPlayerPvE, v => m.NonWaveSpawnBotsLimitPerPlayerPvE = v, PlayerLimitOff);
+                c.RestorePlayerLimit = () => { a.Restore(); b.Restore(); };
+                Log.Info($"{c.S.MapId} 게임의 플레이어당 스캐브 한도({a.Original}, PvE {b.Original})를 이 레이드 동안 풂");
+            }
+            catch (Exception ex) { Log.ErrorOnce("RaisePlayerLimit", ex); }
+        }
+
+        private const int PlayerLimitOff = 100000;
 
         /// <summary>1.1.0 프레임당 상한: 이번 프레임에 낼 수(n 중 S.PerFrame까지), 나머지는 다음 프레임들로(st.Drip).</summary>
         private static int FrameShare(RaidContext c, State st, int n)
