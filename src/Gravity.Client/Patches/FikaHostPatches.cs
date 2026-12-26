@@ -11,7 +11,7 @@ namespace Gravity.Client.Patches
     /// <summary>
     /// Fika 호스트 레이드. Fika는 TarkovApplication.LocalGameCreate를 건너뛰고 CoopGame을 만들므로 LocalGame.Create와
     /// LocalGame.vmethod_1이 돌지 않는다. 호스트의 봇 시스템은 HostGameController가 만든다(생성자: 스폰 시나리오,
-    /// InitializeBotsSystem: SetSettings·Init, StartBotsSystem: 시나리오 Run). Fika 2.4.4에서 확인.
+    /// InitializeBotsSystem: SetSettings·Init, StartBotsSystem: 시나리오 Run). Fika 3.0.0 원문과 대조.
     /// Fika 어셈블리는 참조하지 않고 이름으로 찾는다(Fika가 없으면 Plugin이 이 패치를 걸지 않음).
     /// </summary>
     internal static class FikaHost
@@ -35,12 +35,17 @@ namespace Gravity.Client.Patches
         protected override MethodBase GetTargetMethod()
         {
             var type = FikaHost.ControllerType;
-            foreach (var ctor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public))
+            // Fika 3.0: 공개 생성자는 protected (IntPtr, …) 생성자를 부르기만 하고, 헤드리스의 HeadlessGameController는
+            // protected 쪽을 바로 부른다. 둘 다 지나가는 protected 쪽에 건다(공개 쪽만 걸면 헤드리스에서 스캐브·상한·보충이 안 돈다).
+            ConstructorInfo? found = null;
+            foreach (var ctor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                foreach (var p in ctor.GetParameters())
-                    if (p.Name == "location" && p.ParameterType == typeof(LocationSettings.Location)) return ctor;
+                var ps = ctor.GetParameters();
+                if (!Array.Exists(ps, p => p.Name == "location" && p.ParameterType == typeof(LocationSettings.Location))) continue;
+                if (ps[0].ParameterType == typeof(IntPtr)) return ctor;
+                found ??= ctor;
             }
-            throw new MissingMethodException(type.FullName, ".ctor(..., LocationSettings.Location location, ...)");
+            return found ?? throw new MissingMethodException(type.FullName, ".ctor(..., LocationSettings.Location location, ...)");
         }
 
         [PatchPostfix]

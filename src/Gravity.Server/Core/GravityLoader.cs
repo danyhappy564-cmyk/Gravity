@@ -63,7 +63,7 @@ public class GravityLoader(
             Verbose = DiagLog.Verbose(m => logger.Info(m)),
             CurrentBase = id => locations.GetLocation(id)?.Base,
             GameBotCap = (int)globals.Configuration.MaxBotsAliveOnMap,
-            LevelOf = sid => profiles.GetPmcProfile(sid)?.Info?.Level,
+            LevelOf = sid => profiles.GetPmcProfile(FikaMatchPatch.LevelSession(sid))?.Info?.Level,
             BtrTable = templates.LocationServices?.BtrServerSettings?.ServerMapBTRSettings,
             CloneBase = id => locations.GetLocation(id)?.Base is { } b ? cloner.Clone(b) : null,
             MaxBotCap = botConfig.MaxBotCap,
@@ -141,6 +141,9 @@ public class GravityLoader(
                 logger.Info($"{GravityInfo.Tag} {L.T("RUAF 검문소 반경은 RUAF 값 그대로", "RUAF checkpoint radius left to RUAF")}: {Gravity.Factions.RuafLink.Status}");
         }
         new RaidStartPatch().Enable();
+        if (FikaMatchPatch.FindType() != null)
+            try { new FikaMatchPatch().Enable(); }
+            catch (Exception ex) { logger.Warning($"{GravityInfo.Tag} {L.T("Fika 매치 정보를 못 읽음(지난 판 진영을 쓸 수 있음)", "Could not hook Fika match creation")}: {ex.Message}"); }
         PmcHostilityPatch.Donor = () => locations.GetLocation(PmcHostility.DonorMap)?.Base;
         PmcHostilityPatch.Info = DiagLog.Info(m => logger.Info(m));
         PmcHostilityPatch.Warn = DiagLog.Warn(m => logger.Warning(m));
@@ -184,6 +187,7 @@ public class GravityLoader(
                 new Gravity.Gear.GearBotPatch().Enable();
                 new Gravity.Gear.GearDynamicModPatch().Enable();
                 new Gravity.Gear.GearModPoolPatch().Enable();
+                new Gravity.Gear.GearScopeRoutePatch().Enable();
                 new Gravity.Gear.GearItemDbModPatch().Enable();
                 new Gravity.Gear.GearDynamicGearPatch().Enable();
                 new Gravity.Gear.GearLootPatch().Enable();

@@ -304,4 +304,6 @@ p, li { text-wrap: pretty; }
 .section .shot-frame { box-shadow: none; }
 .points li, .notice, .flow li, .faq details, .rel-list > li, .rel-older { border-radius: 10px; }
 .rel-ver, .tag { border-radius: 6px; }
+.compat-ver { margin: 26px 0 10px; font-size: 17px; }
+.compat-ver:first-child { margin-top: 0; }
 #new { border-top: 0; }

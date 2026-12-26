@@ -98,6 +98,10 @@ namespace Gravity.Client.Patches
         private static int BossTimersAtWait = -1;
         /// <summary>대기 시작 때 이미 실행된 PMC 웨이브 수(1.3.5 즉시 웨이브).</summary>
         private static int StartWavesActivated = -1;
+
+        private static object? Member(Type owner, string name, object game) =>
+            owner.GetProperty(name, BindingFlags.Instance | BindingFlags.Public)?.GetValue(game)
+            ?? owner.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(game);
 #endif
 
         private static Action HoldLaterTimers(object game, Type owner, RaidContext c)
@@ -135,13 +139,14 @@ namespace Gravity.Client.Patches
             {
 #if SPT5
                 // IL2CPP interop: every game field is a public instance property (GetField finds nothing).
+                // Fika's HostGameController is a C# class: there the same names are protected fields.
                 const BindingFlags props = BindingFlags.Instance | BindingFlags.Public;
-                var scavs = owner.GetProperty("_wavesSpawnScenario", props)?.GetValue(game) as WavesSpawnScenario;
+                var scavs = Member(owner, "_wavesSpawnScenario", game) as WavesSpawnScenario;
                 var list = typeof(WavesSpawnScenario).GetProperty("Timers", props)?.GetValue(scavs)
                     as Il2CppSystem.Collections.Generic.List<TimerManager.ITimer>;
                 if (scavs == null) Log.WarnOnce("holdtimers-spt5", "SPT 5.0: _wavesSpawnScenario를 못 찾음 — 시작 준비 중 스캐브 타이머 보류 안 함");
                 Hold(list, false);
-                var bosses = owner.GetProperty("_bossSpawnScenario", props)?.GetValue(game) as BossSpawnScenario;
+                var bosses = Member(owner, "_bossSpawnScenario", game) as BossSpawnScenario;
 #else
                 const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
                 var scavs = owner.GetField("_wavesSpawnScenario", fields)?.GetValue(game) as WavesSpawnScenario;

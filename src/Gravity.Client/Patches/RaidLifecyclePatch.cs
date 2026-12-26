@@ -42,10 +42,21 @@ namespace Gravity.Client.Patches
             }
         }
 
+        /// <summary>메뉴에서 연결이 안 되면 다시 묻는 간격(초). 한 번 실패로 스폰 설정이 통째로 빠지지 않게 한다.</summary>
+        private static readonly int[] RetrySeconds = { 3, 10, 30 };
+
         private static async Task Run()
         {
             var h = await ClientLink.HelloAsync();
             Plugin.LastHello = h;
+            for (int i = 0; Plugin.LastHello == null && i < RetrySeconds.Length; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(RetrySeconds[i]));
+                if (Plugin.LastHello != null) break; // 레이드 생성 직전 확인(EnsureHello)이 먼저 붙었다
+                h = await ClientLink.HelloAsync();
+                if (h != null) Plugin.LastHello = h;
+            }
+            h = Plugin.LastHello;
             var state = h == null ? "fail"
                 : $"{h.ServerVersion}|{h.Compatible}|{h.SpawnLocked}|{Plugin.AbpsPresent}";
             if (state == _lastState) return; // 같은 결과는 한 번만 알린다
@@ -78,7 +89,7 @@ namespace Gravity.Client.Patches
             try
             {
                 var srv = raidSettings?.selectedLocation;
-                if (location == null || srv == null || Cast.Same(srv, location) || Plugin.LastHello is not { Compatible: true }) return;
+                if (location == null || srv == null || Cast.Same(srv, location) || !EnsureHello()) return;
                 int before = location.BossLocationSpawn?.Length ?? 0;
                 if (srv.BossLocationSpawn != null) location.BossLocationSpawn = srv.BossLocationSpawn;
                 if (srv.waves != null) location.waves = srv.waves;
@@ -99,6 +110,21 @@ namespace Gravity.Client.Patches
         [PatchPostfix]
         private static void Postfix(LocationSettings.Location location) => Begin(location, "RaidCreate");
 
+        private static DateTime _askedAt;
+
+        /// <summary>레이드를 만들기 직전: 메뉴에서 연결이 안 된 채면 한 번 더 묻는다(로딩 중, 최대 5초). 그래도 없으면 게임 기본 스폰이라고 알린다.</summary>
+        private static bool EnsureHello()
+        {
+            if (Plugin.LastHello == null && (DateTime.UtcNow - _askedAt).TotalSeconds > 30) // 한 레이드에서 두 번 기다리지 않는다
+            {
+                _askedAt = DateTime.UtcNow;
+                var ask = Task.Run(ClientLink.HelloAsync);
+                if (ask.Wait(TimeSpan.FromSeconds(5)) && ask.Result != null) Plugin.LastHello = ask.Result;
+                if (Plugin.LastHello == null) Log.Warn("서버와 연결되지 않아 이번 레이드는 게임 기본 스폰으로 진행");
+            }
+            return Plugin.LastHello is { Compatible: true };
+        }
+
         /// <summary>레이드 생성 지점(바닐라 LocalGame.Create, Fika HostGameController 생성자)에서 부른다.</summary>
         internal static void Begin(LocationSettings.Location? location, string where)
         {
@@ -106,7 +132,7 @@ namespace Gravity.Client.Patches
             {
                 // 웹에서 QB 잠금을 풀면 메뉴의 마지막 Hello는 잠금 상태일 수 있다.
                 // 호환·클라 ABPS만 여기서 확인하고, 현재 서버의 Managed 응답으로 최종 결정한다.
-                if (Plugin.AbpsPresent || Plugin.LastHello?.Compatible != true || location == null) return;
+                if (Plugin.AbpsPresent || location == null || !EnsureHello()) return;
                 RaidContext.BeginFetch(location.Id);
             }
             catch (Exception ex)

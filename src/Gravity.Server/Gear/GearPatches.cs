@@ -389,11 +389,20 @@ public class GearModPoolPatch : AbstractPatch
     public static void Postfix(ModToSpawnRequest request, ref HashSet<MongoId>? __result)
     {
         var c = GearRuntime.Current;
-        if (c == null || __result == null || __result.Count == 0 || request?.ParentTemplate == null) return;
+        if (c == null || request?.ParentTemplate == null) return;
         try
         {
             var slot = request.ModSlot ?? "";
             var parent = request.ParentTemplate.Id.ToString();
+            // 2.0.5: '조준경 항상'이면 조준경까지 이어지는 칸에서 이어지지 않는 부품(레일 없는 덮개·빈 마운트)을 먼저 뺀다.
+            if (c.ScopeRoute != null && request.Weapon?.ToList() is { } parts && GearScopeRoute.For(c, null, parts) is { } route
+                && parts.FindLast(i => i.Template == request.ParentTemplate.Id) is { } part && route.Open(parts, part))
+            {
+                var way = new HashSet<MongoId>(__result ?? []);
+                if (route.Relaxed || way.Count > 0) GearApply.FilterModSet(way, slot, c, c.Required(parent, slot), parent);
+                if (route.Keep(request.ParentTemplate.Id, slot, way)) { __result = way; if (route.Relaxed) return; }
+            }
+            if (__result == null || __result.Count == 0) return;
             var set = new HashSet<MongoId>(__result);
             var req = c.Required(parent, slot);
             GearApply.FilterModSet(set, slot, c, req, parent);

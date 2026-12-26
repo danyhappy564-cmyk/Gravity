@@ -31,7 +31,7 @@ public class RaidStartPatch : AbstractPatch
         try
         {
             var data = Activity?.GetProfileActivityRaidData(sessionId);
-            _scavRaid = data?.RaidConfiguration?.Side == SideType.Savage;
+            _scavRaid = FikaMatchPatch.TakeScav(_session) ?? data?.RaidConfiguration?.Side == SideType.Savage;
         }
         catch { _scavRaid = false; }
     }

@@ -26,6 +26,10 @@ public sealed class GearContext
     public double NvgDay { get; set; }
     public double NvgNight { get; set; }
     public bool NvgFollow { get; set; }
+    /// <summary>2.0.5: '조준경 항상'일 때 이 봇의 총에서 조준경까지 이어지는 칸.</summary>
+    internal GearScopeRoute? ScopeRoute { get; set; }
+    /// <summary>2.0.5: 이 봇 티어의 부품만으로는 조준경까지 갈 수 없는 총에만 쓰는 길.</summary>
+    internal GearScopeRoute? ScopeRouteAny { get; set; }
     public RoleGear Role => Settings.RoleFor(Pick.RoleId);
     /// <summary>1.1.5 이 봇의 장비 고르는 범위(봇별 설정이 global이면 전체 설정).</summary>
     public string TierRange => Role.TierRange is "exact" or "near" or "all" or "down" ? Role.TierRange : Settings.TierRange;
@@ -742,7 +746,7 @@ public static class GearApply
     }
 
     /// <summary>부착물 티어(같은 종류 안 가격 순위, 직접 지정 우선). 부착물이 아니면 0.</summary>
-    private static int PartTier(string id, GearContext c) => c.Info(id) is { Section: "parts" } i ? c.TierOf("parts/" + i.Slot, id) : 0;
+    internal static int PartTier(string id, GearContext c) => c.Info(id) is { Section: "parts" } i ? c.TierOf("parts/" + i.Slot, id) : 0;
 
     /// <summary>부착물 티어 규칙: 봇 티어보다 높은 부착물은 뺀다. 부착물 표에 직접 허용(무게&gt;0)한 것은 직접 티어를 정한 경우에만 티어로 막는다.</summary>
     private static bool AboveTier(ItemInfo info, string id, double? weight, GearContext c)
@@ -754,6 +758,10 @@ public static class GearApply
         if (weight is > 0 && !c.Settings.ItemTier.ContainsKey(id)) return false;
         return c.TierOf("parts/" + info.Slot, id) > c.Pick.Tier;
     }
+
+    /// <summary>2.0.5: 티어만 빼고 이 봇이 쓸 수 있는 부착물인가(블랙리스트, 표의 0%, 열화상·배율 조준경 굴림).</summary>
+    internal static bool PartUsable(string id, GearContext c) => !c.Blocked(id) && (c.Info(id) is not { } i
+        || (GearPools.Weight(c.Settings.TableFor(c.Pick.RoleId, c.Pick.Tier), i, id) is not <= 0 && (c.ThermalOk || !i.Thermal) && (c.LongOk || !i.LongScope || i.Thermal)));
 
     private static (int Removed, bool Restored) FilterCore(HashSet<MongoId> set, string slotName, GearContext c)
     {

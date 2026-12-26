@@ -17,7 +17,7 @@
 
 ## Changelog
 
-The full changelog (144 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-015.md`](changelog/CHANGELOG-015.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (148 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-015.md`](changelog/CHANGELOG-015.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.5
 
@@ -37,7 +37,7 @@ A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.c
 - Special bots can be added to maps that don't have them (e.g. Raiders or Rogues on Customs). Extra Raider/Rogue groups get a group count and early/mid/late weights.
 - **Trigger spawns**: chance and size for groups released by levers, switches and exfils (Labs and Reserve Raiders) and by game events (Labyrinth Tagilla helpers, Kaban snipers). Raider lever groups can be switched to Rogues or Black Division (the trigger stays the same).
 - Factions (Russian army, Black Division, UN peacekeepers) added with the game's own bots; events (Halloween, Christmas, …) detected, each can be turned on or off.
-- Per-map spawn zones, raid-wide group limits, SVM extra raid time detection, raid presets you can save and import.
+- Per-map spawn zones, raid-wide group limits, extended raid time detection, raid presets you can save and import.
 - Each map shows an estimate of how many PMCs and scavs to expect.
 
 **Loadout module**
@@ -73,6 +73,11 @@ If you open the page from another PC or a Fika/LAN address (anything other than 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
 
 **2.0.5:** Fixed USEC and BEAR rarely fighting on the level 1–20 version of **Ground Zero**. The game's data for that map has no PMC hostility entries, so the chances set by the server had nowhere to go. It now gets the same entries as the level 21+ version. Expect more PMC fights on that map.
+
+- Fixed Gravity spawns going missing for a whole raid, with no message, when the game had failed to reach the server. It now retries in the menu and checks again right before the raid is made. If it still fails, the game log says so.
+- Fixed about one PMC in ten spawning without a sight while **Always fill the scope slot** was on. Guns now pick a cover or handguard with a rail first. Guns with no place for a sight (such as the AA-12 Gen 1) stay as they are.
+- **Fika** 3.0.0: fixed spawns being planned for the side you played last raid (PMC or Scav), and scav waves, bot limits and refills not running on a headless client. A headless raid now uses the level of whoever started it. Not yet tried in a real co-op raid.
+- Removed a raid length option that had no effect. Gravity does not change raid time; it reads the real length and fits spawns to it.
 
 **2.0.4:** Fixed low-tier PMCs carrying ammo above their tier. Calibers with only one high-tier round in the game's bot ammo list caused it, such as FMJ SX in the MP7. Gravity now picks a round of the same caliber that fits the tier and penetration cap. Fixed mod guns made from a copy of another gun sometimes spawning with the original gun's caliber. Fixed bots losing all their spare magazines when an AppleTree set had any item in its rig. New option to mark items in PMC backpacks and pockets as **found in raid**. Off by default, which keeps the game's rule.
 
@@ -126,7 +131,7 @@ The **Roll 10 raids** tool uses saved server settings. Entries requiring an even
 - **ISB Special Forces** is neither blocked nor managed (ISB’s own config). Where the bot cap, Lab events and Black Division overlap is explained on the web **Compatibility** page and in the [FAQ](https://danyhappy564-cmyk.github.io/Gravity/#faq-isb).
 - **WTT PackNStrap** (1.0.7+): bots get tiered belts in the armband slot and keep magazines in them first (PMCs only, bot belts unlootable by default). Change it under **Mod items → PackNStrap belts** in the web UI. [FAQ](https://danyhappy564-cmyk.github.io/Gravity/?lang=en#faq-pns)
 - **PBT (Harmony_Profiles) is not supported. Please don't use it with Gravity.** PBT swaps PMC loadouts for its own saved kits, so loadout problems in that setup (e.g. bots without mags) are not supported.
-- SAIN, ORBIT, SVM, Classic Maps (variant maps) and others are detected and handled. See the **Compatibility** page in the web UI.
+- **SPT 5.0**: SAIN, ORBIT and Classic Maps (variant maps) are detected and handled. The other mods listed above were checked with Gravity 1.3.0 on SPT 4.1 and have not been checked with a 5.0 build yet. See the **Compatibility** page in the web UI.
 
 ## Credits
 
