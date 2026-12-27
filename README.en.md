@@ -17,7 +17,7 @@
 
 ## Changelog
 
-The full changelog (154 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-016.md`](changelog/CHANGELOG-016.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (156 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-016.md`](changelog/CHANGELOG-016.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.6
 
@@ -76,6 +76,7 @@ Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.
 
 - Fixed members of **PMC squads that arrive mid-raid** sometimes spawning 50 m or more away from their leader. They now spawn together at the leader's point. (Fix contributed by rootdarkarchon)
 - With **SVM** installed, extra raid time set in SVM now shows on the settings page and the timeline. The notices for boss chance, PMC and scav replacement overlapping with SVM are back too.
+- Fixed two things about the ammo of bots wearing **AppleTree sets**. If a set's rig or backpack held only things other than ammo, such as meds, a gun that reloads with loose rounds could lose its spare rounds. They now go into the free space. And if a set gave a bot a gun in a caliber it does not normally use, the gun's default round could be stronger than the bot's tier allows. It now gets a round that fits the tier. Ammo you pick in the set yourself is used as is.
 
 **2.0.5:** Fixed USEC and BEAR rarely fighting on the level 1–20 version of **Ground Zero**. The game's data for that map has no PMC hostility entries, so the chances set by the server had nowhere to go. It now gets the same entries as the level 21+ version. Expect more PMC fights on that map.
 

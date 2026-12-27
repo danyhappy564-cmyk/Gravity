@@ -88,6 +88,17 @@ public static class GearApply
         ["Headwear", "Earpiece", "FaceCover", "ArmorVest", "TacticalVest", "Backpack", "FirstPrimaryWeapon", "SecondPrimaryWeapon", "Holster", "Eyewear"];
     private static readonly string[] ClassCapped = ["Headwear", "ArmorVest", "TacticalVest"];
 
+    private static double PenCap(GearContext c) =>
+        c.Pick.Group == "scavs" ? Math.Min(c.Settings.Tiers[c.Pick.Tier].Pen, c.Settings.ScavPenCap) : c.Settings.Tiers[c.Pick.Tier].Pen;
+
+    /// <summary>2.0.6: AppleTree 세트는 탄 목록을 고친 뒤에 입혀지므로, 세트가 새로 쥐여 준 총의 구경도 같은 규칙으로 채운다. 세트가 고른 탄은 그대로.</summary>
+    internal static void AmmoForSet(BotType bot, GearContext c)
+    {
+        if (bot.BotInventory is not { Equipment: not null, Ammo: { } ammo } inv) return;
+        inv.Ammo = new(ammo);
+        AddMissingCalibers(inv, c, c.Settings.TableFor(c.Pick.RoleId, c.Pick.Tier), PenCap(c));
+    }
+
     /// <summary>
     /// 2.0.4 #293: Gravity가 쥐여 준 총의 구경이 봇 탄 목록에 없으면 SPT는 총의 기본 탄을 그대로 쓴다(T1 PMC의 .357 리볼버가 관통 35 FMJ,
     /// 다른 총을 복제해 만든 모드 총은 원본 총의 탄). 그 기본 탄이 봇 티어·관통 상한을 넘거나 총의 구경이 아닐 때만, 같은 구경에서 맞는 탄 목록을 만들어 준다.
@@ -311,7 +322,7 @@ public static class GearApply
         if (inv?.Equipment != null) ApplyRange(inv.Equipment, c);
 
         // 2) 탄약: 관통 상한(스캐브는 블랙리스트 스캐브 상한도), 티어 거리 무게. 칼리버마다 최소 한 개는 남긴다(총은 있는데 탄이 없으면 안 됨).
-        double penCap = pick.Group == "scavs" ? Math.Min(caps.Pen, g.ScavPenCap) : caps.Pen;
+        double penCap = PenCap(c);
         if (inv?.Ammo != null)
         {
             foreach(var key in table.Pools.Keys.Where(k=>k.StartsWith("ammo/")))inv.Ammo.TryAdd(key[5..],new());

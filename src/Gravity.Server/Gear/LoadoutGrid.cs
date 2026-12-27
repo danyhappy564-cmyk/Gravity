@@ -7,7 +7,7 @@ namespace Gravity.Gear;
 /// AppleTree 세트의 격자 안 물건(조끼·가방·완장 벨트 등 격자 있는 모든 칸)을 저장한 칸 위치 그대로 봇에게 넣는다.
 /// 칸 이름·부모 id를 박지 않는다 — 세트 칸 뿌리에 위치(Loc) 있는 자식이 있으면 어느 칸이든 같은 길(Pack 'n' Strap 벨트 포함).
 /// 규칙: 봇이 그 칸에 세트와 같은 물건을 입었을 때만. 그 물건의 격자 안 봇 물건(자식까지)을 지우고 세트 물건을 새 id로 넣는다.
-/// 격자가 없거나 밖으로 나가거나 겹치면 그 물건만 버린다(봇은 정상 생성).
+/// 격자가 없거나 밖으로 나가거나 겹치거나 그 칸이 받지 않는 물건이면 그 물건만 버린다(봇은 정상 생성).
 /// </summary>
 public static class LoadoutGrid
 {
@@ -15,9 +15,11 @@ public static class LoadoutGrid
 
     /// <param name="size">tpl → (가로, 세로) 칸 수. 모르면 1×1.</param>
     /// <param name="grid">(그릇 tpl, 격자 이름) → (가로 칸 수 CellsH, 세로 칸 수 CellsV). 없는 격자면 null.</param>
+    /// <param name="accepts">(그릇 tpl, 격자 이름, 물건 tpl) → 그 칸이 받는가. 안 주면 다 받는다.</param>
     public static (int Placed, int Dropped) Place(LoadoutSet set, List<Item> botItems, string equipmentId,
         Func<string, (int W, int H)?> size, Func<string, string, (int H, int V)?> grid, Func<MongoId> newId,
-        Func<string, bool>? isMag = null, Func<string, IReadOnlyList<(string Name, int H, int V)>>? grids = null)
+        Func<string, bool>? isMag = null, Func<string, IReadOnlyList<(string Name, int H, int V)>>? grids = null,
+        Func<string, bool>? isAmmo = null, Func<string, string, string, bool>? accepts = null)
     {
         int placed = 0, dropped = 0;
         foreach (var (slotKey, slot) in set.Slots)
@@ -39,8 +41,10 @@ public static class LoadoutGrid
                 gone.UnionWith(more);
             }
             // 2.0.4 #289: 세트가 이 그릇에 탄창을 담지 않았으면 봇의 예비 탄창(탄째)은 남는 자리에 다시 넣는다 — 탄 한 묶음만 담아도 예비 탄창 0이 되던 것
+            // 2.0.6: 예비 낱탄도 같다(탄창이 안 들어가는 총은 낱탄이 예비 전부). 세트가 탄을 담았으면 세트 것만.
+            bool ownAmmo = isAmmo == null || inGrid.Any(i => isAmmo(i.Tpl));
             var spare = isMag == null || inGrid.Any(i => isMag(i.Tpl)) ? []
-                : botItems.Where(i => i.ParentId == wornId && gone.Contains(i.Id.ToString()) && isMag(i.Template.ToString()))
+                : botItems.Where(i => i.ParentId == wornId && gone.Contains(i.Id.ToString()) && (isMag(i.Template.ToString()) || !ownAmmo && isAmmo!(i.Template.ToString())))
                     .Select(m => (Mag: m, Inside: botItems.Where(i => i.ParentId == m.Id.ToString()).ToList())).ToList();
             botItems.RemoveAll(i => gone.Contains(i.Id.ToString()));
 
@@ -48,7 +52,8 @@ public static class LoadoutGrid
             foreach (var it in inGrid)
             {
                 var loc = it.Loc!;
-                if (it.SlotId is not { } gname || grid(wornTpl, gname) is not { } g || g.H <= 0 || g.V <= 0) { dropped++; continue; }
+                if (it.SlotId is not { } gname || grid(wornTpl, gname) is not { } g || g.H <= 0 || g.V <= 0
+                    || accepts?.Invoke(wornTpl, gname, it.Tpl) == false) { dropped++; continue; }
                 var (w, h) = size(it.Tpl) ?? (1, 1);
                 if (loc.R) (w, h) = (h, w);
                 if (loc.X < 0 || loc.Y < 0 || loc.X + w > g.H || loc.Y + h > g.V) { dropped++; continue; }
@@ -83,7 +88,8 @@ public static class LoadoutGrid
                 placed++;
             }
             foreach (var (mag, inside) in spare)
-                if (FreeSpot(size(mag.Template.ToString()) ?? (1, 1), grids?.Invoke(wornTpl) ?? [], used) is { } spot)
+                if (FreeSpot(size(mag.Template.ToString()) ?? (1, 1),
+                    (grids?.Invoke(wornTpl) ?? []).Where(g => accepts?.Invoke(wornTpl, g.Name, mag.Template.ToString()) != false).ToList(), used) is { } spot)
                 {
                     mag.SlotId = spot.Grid;
                     mag.Location = new ItemLocation { X = spot.X, Y = spot.Y, R = spot.R ? ItemRotation.Vertical : ItemRotation.Horizontal, IsSearched = true };

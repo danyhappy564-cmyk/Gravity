@@ -131,15 +131,19 @@ public class GearBeltEquipPatch : AbstractPatch
     {
         var c = GearRuntime.Current;
         if (c == null || !c.BeltManaged || settings == null || settings.RootEquipmentSlot != EquipmentSlots.ArmBand) return;
-        // AppleTree 세트가 완장 칸을 정했으면(고정·비움) 벨트로 바꾸지 않는다.
-        if (GearRuntime.CurrentSet is { } set && set.Slots.TryGetValue("ArmBand", out var sl) && sl.Mode != "gravity") return;
+        // AppleTree 세트가 완장 칸을 정했으면(고정·비움) 세트가 먼저다. 세트가 벨트를 정했으면 처음부터 그 벨트로 만든다
+        // (SPT가 PMC 완장을 진영 완장으로 바꿔 둔 뒤라, 나중에 바꾸면 수납 칸으로 등록되지 않아 벨트가 빈 채로 나온다).
+        if (GearRuntime.CurrentSet is { } set && set.Slots.TryGetValue("ArmBand", out var sl) && sl.Mode != "gravity")
+        {
+            if (sl.Root is { } mine && GearBelts.IsBelt(c.Items, mine.Tpl)) Wear(settings, new() { [new MongoId(mine.Tpl)] = 1 });
+            return;
+        }
         try
         {
             if (c.Belts is { Count: > 0 } belts)
             {
                 // SPT는 PMC 완장을 진영 완장 하나로 바꿔 둔다(pmc.json forceArmband). 벨트를 차는 봇은 그 자리를 벨트로 바꾼다.
-                settings.RootEquipmentPool = new Dictionary<MongoId, double>(belts);
-                if (settings.SpawnChances?.EquipmentChances != null) settings.SpawnChances.EquipmentChances["ArmBand"] = 100;
+                Wear(settings, new(belts));
             }
             else if (settings.RootEquipmentPool is { Count: > 0 } pool && pool.Keys.Any(k => GearBelts.IsBelt(c.Items, k.ToString())))
                 settings.RootEquipmentPool = pool.Where(kv => !GearBelts.IsBelt(c.Items, kv.Key.ToString())).ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -147,11 +151,17 @@ public class GearBeltEquipPatch : AbstractPatch
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
     }
 
+    private static void Wear(GenerateEquipmentProperties settings, Dictionary<MongoId, double> belts)
+    {
+        settings.RootEquipmentPool = belts;
+        if (settings.SpawnChances?.EquipmentChances != null) settings.SpawnChances.EquipmentChances["ArmBand"] = 100;
+    }
+
     [PatchPostfix]
     public static void Postfix(GenerateEquipmentProperties settings, bool __result)
     {
         var c = GearRuntime.Current;
-        if (!__result || c?.Belts == null || settings?.RootEquipmentSlot != EquipmentSlots.ArmBand) return;
+        if (!__result || c is not { BeltManaged: true } || settings?.RootEquipmentSlot != EquipmentSlots.ArmBand) return;
         try
         {
             var item = settings.Inventory?.Items?.LastOrDefault(i => i.SlotId == "ArmBand");
