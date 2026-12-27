@@ -207,6 +207,9 @@ public class GravityLoader(
                 {
                     new Gravity.Gear.GearBeltEquipPatch().Enable();
                     new Gravity.Gear.GearBeltSlotsPatch().Enable();
+                    Gravity.Gear.GearBelts.Templates = templates.Items;
+                    new Gravity.Gear.GearBeltAllowedPatch().Enable();
+                    new Gravity.Gear.GearBeltGridPatch().Enable();
                     var bs = store.Current.Gear;
                     int locked = bs is { Module: true, Belts: { On: true, Unlootable: true } }
                         ? Gravity.Gear.GearBelts.MarkUnlootable(templates.Items, Gravity.Gear.GearRuntime.Items) : 0;

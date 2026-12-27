@@ -5,6 +5,7 @@ using SPTarkov.Reflection.Patching;
 using SPTarkov.Server.Core.Generators.Bot;
 using SPTarkov.Server.Core.Helpers;
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Services.Bot;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Bots;
@@ -85,6 +86,22 @@ public static class GearBelts
         return null;
     }
 
+    /// <summary>아이템 자료(부모 줄기를 따라 올라갈 때 쓴다). 벨트 패치를 켤 때 넣는다.</summary>
+    public static IReadOnlyDictionary<MongoId, TemplateItem>? Templates { get; set; }
+
+    /// <summary>이 칸이 이 아이템을 받는가. 게임과 같은 규칙: 아이템 자신이나 부모 중 하나가 목록에 있으면 해당.</summary>
+    public static bool GridAccepts(Grid grid, MongoId tpl, IReadOnlyDictionary<MongoId, TemplateItem> templates)
+    {
+        var chain = new HashSet<MongoId>();
+        for (var id = tpl; chain.Count < 20 && chain.Add(id) && templates.TryGetValue(id, out var t) && !string.IsNullOrEmpty(t.Parent.ToString()); id = t.Parent) { }
+        foreach (var f in grid.Properties?.Filters ?? [])
+        {
+            if (f.ExcludedFilter is { Count: > 0 } no && no.Any(chain.Contains)) return false;
+            if (f.Filter is { Count: > 0 } yes && !yes.Any(chain.Contains)) return false;
+        }
+        return true;
+    }
+
     /// <summary>
     /// 봇이 찬 벨트를 못 줍게(서버 시작 때 한 번).
     /// 템플릿 값이라 서버를 다시 켜야 바뀐다. 바꾼 개수를 돌려준다.
@@ -163,5 +180,52 @@ public class GearBeltSlotsPatch : AbstractPatch
             if (next != null) equipmentSlots = next;
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
+    }
+}
+
+/// <summary>
+/// 벨트는 칸마다 받는 물건이 다르다. SPT는 첫 칸의 규칙을 모든 칸에 쓰므로(BotInventoryContainerService "Assume all grids
+/// have same limitations") 탄창이 받지 않는 칸에 들어가거나, 들어갈 칸이 있는데도 못 들어간다. 벨트만 칸마다 따로 본다.
+/// </summary>
+public class GearBeltAllowedPatch : AbstractPatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BotInventoryContainerService), "ItemAllowedInContainer");
+
+    [PatchPostfix]
+    public static void Postfix(BotInventoryContainerService.ContainerDetails containerDetails, List<Item>? itemAndChildren, ref bool __result)
+    {
+        if (GearBelts.Templates is not { } t || containerDetails?.ContainerDbItem is not { } belt || belt.Parent != GearBelts.BeltBase
+            || itemAndChildren is not { Count: > 0 }) return;
+        __result = (belt.Properties?.Grids ?? []).Any(g => GearBelts.GridAccepts(g, itemAndChildren[0].Template, t));
+    }
+}
+
+/// <summary>벨트에 넣는 동안만, 이 물건을 받지 않는 칸을 '찬 칸'으로 보이게 해서 건너뛰게 한다.</summary>
+public class GearBeltGridPatch : AbstractPatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BotInventoryContainerService), nameof(BotInventoryContainerService.TryAddItemToBotContainer));
+
+    [PatchPrefix]
+    public static void Prefix(BotInventoryContainerService __instance, MongoId botId, EquipmentSlots containerName, List<Item> itemAndChildren,
+        out List<BotInventoryContainerService.ContainerMapDetails>? __state)
+    {
+        __state = null;
+        if (containerName != EquipmentSlots.ArmBand || GearBelts.Templates is not { } t || itemAndChildren is not { Count: > 0 }) return;
+        if (__instance.GetBotContainer(botId)?.GetValueOrDefault(containerName) is not { } box || box.ContainerDbItem?.Parent != GearBelts.BeltBase) return;
+        int n = 0;
+        foreach (var grid in box.ContainerDbItem.Properties?.Grids ?? [])
+        {
+            if (n >= box.ContainerGridDetails.Count) break;
+            var room = box.ContainerGridDetails[n++];
+            if (room.GridFull || GearBelts.GridAccepts(grid, itemAndChildren[0].Template, t)) continue;
+            room.GridFull = true;
+            (__state ??= []).Add(room);
+        }
+    }
+
+    [PatchFinalizer]
+    public static void Finalizer(List<BotInventoryContainerService.ContainerMapDetails>? __state)
+    {
+        foreach (var room in __state ?? []) room.GridFull = false;
     }
 }
