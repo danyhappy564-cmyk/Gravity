@@ -94,6 +94,7 @@
 .at-sub{font-size:11px;color:var(--dim)}
 .at-note{margin-top:12px;font-size:12px;color:var(--muted);line-height:1.5}
 .at-note.warn{color:var(--amber)}
+.at-note.at-lock{margin:0 0 14px;padding:11px 16px;border:1px solid color-mix(in srgb,var(--amber) 45%,transparent);border-radius:10px;background:color-mix(in srgb,var(--amber) 9%,transparent);font-size:13.5px}
 .at-clothes{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
 .at-clothes label{display:flex;align-items:center;gap:8px}
 .at-clothes select{max-width:220px}

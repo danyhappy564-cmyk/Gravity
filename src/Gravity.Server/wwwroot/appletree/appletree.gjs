@@ -375,8 +375,10 @@
   // 맨 위 투명 상자: 전체 스위치 두 개(탭과 따로, 늘 보임)
   function topBox() {
     const a = peek();
+    // APBS가 봇 장비를 맡으면 세트를 입히지 않는다(서버 규칙과 같음). 세트 편집·저장은 그대로.
+    const lock = typeof H.gearLocked === 'function' && H.gearLocked() ? `<div class="at-note warn at-lock" role="status">${esc(tr(T('APBS가 설치되어 있어 AppleTree 세트는 봇에게 입혀지지 않습니다. 세트는 그대로 저장되고, APBS를 빼면 다시 입습니다.', 'APBS is installed, so bots do not wear AppleTree sets. Your sets stay saved and work again once APBS is removed.')))}</div>` : '';
     const sw = (act, on, label, hint) => `<div class="at-topsw"><label class="at-switch"><button class="at-tog${on ? ' on' : ''}" data-at="${act}" role="switch" aria-checked="${on ? 'true' : 'false'}"><i></i></button><span>${esc(tr(label))}</span></label><p class="at-hint">${esc(tr(hint))}</p></div>`;
-    return `<div class="at-topbox">${sw('on', !!a.on, T('AppleTree 세트 사용', 'Use AppleTree sets'), T('끄면 모든 봇이 Gravity 봇별 장비대로 조립됩니다.', 'Off: every bot is built from the Gravity per-bot gear tables.'))}
+    return `${lock}<div class="at-topbox">${sw('on', !!a.on, T('AppleTree 세트 사용', 'Use AppleTree sets'), T('끄면 모든 봇이 Gravity 봇별 장비대로 조립됩니다.', 'Off: every bot is built from the Gravity per-bot gear tables.'))}
       ${sw('clashok', !!a.allowClash, T('같이 못 입는 장비 허용', 'Allow gear that clashes'), T('끄면 게임에서 같이 못 입는 장비(판 든 조끼+방탄복, 헬멧+마스크 등)가 든 세트는 쓰지 않습니다. 다른 모드로 같이 입기를 풀었을 때만 켜세요.', 'Off: sets with gear the game will not wear together (plate rig + body armor, helmet + mask…) are skipped. Turn on only if another mod lets you wear them together.'))}</div>`;
   }
   function tabs() {
