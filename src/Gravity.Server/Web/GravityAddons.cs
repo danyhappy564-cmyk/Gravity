@@ -6,7 +6,11 @@ using SPTarkov.Server.Core.Models.Common;
 namespace Gravity.Web;
 
 /// <summary>애드온 API 요청(경로는 addon/&lt;id&gt;/api/ 뒤).</summary>
-public sealed record AddonRequest(string Method, string Path, JsonNode? Body, IReadOnlyDictionary<string, string> Query, MongoId Session);
+public sealed record AddonRequest(string Method, string Path, JsonNode? Body, IReadOnlyDictionary<string, string> Query, MongoId Session)
+{
+    /// <summary>이 요청이 설정을 바꿔도 되는지(이 PC 또는 웹 관리자). 읽기 요청에서 화면이 미리 알리는 데 쓴다.</summary>
+    public bool CanWrite { get; init; } = true;
+}
 
 /// <summary>애드온 API 응답: 상태 코드와 JSON으로 보낼 본문.</summary>
 public sealed record AddonReply(int Status, object? Body);

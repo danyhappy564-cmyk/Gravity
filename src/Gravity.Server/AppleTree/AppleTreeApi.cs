@@ -51,6 +51,7 @@ public static class AppleTreeApi
     {
         var path = req.Path.Trim('/').ToLowerInvariant();
         var b = req.Body;
+        if (path.StartsWith("game/", StringComparison.Ordinal)) return Ok(GameWindow.Handle(path, req, Profiles()));   // 게임 안 창
         switch (path, req.Method)
         {
             case ("packs", "GET"):

@@ -435,7 +435,8 @@ public class GravityWeb : IHttpListener
             return;
         }
         if (addon.Api is null) { await Send(res, 404, new { error = "없는 API" }); return; }
-        if (GravityAddons.NeedsWrite(req.Method) && !await WriteAccess.CheckAsync(context)) { await Send(res, 403, Denied); return; }
+        var canWrite = await WriteAccess.CheckAsync(context);
+        if (GravityAddons.NeedsWrite(req.Method) && !canWrite) { await Send(res, 403, Denied); return; }
         JsonNode? body = null;
         if (GravityAddons.NeedsWrite(req.Method))
         {
@@ -446,7 +447,7 @@ public class GravityWeb : IHttpListener
         }
         var query = req.Query.ToDictionary(kv => kv.Key, kv => kv.Value.ToString(), StringComparer.Ordinal);
         AddonReply reply;
-        try { reply = await addon.Api(new AddonRequest(req.Method.ToUpperInvariant(), rest, body, query, sessionId)); }
+        try { reply = await addon.Api(new AddonRequest(req.Method.ToUpperInvariant(), rest, body, query, sessionId) { CanWrite = canWrite }); }
         catch (Exception ex) { DiagLog.Remember("WARN", $"{GravityInfo.Tag} 애드온 {id} API 오류 {rest}: {ex.Message}"); reply = new AddonReply(500, new { ok = false, error = ex.Message }); }
         await Send(res, reply.Status, reply.Body);
     }
