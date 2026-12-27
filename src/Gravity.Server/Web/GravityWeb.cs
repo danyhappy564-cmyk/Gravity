@@ -244,7 +244,7 @@ public class GravityWeb : IHttpListener
                         return;
                     }
                     case ("gear/preview/roles", "GET"):
-                        await Send(res, 200, new { roles = Gravity.Gear.GearPreview.Roles() });
+                        await Send(res, 200, Gravity.Gear.GearPreview.RolesInfo());
                         return;
                     case ("gear/preview", "POST"):
                     case ("gear/preview/sum", "POST"):

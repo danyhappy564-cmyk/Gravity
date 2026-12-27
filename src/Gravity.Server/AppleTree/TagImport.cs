@@ -16,6 +16,7 @@ public static class TagImport
     {
         if (built is null || string.IsNullOrEmpty(buildName)) return false;
         var at = state["appletree"] as JsonObject;
+        if (!Enabled(at)) return false;
         var tag = at?["tag"] is JsonValue tv && tv.TryGetValue<string>(out var t) ? t : DefaultTag;
         if (tag.Length == 0 || !buildName.StartsWith(tag, StringComparison.Ordinal)) return false;
         var (name, roles, tiers) = ParseWords(buildName[tag.Length..].Trim());
@@ -50,6 +51,12 @@ public static class TagImport
         PlaceSet((JsonObject)at["place"]!, id, roles, tiers);
         return true;
     }
+
+    /// <summary>이름표로 넣기를 쓰는지(2.0.6부터 기본 꺼짐). 정한 적이 없으면, 이름표를 직접 바꿔 두었거나 전에 이름표로 들어온 세트가 있을 때만 켜진 것으로 본다(이미 쓰던 사람은 그대로).</summary>
+    public static bool Enabled(JsonObject? at) =>
+        at?["tagOn"] is JsonValue v && v.TryGetValue<bool>(out var on) ? on
+        : at?["tag"] is JsonValue tv && tv.TryGetValue<string>(out var tag) && tag.Length > 0 && tag != DefaultTag
+        || at?["sets"] is JsonArray sets && sets.OfType<JsonObject>().Any(s => s["source"]?.ToString().StartsWith("tag:", StringComparison.Ordinal) == true);
 
     /// <summary>새 배치 칸을 만들 때의 세트 입는 비율(%). 있던 배치는 비율을 바꾸지 않는다.</summary>
     public const int NewPlaceShare = 50;

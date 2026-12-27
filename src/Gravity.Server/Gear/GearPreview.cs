@@ -39,7 +39,7 @@ public static class GearPreview
         var all = types as ICollection<string> ?? types.ToList();
         if (Preferred.TryGetValue(webRole, out var one))
             return all.Contains(one, StringComparer.OrdinalIgnoreCase) ? [one] : [];
-        return all.Where(t => !t.Contains("event", StringComparison.OrdinalIgnoreCase) && !t.EndsWith("agro", StringComparison.OrdinalIgnoreCase)
+        return all.Where(t => !t.EndsWith("agro", StringComparison.OrdinalIgnoreCase)
             && GearTier.RoleId(t, false, null) == webRole).OrderBy(t => t, StringComparer.Ordinal).ToList();
     }
 
@@ -152,6 +152,19 @@ public static class GearPreview
     public static IReadOnlyList<string> Roles() => BotTypes is not { } types ? [] :
         types().Select(t => t.Equals("pmcusec", StringComparison.OrdinalIgnoreCase) ? "usec" : t.Equals("pmcbear", StringComparison.OrdinalIgnoreCase) ? "bear" : GearTier.RoleId(t, false, null))
             .OfType<string>().Distinct().Where(r => SptRoles(r, types()).Count > 0).OrderBy(x => x, StringComparer.Ordinal).ToList();
+
+    /// <summary>미리 볼 수 있는 봇 + 봇마다 지금 레벨에서 실제로 받는 티어 비율(장비가 꺼졌으면 비율 없이).</summary>
+    public static object RolesInfo()
+    {
+        var roles = Roles();
+        var real = new Dictionary<string, double[]>();
+        if (GearRuntime.Active() is { } g)
+        {
+            var level = (GearSample.Services?.GetService(typeof(SaveServer)) as SaveServer)?.GetProfiles().Select(kv => kv.Value?.CharacterData?.PmcData?.Info?.Level ?? 0).FirstOrDefault(l => l > 0) ?? 0;
+            foreach (var r in roles) real[r] = RealTiers(g, r, Math.Max(1, level), Random.Shared);
+        }
+        return new { roles, real };
+    }
 
     /// <summary>서버에 있는 봇 종류 이름(로더가 채움).</summary>
     public static Func<IReadOnlyCollection<string>>? BotTypes { get; set; }

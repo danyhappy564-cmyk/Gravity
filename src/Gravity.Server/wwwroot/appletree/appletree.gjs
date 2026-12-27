@@ -30,7 +30,7 @@
   const ui = { sel: null, slot: 'Headwear', role: 'usec', tier: 'any', q: '', panel: '', profiles: null, profile: '', code: '', paste: '', checks: {}, opts: {}, kinds: null, cat: null, clothing: null, busy: '', cp: { r: {}, t: {} }, packs: null,
     // 2차 후기: 탭(세트·배치·통계·설정), 세트 목록 거르기·그룹 접기, 통계 보기
     tab: '', sf: { q: '', side: '', tier: '', group: '' }, fold: null, addsOpen: false, sv: 'set', tipOpen: false };
-  const TABS = [['sets', T('세트', 'Sets')], ['place', T('배치', 'Placement')], ['stats', T('통계', 'Stats')], ['opts', T('설정', 'Settings')]];
+  const TABS = [['sets', T('세트', 'Sets')], ['place', T('배치', 'Placement')], ['roll', T('봇 미리보기', 'Bot preview')], ['stats', T('통계', 'Stats')], ['opts', T('설정', 'Settings')]];
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { } };
 
@@ -541,7 +541,7 @@
     const more = max ? pics.length - max : 0;
     return `<div class="at-mg"><small>${esc((pre ? pre + ' · ' : '') + (typeof cap === 'string' ? cap : tr(cap)))}</small><span class="at-mg-l">${(max ? pics.slice(0, max) : pics).join('')}${more > 0 ? `<small class="at-mini-more">${esc(fmt(tr(T('외 {n}개', '+{n}')), { n: more }))}</small>` : ''}</span></div>`;
   }
-  const KIND_ORDER = ['mod_scope', 'mod_mount', 'mod_sight_rear', 'mod_sight_front', 'mod_tactical', 'mod_flashlight', 'mod_muzzle', 'mod_barrel', 'mod_gas_block', 'mod_handguard', 'mod_foregrip', 'mod_bipod', 'mod_launcher', 'mod_reciever', 'mod_charge', 'mod_pistol_grip', 'mod_stock', 'mod_magazine'];
+  const KIND_ORDER = ['mod_scope', 'mod_mount', 'mod_sight_rear', 'mod_sight_front', 'mod_tactical', 'mod_flashlight', 'mod_muzzle', 'mod_barrel', 'mod_gas_block', 'mod_handguard', 'mod_foregrip', 'mod_bipod', 'mod_launcher', 'mod_reciever', 'mod_charge', 'mod_pistol_grip', 'mod_pistolgrip', 'mod_stock', 'mod_trigger', 'mod_hammer', 'mod_catch', 'mod_magazine'];
   const kindKey = sid => { const l = String(sid || '').toLowerCase(), w = SLOT_WORDS.find(([q]) => l.startsWith(q)); return w ? w[0] : l.replace(/_?\d+$/, ''); };
   const kindName = kk => { const w = SLOT_WORDS.find(([q]) => q === kk); return w ? tr(w[1]) : kk; };
   function cardMinis(k, v, pre) {
@@ -880,6 +880,11 @@
     }
     if (split) body += `<p class="at-hint at-isec">${esc(tr(other ? (bv ? T('지금은 완장을 고른 세트입니다. 벨트를 고르면 완장 대신 찹니다.', 'This set wears an armband. Pick a belt to wear it instead.') : T('지금은 벨트를 고른 세트입니다. 완장을 고르면 벨트 대신 찹니다.', 'This set wears a belt. Pick an armband to wear it instead.'))
       : T('벨트와 완장은 게임에서 같은 자리라 하나만 찹니다. "비움"과 "Gravity"는 둘 다에 적용됩니다.', 'Belts and armbands share one slot in the game, so a bot wears only one. "Empty" and "Gravity" apply to both.')))}</p>`;
+    // 가방 물건(2.0.6): 세트마다 — 세트에 담은 대로 / 비우고 / Gravity 봇 가방 설정대로
+    if (k === 'Backpack' && m !== 'empty') { const bag = s.bag === 'empty' || s.bag === 'gravity' ? s.bag : 'set';
+      const opt = m === 'fixed' ? [['set', T('세트에 담은 대로', 'As in the set')], ['empty', T('비우고 나옴', 'Empty')], ['gravity', T('Gravity 설정대로', 'Gravity setting')]] : [['set', T('Gravity 설정대로', 'Gravity setting')], ['empty', T('비우고 나옴', 'Empty')]];
+      const now = m !== 'fixed' && bag === 'gravity' ? 'set' : bag;
+      body += `<div class="at-isec"><div class="at-sub-h">${esc(tr(T('가방 물건', 'Backpack items')))}</div><div class="at-seg at-bagm" role="group">${opt.map(([x, l]) => `<button data-at="bagm|${x}" aria-pressed="${now === x}">${esc(tr(l))}</button>`).join('')}</div><p class="at-hint">${esc(tr(now === 'empty' ? T('이 세트를 입은 봇은 가방을 늘 비우고 나옵니다.', 'Bots in this set always carry an empty backpack.') : now === 'gravity' || m !== 'fixed' ? T('장비 메뉴의 "봇 가방" 설정을 따릅니다. 아래 칸에 담은 물건은 쓰지 않습니다.', 'Follows the "Bot backpacks" setting in the Loadout menu. Items placed in the cells below are not used.') : T('아래 칸에 담은 물건이 그대로 들어갑니다. 담은 것이 없으면 장비 메뉴의 "봇 가방" 설정을 따릅니다.', 'Items placed in the cells below go in as they are. With nothing placed, the "Bot backpacks" setting in the Loadout menu applies.')))}</p></div>`; }
     const pocket = k === 'Pockets';
     // 12-14 후기: 단추 + 설명을 한 묶음으로, 묶음 사이 구분선
     const act = (b, d) => `<div class="at-isec at-act"><div class="at-act-b">${b}</div><p class="at-hint">${esc(d)}</p></div>`;
@@ -1210,7 +1215,7 @@
   const ammoLabel = tpl => { const b = ui.briefs[tpl]; return b && +b.pen > 0 ? `${bname(tpl)} (${fmt(tr(T('관통 {p} · 피해 {d}', 'pen {p} · dmg {d}')), { p: +b.pen, d: Math.round(+b.dmg || 0) })})` : bname(tpl); };
   // 자리 이름(mod_scope_000 등)을 사람 말로. 모르는 이름은 그대로.
   const SLOT_WORDS = [['mod_scope', T('조준경', 'Scope')], ['mod_magazine', T('탄창', 'Magazine')], ['mod_muzzle', T('총구', 'Muzzle')], ['mod_barrel', T('총열', 'Barrel')],
-    ['mod_handguard', T('핸드가드', 'Handguard')], ['mod_stock', T('개머리판', 'Stock')], ['mod_pistol_grip', T('손잡이', 'Pistol grip')], ['mod_mount', T('마운트', 'Mount')],
+    ['mod_handguard', T('핸드가드', 'Handguard')], ['mod_stock', T('개머리판', 'Stock')], ['mod_pistol_grip', T('손잡이', 'Pistol grip')], ['mod_pistolgrip', T('손잡이', 'Pistol grip')], ['mod_trigger', T('방아쇠', 'Trigger')], ['mod_hammer', T('공이치기', 'Hammer')], ['mod_catch', T('멈치', 'Catch')], ['mod_mount', T('마운트', 'Mount')],
     ['mod_sight_front', T('가늠쇠', 'Front sight')], ['mod_sight_rear', T('가늠자', 'Rear sight')], ['mod_tactical', T('전술 장치', 'Tactical device')],
     ['mod_foregrip', T('앞손잡이', 'Foregrip')], ['mod_reciever', T('리시버', 'Receiver')], ['mod_charge', T('장전 손잡이', 'Charging handle')], ['mod_gas_block', T('가스 블록', 'Gas block')],
     ['mod_launcher', T('유탄 발사기', 'Launcher')], ['mod_nvg', T('야간 장비 자리', 'NVG mount')], ['mod_equipment', T('장비', 'Equipment')], ['mod_flashlight', T('손전등', 'Flashlight')], ['mod_bipod', T('양각대', 'Bipod')],
@@ -2008,14 +2013,16 @@
       <div class="at-photo-btns">${btn('photo|rebuild', esc(tr(T('지우고 다시 만들기', 'Clear and rebuild'))), '', p.client ? '' : ` disabled title="${esc(tr(T('게임을 메인 메뉴에 두면 누를 수 있습니다', 'Keep the game at the main menu first')))}"`)}${btn('photo|clear', esc(tr(T('모두 비우기', 'Clear all'))), 'link danger')}</div>
       ${confirm}</section>`;
   }
+  // 이름표로 넣기(2.0.6부터 고르는 기능): 정한 적이 없으면, 이름표를 직접 바꿔 두었거나 전에 이름표로 들어온 세트가 있을 때만 켜진 것으로 본다(서버 TagImport와 같은 규칙)
+  const tagOn = () => { const a = peek(); return typeof a.tagOn === 'boolean' ? a.tagOn : (typeof a.tag === 'string' && a.tag !== '' && a.tag !== 'AT ') || sets().some(s => s && String(s.source || '').startsWith('tag:')); };
   function optsTab() {
-    const tip = `<section class="at-panel"><button class="at-grp-h" data-at="tip" aria-expanded="${ui.tipOpen}"><i class="at-chev" aria-hidden="true"></i>${esc(tr(T('도움말: 게임 장비 세트 이름표', 'Tip: game build name tags')))}</button>
-      ${ui.tipOpen ? `<p class="at-hint">${esc(tr(T('게임 장비 세트 이름에 [AT 이름]을 붙여 저장하면, 그 이름의 AppleTree 세트로 자동으로 들어옵니다. 같은 이름표가 있으면 새것으로 바뀝니다.', 'Save a game equipment build with [AT name] in its name and it comes in as the AppleTree set of that name. A set with the same tag is replaced.')))}</p>` : ''}</section>`;
+    const tip = `<section class="at-panel"><button class="at-grp-h" data-at="tip" aria-expanded="${ui.tipOpen}"><i class="at-chev" aria-hidden="true"></i>${esc(tr(T('이름으로 자동 넣기', 'Import by name')))}</button>
+      ${ui.tipOpen ? `<div class="at-photo-row"><label class="at-switch"><button class="at-tog${tagOn() ? ' on' : ''}" data-at="tagon" role="switch" aria-checked="${tagOn()}"><i></i></button><span>${esc(tr(T('"AT "로 시작하는 게임 프리셋을 세트로 넣기', 'Turn game builds that start with "AT " into sets')))}</span></label></div><p class="at-hint">${esc(tr(T('게임 안 AppleTree 창(F12)에서 프리셋을 골라 넣는 편이 쉽습니다. 이 스위치를 켜면 창 없이 이름만으로 넣습니다. 예: "AT USEC T5 AKM"은 USEC 5티어에 AKM 세트로 들어가고, 같은 이름으로 다시 저장하면 장비만 바뀝니다.', 'The in-game AppleTree window (F12) is the easier way to add a build. With this on, the name alone is enough: "AT USEC T5 AKM" becomes the set AKM for USEC tier 5, and saving it again under the same name only updates the gear.')))}</p>` : ''}</section>`;
     const off = `<section class="at-panel"><header>${esc(tr(T('AppleTree 끄기', 'Turn off AppleTree')))}</header><p class="at-hint">${esc(tr(T('세트 입히기, 사진 그리기, 게임 세트 가져오기가 모두 멈춥니다. 만들어 둔 세트는 지우지 않습니다.', 'Stops dressing bots, drawing pictures and importing game builds. Your sets are kept.')))}</p><div class="at-photo-btns">${btn('feature|off', esc(tr(T('AppleTree 끄기', 'Turn off AppleTree'))))}</div></section>`;
     return photoPanel() + packsPanel(true) + tip + off;
   }
 
-  const KEEP_SCROLL = ['.at-pop-main', '.at-pop-f', '.at-insp', '.at-gscroll', '.at-sets'];
+  const KEEP_SCROLL = ['.pv-body', '.pv-c.c1', '.pv-c.c2', '.pv-c.c3', '.pv-scroll', '.at-pop-main', '.at-pop-f', '.at-insp', '.at-gscroll', '.at-sets'];
   function keepScroll() {
     try {
       if (typeof document === 'undefined' || !document.querySelector) return;
@@ -2030,11 +2037,336 @@
       <p>${esc(tr(T('직접 맞춘 장비 세트를 봇에게 입히는 기능입니다. 꺼져 있는 동안 봇 장비는 지금처럼 Gravity가 조립합니다.', 'AppleTree dresses bots in gear sets you put together. While it is off, Gravity keeps building bot gear as usual.')))}</p>
       <ul>${li(T('헬멧부터 총 부품, 조끼 안 물건까지 한 벌로 맞춥니다.', 'Put together a full outfit, from the helmet to weapon parts and what sits in the rig.'))}${li(T('게임에 저장해 둔 장비·무기 세트를 그대로 가져옵니다.', 'Bring in the equipment and weapon builds you saved in the game.'))}${li(T('어느 봇이 몇 티어에서 얼마나 자주 입을지 정합니다.', 'Choose which bots wear it, at which tier, and how often.'))}</ul>
       ${n ? `<p class="at-hint">${esc(fmt(tr(T('만들어 둔 세트 {n}개는 그대로 있습니다.', 'Your {n} saved sets are still here.')), { n }))}</p>` : ''}
-      <div class="at-photo-btns">${btn('feature|on', esc(tr(T('AppleTree 켜기', 'Turn on AppleTree'))), 'primary')}</div>
+      <div class="at-photo-btns">${btn('feature|on', esc(tr(T('AppleTree 켜기', 'Turn on AppleTree'))), 'primary')}${btn('pventer', esc(tr(T('봇 미리보기만 열기', 'Open bot preview only'))))}</div>
       <p class="at-hint">${esc(tr(T('켠 뒤 위의 저장을 눌러야 게임에 적용됩니다.', 'Press Save at the top afterwards to apply it in the game.')))}</p></section></div>`;
   }
+  /* ---------- 봇 미리보기(2.0.6): 저장된 설정으로 봇을 뽑아 표·티어 종합·자세히로 보여 주고, 마음에 드는 봇을 세트로 복사 ---------- */
+  // 뽑기는 서버(gear/preview)가 레이드와 같은 길로 한다. 여기서는 받은 것만 그린다. 설정이 바뀌면 다시 뽑아야 반영된다.
+  const PV_ALL = [1, 2, 3, 4, 5, 6, 7];
+  ui.pv = { roles: null, real: {}, role: '', tiers: null, kit: 'mix', data: null, sums: {}, view: 'all', shut: {}, open: {}, sel: -1, busy: false, err: '', copy: null, seq: 0, fold: null, big: null };
+  const pvBig = () => { if (ui.pv.big == null) ui.pv.big = !!lsGet('appletree.pvbig', false); return ui.pv.big; };
+  const pvFold = () => ui.pv.fold || (ui.pv.fold = Object.assign({}, lsGet('appletree.pvfold', {})));
+  async function pvFetch(path, body) {
+    const init = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    try {
+      let r = await fetch('/health/gravity/api/gear/' + path, init).catch(() => null);
+      if (!r || r.status === 404) r = await fetch('api/gear/' + path, init);
+      const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = 'HTTP ' + r.status; return j;
+    } catch (e) { return { error: String((e && e.message) || e) }; }
+  }
+  // 서버 글 "한국어 / English" 가운데 지금 언어만
+  const pvErr = e => { const p = String(e || '').split(' / '); return p.length === 2 ? tr(T(p[0], p[1])) : String(e || ''); };
+  async function pvRoles() {
+    const p = ui.pv; if (p.roles || p.loading) return; p.loading = true;
+    const r = await pvFetch('preview/roles'); p.loading = false;
+    p.roles = r && !r.error && Array.isArray(r.roles) ? r.roles : []; p.real = (r && r.real) || {};
+    if (r && r.error) p.err = pvErr(r.error);
+    if (!p.role) pvPick(lsGet('appletree.pvrole', 'usec'));
+    if (isOpen()) H.rerender();
+  }
+  // 봇을 바꾸면 티어는 그 봇이 실제로 자주 받는 것(5% 넘는 것 가운데 많은 순 3개)으로 시작
+  function pvPick(role) {
+    const p = ui.pv, l = p.roles || []; p.role = l.includes(role) ? role : l.includes('usec') ? 'usec' : l[0] || '';
+    const rl = p.real[p.role] || []; const top = rl.map((v, i) => [i + 1, v]).filter(x => x[1] >= .05).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]).sort();
+    p.tiers = top.length ? top : [4, 5, 6]; pvClear(); lsSet('appletree.pvrole', p.role);
+  }
+  function pvClear() { const p = ui.pv; p.data = null; p.sums = {}; p.sel = -1; p.view = 'all'; p.err = ''; p.copy = null; p.seq++; p.busy = false; }
+  async function pvRoll() {
+    const p = ui.pv; if (p.busy || !p.role) return; pvClear(); p.busy = true; const seq = p.seq; H.rerender();
+    const r = await pvFetch('preview', { role: p.role, tiers: p.tiers, n: Math.max(10, p.tiers.length), kit: p.kit });
+    if (seq !== p.seq) return; p.busy = false;
+    if (!r || r.error) p.err = pvErr(r && r.error) || tr(T('서버가 답하지 않았습니다', 'The server did not answer'));
+    else { p.data = r; if (Array.isArray(r.real)) p.real[p.role] = r.real; pvSums(seq); }
+    if (isOpen()) H.rerender();
+  }
+  async function pvSums(seq) {
+    const p = ui.pv;
+    for (const t of p.tiers.slice()) {
+      const r = await pvFetch('preview/sum', { role: p.role, tier: t, kit: p.kit }); if (seq !== p.seq) return;
+      p.sums[t] = r && !r.error ? r : { error: pvErr(r && r.error) }; if (isOpen()) H.rerender();
+    }
+  }
+  const pvChanged = () => { try { return JSON.stringify(H.state()) !== JSON.stringify(H.saved()); } catch (_) { return false; } };
+
+  /* 봇 하나의 장비 읽기 */
+  const pvItems = (b, k) => { const v = b && b.slots && b.slots[k]; return v && Array.isArray(v.items) && v.items.length ? v.items : null; };
+  const pvBelt = b => { const l = pvItems(b, 'ArmBand'); return l && belts().has(l[0]._tpl) ? l : null; };
+  const pvAcOf = tpl => +((ui.briefs[tpl] || {}).ac) || 0;
+  const pvAc = l => Math.min(6, Math.max(0, ...pvInner(l).map(i => pvAcOf(i._tpl))));
+  // 입은 것만(격자 안 물건과 그 부품은 뺀다)
+  function pvInner(l) { if (!l) return []; const skip = new Set(l.filter(i => i.location).map(i => i._id)); for (let n = 0, g = 1; g && n < 20; n++) { g = 0; for (const i of l) if (!skip.has(i._id) && skip.has(i.parentId)) { skip.add(i._id); g = 1; } } return l.filter(i => !skip.has(i._id)); }
+  const pvPlate = (l, side) => { const i = pvInner(l).find(x => new RegExp('^' + side + '_plate', 'i').test(x.slotId || '')); return i ? pvAcOf(i._tpl) : 0; };
+  const PV_AMMO = /^(cartridges|patron_in_weapon|camora)/i;
+  const pvAmmo = l => [...new Set(pvInner(l).filter(i => PV_AMMO.test(i.slotId || '')).map(i => i._tpl))];
+  const pvGun = b => pvItems(b, 'FirstPrimaryWeapon') || pvItems(b, 'SecondPrimaryWeapon') || pvItems(b, 'Holster');
+  const pvVest = b => { const a = pvItems(b, 'ArmorVest'); return a && pvAc(a) ? a : pvItems(b, 'TacticalVest'); };
+  const pvLoot = l => l ? l.filter(i => i.location && i.parentId === l[0]._id) : [];
+  // 관통 → 뚫는 등급(관통 10마다 한 클래스로 어림, 도움말에 적음)
+  const pvPen = pen => Math.max(1, Math.min(6, Math.floor((+pen || 0) / 10)));
+  const pvCls = n => fmt(tr(T('{n}클래스', 'Class {n}')), { n });
+  const pvBox = (n, text) => `<span class="pv-cl c${n < 3 ? 1 : n < 5 ? 2 : 3}">${esc(text)}</span>`;
+  const pvNone = (cls, label) => `<span class="pv-none ${cls || ''}">${esc(label || tr(T('없음', 'Empty')))}</span>`;
+  const pvTier = t => `<b class="pv-t">T${t}</b>`;
+  const pvPic = (l, cls) => `<span class="pv-ph ${cls || ''}">${photo(pvInner(l), 'slot') || photo(one(l[0]._tpl), 'slot') || ''}</span>`;
+  const pvMini = tpl => `<i class="pv-mini">${photo(one(tpl), 'mini') || ''}</i>`;
+  const pvCloth = id => (ui.clothList || []).find(c => c.id === id) || null;
+  // 이름 없는 게임 옷은 usec_upper_acu 같은 원래 이름으로 온다 → "USEC ACU"
+  const pvClothName = id => { const c = pvCloth(id), n = c ? String(clothLabel(c)) : ''; if (!n || n === id) return tr(T('이 봇의 옷', 'Default outfit'));
+    return /^(usec|bear|scav|wild)[_ ]/i.test(n) ? n.replace(/^(usec|bear|scav|wild)/i, w => w.toUpperCase()).replace(/[_ ](upper|lower|body|feet)(?=[_ ]|$)/i, '').replace(/_/g, ' ') : n; };
+  const pvClothPic = id => { const st = id ? clothState(id) : null; return st && (st.state === 'ready' || st.state === 'asking' || ui.photo.client) ? photoHtml(st, 'slot') : ''; };
+  const pvN = n => fmt(tr(T('{n}명', '{n}')), { n });
+  const pvBots = n => fmt(tr(T('{n}명', '{n} bots')), { n });
+  const pvThings = n => n ? fmt(tr(n === 1 ? T('물건 {n}개', '{n} item') : T('물건 {n}개', '{n} items')), { n }) : tr(T('비어 있음', 'Empty'));
+
+  /* 고르기 줄 */
+  function pvPickBox() {
+    const p = ui.pv, have = new Set(p.roles || []), G = roleGroups().map(g => ({ name: g.name, ids: g.ids.filter(id => have.has(id)) })).filter(g => g.ids.length), gi = Math.max(0, G.findIndex(g => g.ids.includes(p.role)));
+    const b = (at, on, label, small) => `<button data-at="${at}" aria-pressed="${!!on}">${esc(label)}${small ? `<small class="at-num">${esc(small)}</small>` : ''}</button>`;
+    const real = p.real[p.role] || [], allT = p.tiers.length === 7, noSets = p.data && Array.isArray(p.data.noSets) ? p.data.noSets : [];
+    const row = (label, inner) => `<div class="pv-row"><b>${esc(tr(label))}</b><div>${inner}</div></div>`;
+    const kits = [['mix', T('실제 레이드처럼 섞어서', 'Mixed, as in a raid')], ['gravity', T('Gravity 장비만', 'Gravity gear only')]].concat(featureOn() ? [['sets', T('AppleTree 세트만', 'AppleTree sets only')]] : []);
+    const kitHint = p.kit === 'gravity' ? T('세트를 입히지 않고 Gravity가 조립한 장비만 봅니다.', 'Shows only gear built by Gravity, without sets.')
+      : p.kit === 'sets' ? T('배치한 세트만 봅니다. 세트를 놓지 않은 티어는 나오지 않습니다.', 'Shows only the sets you placed. Tiers without a set are left out.')
+        : T('저장된 배치 비율 그대로 세트와 Gravity 장비가 섞여 나옵니다.', 'Sets and Gravity gear come out at the share you saved.');
+    const loot = (() => { let v = 'auto'; try { v = H.state().gear.bagLoot || 'auto'; } catch (_) { } return v === 'empty' ? T('모든 봇이 가방을 비우고 나옵니다.', 'Every bot spawns with an empty backpack.') : v === 'loot' ? T('모든 봇이 가방에 물건을 넣고 나옵니다.', 'Every bot spawns with items in its backpack.') : T('자동입니다. ORBIT이 있으면 PMC만 가방을 비우고, 없으면 모두 물건을 넣고 나옵니다.', 'Automatic: with ORBIT installed PMCs carry empty backpacks, otherwise everyone carries items.'); })();
+    return `<section class="at-panel pv-pick">
+      ${row(T('봇', 'Bot'), `<div class="pv-seg">${G.map((g, i) => b('pvgrp|' + g.ids[0], i === gi, tr(g.name), String(g.ids.length))).join('')}</div>${G[gi] && G[gi].ids.length > 1 ? `<div class="pv-seg sub">${G[gi].ids.map(id => b('pvrole|' + id, id === p.role, roleLabel(id))).join('')}</div>` : ''}`)}
+      ${row(T('티어', 'Tier'), `<div class="pv-seg eq">${PV_ALL.map(t => b('pvtier|' + t, p.tiers.includes(t), 'T' + t, real[t - 1] >= .005 ? Math.round(real[t - 1] * 100) + '%' : '')).join('')}${b('pvtier|all', allT, tr(T('전체', 'All')))}</div><p>${esc(tr(T('여러 개를 함께 고를 수 있습니다. %는 지금 레벨에서 이 봇이 실제로 받는 티어입니다.', 'Pick as many as you like. The % is how often this bot really gets that tier at your level.')))}</p>`)}
+      ${row(T('장비', 'Gear'), `<div class="pv-seg">${kits.map(([k, l]) => b('pvkit|' + k, p.kit === k, tr(l))).join('')}</div><p>${esc(tr(kitHint))}${p.kit === 'mix' && featureOn() && noSets.length ? ' ' + esc(fmt(tr(T('세트가 없는 티어: {t}', 'Tiers without a set: {t}')), { t: noSets.map(t => 'T' + t).join(', ') })) : ''}</p>`)}
+      ${row(T('가방 물건', 'Backpack'), `<div class="pv-bag"><p>${esc(tr(loot))} ${esc(tr(T('세트를 입은 봇은 세트에서 고른 대로 나옵니다.', 'Bots in a set follow what the set says.')))}</p><button class="at-btn" data-nav="roles">${esc(tr(T('봇 가방 설정 열기', 'Open backpack setting')))}</button></div>`)}
+    </section>`;
+  }
+
+  /* 봇 표 */
+  function pvStrip(b, cols) {
+    const h = pvAc(pvItems(b, 'Headwear')), v = pvVest(b), f = pvPlate(v, 'front'), k = pvPlate(v, 'back'), a = pvAc(v);
+    const cl = (n, l) => n ? pvBox(n, tr(l) + ' ' + pvCls(n)) : pvNone('in', tr(l) + ' ' + tr(T('없음', 'none')));
+    const am = pvAmmo(pvGun(b)).map(id => { const q = ui.briefs[id] || {}; return `<span class="pv-am"><b>${esc(bname(id))}</b>${pvBox(pvPen(q.pen), tr(T('관통', 'Pen')) + ' ' + (+q.pen || 0))}<em>${esc(fmt(tr(T('{n}클래스까지 뚫음', 'Beats up to class {n}')), { n: pvPen(q.pen) }))}</em><em>${esc(tr(T('피해', 'Damage')))} ${Math.round(+q.dmg || 0)}</em></span>`; }).join('');
+    return `<tr class="pv-strip"><td colspan="${cols - 1}"><div><b>${esc(tr(T('방탄 등급', 'Armor')))}</b><span>${cl(h, T('헬멧', 'Helmet'))}${f || k ? cl(f, T('앞판', 'Front')) + cl(k, T('뒤판', 'Back')) : cl(a, T('몸', 'Body'))}</span><b>${esc(tr(T('탄약', 'Ammo')))}</b><span>${am || pvNone('in')}</span></div></td></tr>`;
+  }
+  function pvTable() {
+    const p = ui.pv, bots = p.data.bots, belt = beltOn(), ts = [...new Set(bots.map(b => b.tier))], nset = bots.filter(b => b.set).length;
+    const heads = [T('번호', 'No.'), T('어디서 온 장비', 'Gear from'), T('주무기', 'Primary'), T('방탄복', 'Armor'), T('헬멧', 'Helmet'), T('조끼', 'Rig')].concat(belt ? [BELT] : [], [T('가방', 'Backpack'), T('옷', 'Clothing'), T('전체 보기', 'Full view')]);
+    const cols = heads.length, show = p.view === 'all' ? ts : ts.filter(t => t === +p.view);
+    const cell = (l, extra) => `<td>${l ? pvPic(l) + `<span class="pv-nm">${esc(bname(l[0]._tpl))}</span>${extra || ''}` : pvNone('cell')}</td>`;
+    const src = b => b.set ? `<span class="pv-tag set">${esc(tr(T('AppleTree 세트', 'AppleTree set')))}</span><span class="pv-src">${esc(b.set)}</span>` : `<span class="pv-tag">${esc(tr(T('Gravity 장비', 'Gravity gear')))}</span>`;
+    const rows = t => bots.map((b, i) => [b, i]).filter(([b]) => b.tier === t).map(([b, i]) => {
+      const bag = pvItems(b, 'Backpack'), c = b.clothes || {};
+      return `<tr><th scope="row" rowspan="2" class="at-num">${i + 1}</th><td>${src(b)}</td>${cell(pvGun(b))}${cell(pvItems(b, 'ArmorVest'))}${cell(pvItems(b, 'Headwear'))}${cell(pvItems(b, 'TacticalVest'))}${belt ? cell(pvBelt(b)) : ''}${cell(bag, bag ? `<em class="pv-in">${esc(pvThings(pvLoot(bag).length))}</em>` : '')}
+        <td><div class="pv-cl2" title="${esc(pvClothName(c.body) + ' · ' + pvClothName(c.feet))}"><span class="pv-ph">${pvClothPic(c.body)}</span><span class="pv-ph">${pvClothPic(c.feet)}</span></div></td>
+        <td class="pv-act">${btn('pvsee|' + i, esc(tr(T('자세히', 'Details'))))}${b.set ? `<small>${esc(tr(T('이미 세트', 'Already a set')))}</small>` : btn('pvcopy|' + i, esc(tr(T('세트로 복사', 'Copy to set'))), 'gold')}</td></tr>${pvStrip(b, cols)}`;
+    }).join('');
+    const grp = t => {
+      const l = bots.filter(b => b.tier === t), shut = !!p.shut[t], s = l.filter(b => b.set).length, facts = [];
+      if (shut) {
+        if (featureOn()) facts.push(fmt(tr(T('AppleTree 세트 {n}명', 'AppleTree set {n}')), { n: s }), fmt(tr(T('Gravity 장비 {n}명', 'Gravity gear {n}')), { n: l.length - s }));
+        const a = l.map(b => pvAc(pvVest(b))).filter(Boolean), pen = l.flatMap(b => pvAmmo(pvGun(b)).slice(0, 1)).map(id => +((ui.briefs[id] || {}).pen) || 0).filter(Boolean);
+        if (a.length) { const lo = Math.min(...a), hi = Math.max(...a); facts.push(fmt(tr(T('방탄복 {r}클래스', 'Armor class {r}')), { r: lo === hi ? lo : lo + '~' + hi })); }
+        if (pen.length) facts.push(fmt(tr(T('탄약 평균 관통 {n}', 'Average ammo pen {n}')), { n: Math.round(pen.reduce((x, y) => x + y, 0) / pen.length) }));
+      }
+      return `<tr class="pv-grp"><td colspan="${cols}"><div>${pvTier(t)}<span>${esc(pvBots(l.length))}</span>${facts.map(f => `<span>${esc(f)}</span>`).join('')}<button class="pv-f${shut ? ' go' : ''}" data-at="pvshut|${t}" aria-expanded="${!shut}">${esc(tr(shut ? T('펼치기', 'Expand') : T('접기', 'Collapse')))}</button></div></td></tr>${shut ? '' : rows(t) + pvTotal(t, cols)}`;
+    };
+    const tabsHtml = `<div class="pv-tabs">${[['all', tr(T('전체', 'All')), bots.length]].concat(ts.map(t => [String(t), 'T' + t, bots.filter(b => b.tier === t).length])).map(([k, l, n]) => `<button data-at="pvview|${k}" aria-pressed="${String(p.view) === k}">${esc(l)}<span>${esc(pvN(n))}</span></button>`).join('')}<i></i>${btn('pvshutall|1', esc(tr(T('모두 접기', 'Collapse all'))))}${btn('pvshutall|0', esc(tr(T('모두 펼치기', 'Expand all'))))}</div>`;
+    return `<section class="at-panel pv-list"><header><b>${esc(roleLabel(p.role))}</b>${ts.map(pvTier).join('')}<span>${esc(fmt(tr(T('무작위 {n}명', '{n} random bots')), { n: bots.length }))}</span>${featureOn() ? `<span>${esc(fmt(tr(T('AppleTree 세트 {n}명', 'AppleTree set {n}')), { n: nset }))}</span><span>${esc(fmt(tr(T('Gravity 장비 {n}명', 'Gravity gear {n}')), { n: bots.length - nset }))}</span>` : ''}<i class="at-sp"></i>${btn('pvroll', esc(tr(T('다시 뽑기', 'Roll again'))), 'primary')}</header>${tabsHtml}
+      <div class="pv-scroll"><table><colgroup><col class="n"><col class="s"><col class="w">${'<col>'.repeat(cols - 4)}<col class="a"></colgroup><thead><tr>${heads.map(h => `<th scope="col">${esc(tr(h))}</th>`).join('')}</tr></thead><tbody>${show.map(grp).join('')}</tbody></table></div></section>`;
+  }
+
+  /* 티어 종합: 서버가 100명을 뽑아 센 값 */
+  function pvTotal(t, cols) {
+    const p = ui.pv, x = p.sums[t], open = !!p.open[t], wrap = inner => `<tr class="pv-tot"><td colspan="${cols}">${inner}</td></tr>`;
+    const head = small => `<header>${pvTier(t)}<strong>${esc(tr(T('이 티어의 장비 종합', 'Tier summary')))}</strong><span>${esc(small)}</span>${x && x.n ? `<button class="pv-f${open ? '' : ' go'}" data-at="pvopen|${t}" aria-expanded="${open}">${esc(tr(open ? T('접기', 'Collapse') : T('펼치기', 'Expand')))}</button>` : ''}</header>`;
+    if (!x) return wrap(head(tr(T('계산하는 중…', 'Counting…'))));
+    if (x.error || !x.n) return wrap(head(x.error || tr(T('이 티어에는 나오는 봇이 없습니다', 'No bots at this tier'))));
+    const small = fmt(tr(T('{n}명을 뽑아 계산', 'From {n} bots')), { n: x.n }); if (!open) return wrap(head(small));
+    const pens = (x.pen || []).filter(q => q[0] > 0 || q[1] > 0), all = pens.reduce((a, q) => a + q[2], 0), avg = i => all ? Math.round(pens.reduce((a, q) => a + q[i] * q[2], 0) / all) : 0, lim = i => pens.length ? [Math.min(...pens.map(q => q[i])), Math.max(...pens.map(q => q[i]))] : [0, 0];
+    const beats = Array(7).fill(0); for (const q of pens) beats[pvPen(q[0])] += q[2]; beats[0] = Math.max(0, x.n - all);
+    const row = (l, d) => { const s = d.reduce((a, y) => a + y, 0) || 1, m = Math.max(...d); return `<b>${esc(tr(l))}</b>` + d.map(v => { const q = Math.round(v / s * 100); return `<span class="${!v ? 'z' : v === m ? 'mx' : ''}"${v ? ` style="background:rgba(110,168,255,${(.05 + v / s * .5).toFixed(2)})"` : ''}>${v ? (q || '<1') + '%' : '·'}</span>`; }).join(''); };
+    const li = (k, l) => { const g = ((x.top || {})[k] || []).slice(0, 3), cl = k === 'body' || k === 'feet';
+      return `<div class="pv-top"><h6>${esc(tr(l))}</h6>${g.length ? g.map(([id, v]) => { const q = ui.briefs[id] || {}; return `<div><i>${cl ? pvClothPic(id) : k === 'ammo' || k === 'helm' || k === 'rig' || k === 'bag' ? photo(one(id), 'mini') : cardPhoto(id, 'mini')}</i><span>${esc(cl ? pvClothName(id) : bname(id))}${k === 'ammo' ? `<small>${esc(fmt(tr(T('관통 {p} · 피해 {d}', 'Pen {p} · Damage {d}')), { p: +q.pen || 0, d: Math.round(+q.dmg || 0) }))}</small>` : ''}</span><strong class="at-num">${Math.round(v / x.n * 100) || '<1'}%</strong></div>`; }).join('') : pvNone('cell')}</div>`; };
+    wantBriefs(Object.entries(x.top || {}).filter(([k]) => k !== 'body' && k !== 'feet').flatMap(([, l]) => l.slice(0, 3).map(y => y[0])));
+    const av = (l, i) => { const [lo, hi] = lim(i); return `<div><b>${esc(tr(l))}</b><strong class="at-num">${avg(i)}</strong><span>${esc(tr(T('가장 낮음', 'Lowest')))}<em class="at-num">${lo}</em></span><span>${esc(tr(T('가장 높음', 'Highest')))}<em class="at-num">${hi}</em></span></div>`; };
+    return wrap(`${head(small)}<div class="pv-bd"><section><h5>${esc(tr(T('방탄과 탄약 등급', 'Armor and ammo class')))}<small>${esc(tr(T('밝을수록 자주 나옵니다', 'Brighter = more common')))}</small></h5>
+      <div class="pv-mx"><b></b><span>${esc(tr(T('없음', 'None')))}</span>${[1, 2, 3, 4, 5, 6].map(n => `<span>${esc(pvCls(n))}</span>`).join('')}${row(T('헬멧', 'Helmet'), x.helmet)}${row(T('앞판', 'Front plate'), x.front)}${row(T('뒤판', 'Back plate'), x.back)}${row(T('탄약이 뚫는 등급', 'Ammo beats'), beats)}</div>
+      <div class="pv-av">${av(T('평균 관통', 'Average pen'), 0)}${av(T('평균 피해', 'Average damage'), 1)}</div>
+      <p class="pv-note">${esc(tr(T('뚫는 등급은 관통 수치 10마다 한 클래스로 어림한 값입니다. 거리와 내구도에 따라 달라집니다.', 'The class ammo beats is an estimate: one class per 10 penetration. Range and durability change it.')))}</p></section>
+      <section><h5>${esc(tr(T('자주 나오는 장비와 옷', 'Common gear and clothing')))}</h5><div class="pv-g3">${li('weapon', T('주무기', 'Primary'))}${li('ammo', T('탄약', 'Ammo'))}${li('pistol', T('권총', 'Pistol'))}${li('helm', T('헬멧', 'Helmet'))}${li('armor', T('방탄복', 'Armor'))}${li('rig', T('조끼', 'Rig'))}${li('bag', T('가방', 'Backpack'))}${li('body', T('상의', 'Top'))}${li('feet', T('하의', 'Pants'))}</div></section></div>`);
+  }
+
+  /* 자세히 창: 작게(세 줄, 줄마다 스크롤) / 크게(아래로 내리는 한 장) */
+  const PV_PARTS = [[T('조준', 'Aiming'), /^mod_(scope|mount|sight)/], [T('빛·레이저', 'Light, laser'), /^mod_(tactical|flash)/], [T('총구·총열', 'Muzzle, barrel'), /^mod_(muzzle|barrel|gas|handguard)/], [T('손잡이·개머리판', 'Grips, stock'), /^mod_(foregrip|bipod|pistol|stock)/], [T('몸통·탄창', 'Body, magazine'), /./]];
+  const PV_KINDS = [['magazine', T('탄창', 'Magazines')], ['ammo', T('탄약', 'Ammo')], ['grenade', T('수류탄', 'Grenades')], ['med', T('의약품', 'Medical')], ['stim', T('주사기', 'Injectors')], ['food', T('음식·음료', 'Food, drink')], ['weapon', T('무기', 'Weapons')], ['mod', T('총 부품', 'Weapon parts')], ['key', T('열쇠·카드', 'Keys, cards')], ['etc', T('기타', 'Other')]];
+  const pvKind = tpl => { const k = (ui.briefs[tpl] || {}).kind; return k === 'ammobox' ? 'ammo' : k === 'melee' ? 'weapon' : PV_KINDS.some(x => x[0] === k) ? k : 'etc'; };
+  const PV_POCK = { '557ffd194bdc2d28148b457f': T('기본 주머니', 'Standard pockets'), '627a4e6b255f7527fb05a0f6': T('기본 주머니 (특수 칸 포함)', 'Standard pockets (with special slots)'), '65e080be269cbd5c5005e529': T('넓은 주머니', 'Wide pockets'), '5af99e9186f7747c447120b8': T('큰 주머니', 'Large pockets'), '60c7272c204bc17802313365': T('긴 주머니', 'Long pockets') };
+  function pvGrid(l) {
+    const root = l[0], gi = ui.gridInfo[root._tpl]; if (!gi) { loadGrids(root._tpl); return { html: '', cells: 0, used: 0, shape: '' }; }
+    const lay = layoutOf(gi), sizes = new Map(); let cells = 0, used = 0;
+    const boxes = gi.grids.map(g => {
+      cells += g.h * g.v; const sz = `${g.h}×${g.v}`; sizes.set(sz, (sizes.get(sz) || 0) + 1);
+      const put = l.filter(i => i.parentId === root._id && i.slotId === g.name && i.location).map(i => {
+        const [w, h] = dimsOf(i._tpl, rotOf(i.location)), n = i.upd && +i.upd.StackObjectsCount > 1 ? +i.upd.StackObjectsCount : 0; used += w * h;
+        const sub = subIds(l, i._id), tree = l.filter(x => sub.has(x._id) && (x === i || !x.location)).map(x => x === i ? { _id: x._id, _tpl: x._tpl } : x);
+        return `<span class="pv-gi" style="left:calc(${+i.location.x || 0} * var(--gc));top:calc(${+i.location.y || 0} * var(--gc));width:calc(${w} * var(--gc));height:calc(${h} * var(--gc))" title="${esc(bname(i._tpl))}">${photo(tree, 'grid') || photo(one(i._tpl), 'grid') || ''}${n ? `<em class="at-num">${n}</em>` : ''}</span>`;
+      }).join(''), at = lay && lay[g.name];
+      return `<div class="pv-gb"${at ? ` style="left:calc(${at.x} * var(--gc));top:calc(${at.y} * var(--gc));width:calc(${g.h} * var(--gc));height:calc(${g.v} * var(--gc))"` : ` style="width:calc(${g.h} * var(--gc));height:calc(${g.v} * var(--gc))"`}>${put}</div>`;
+    }).join('');
+    const shape = [...sizes].slice(0, 4).map(([s, n]) => fmt(tr(T('{s} 칸 {n}개', '{n} of {s}')), { s, n })).join(' · ');
+    return { html: `<div class="pv-gs${lay ? ' lay' : ''}"${lay ? ` style="width:calc(${lay._w} * var(--gc));height:calc(${lay._h} * var(--gc))"` : ''}>${boxes}</div>`, cells, used, shape };
+  }
+  function pvDialog() {
+    const p = ui.pv, b = p.data && (p.data.bots || [])[p.sel]; if (!b) return '';
+    const big = pvBig(), fold = pvFold(), WPN = new Set(['FirstPrimaryWeapon', 'SecondPrimaryWeapon', 'Holster', 'Scabbard']);
+    const head = (l, n, right) => `<div class="pv-bh"><b>${esc(l)}</b><span data-fit="2">${esc(n)}</span>${right || ''}</div>`;
+    const empty = l => `<div class="pv-b no"><div class="pv-bh"><b>${esc(l)}</b></div>${pvNone('big')}</div>`;
+    const armorTag = l => { const n = pvAc(l); return n ? `<em>${pvBox(n, tr(T('방탄', 'Armor')) + ' ' + pvCls(n))}</em>` : ''; };
+    const part = (i, name, tag) => `<div class="pv-pt" title="${esc(bname(i._tpl))}">${pvMini(i._tpl)}<span><b>${esc(name)}</b><u data-fit="2">${esc(bname(i._tpl))}</u></span>${tag || ''}</div>`;
+    const gun = (k, l) => {
+      const it = pvItems(b, k); if (!it) return empty(l);
+      const left = pvInner(it).filter((i, n) => n && !PV_AMMO.test(i.slotId || '')), am = pvAmmo(it);
+      left.sort((x, y) => KIND_ORDER.indexOf(kindKey(x.slotId)) - KIND_ORDER.indexOf(kindKey(y.slotId)));
+      const groups = PV_PARTS.map(([n, rx]) => { const g = []; for (let i = 0; i < left.length;) if (rx.test(kindKey(left[i].slotId))) g.push(left.splice(i, 1)[0]); else i++; return g.length ? `<section style="--n:${g.length}"><h5><span>${esc(tr(n)).replace('·', '·<wbr>')}</span><em>${g.length}</em></h5><div>${g.map(i => part(i, kindName(kindKey(i.slotId)))).join('')}</div></section>` : ''; }).join('');
+      return `<div class="pv-b gun">${head(l, bname(it[0]._tpl))}<div class="pv-gun"><div class="pv-gl">${pvPic(it, 'box')}${am.length ? `<div class="pv-ld"><b>${esc(tr(T('장전된 탄약', 'Loaded ammo')))}</b>${am.map(id => { const q = ui.briefs[id] || {}; return `<div>${pvMini(id)}<span>${esc(bname(id))}<small>${esc(fmt(tr(T('관통 {p} · 피해 {d}', 'Pen {p} · Damage {d}')), { p: +q.pen || 0, d: Math.round(+q.dmg || 0) }))}</small></span></div>`; }).join('')}</div>` : ''}</div>${groups ? `<div class="pv-ps">${groups}</div>` : ''}</div></div>`;
+    };
+    const gear = (k, l, cls) => {
+      const it = pvItems(b, k); if (!it || k === 'ArmBand' && pvBelt(b)) return empty(l);
+      const ps = pvInner(it).filter((i, n) => n && !PV_AMMO.test(i.slotId || '') && (/plate/i.test(i.slotId || '') || !SOFT_RX.test(i.slotId || '')));
+      const plate = i => { const n = pvAcOf(i._tpl), s = String(i.slotId || ''); return n ? pvBox(n, (/^front/i.test(s) ? tr(T('앞판', 'Front')) : /^back/i.test(s) ? tr(T('뒤판', 'Back')) : /side/i.test(s) ? tr(T('옆판', 'Side')) : '') + ' ' + pvCls(n)) : ''; };
+      return `<div class="pv-b ${cls || ''}">${head(l, bname(it[0]._tpl), armorTag(it))}<div class="pv-gr">${pvPic(it, 'box')}${ps.length ? `<div class="pv-ps flat">${ps.map(i => part(i, slotLabel(i.slotId), plate(i))).join('')}</div>` : ''}</div></div>`;
+    };
+    const cloth = (id, l) => id ? `<div class="pv-b">${head(l, pvClothName(id))}<div class="pv-gr"><span class="pv-ph box cloth">${pvClothPic(id)}</span></div></div>` : empty(l);
+    const store = (it, l) => {
+      if (!it) return empty(l);
+      const inn = pvLoot(it), g = pvGrid(it), cnt = new Map(), n1 = i => i.upd && +i.upd.StackObjectsCount > 1 ? +i.upd.StackObjectsCount : 1; inn.forEach(i => cnt.set(i._tpl, (cnt.get(i._tpl) || 0) + n1(i)));
+      const lists = PV_KINDS.map(([k, n]) => { const x = [...cnt].filter(([t]) => pvKind(t) === k); return x.length ? `<div><b>${esc(tr(n))}<em class="at-num">${x.reduce((a, y) => a + y[1], 0)}</em></b><ul>${x.map(([t, c]) => `<li>${esc(bname(t))}${c > 1 ? ` <em class="at-num">×${c}</em>` : ''}</li>`).join('')}</ul></div>` : ''; }).join('');
+      const spare = [...new Set(it.filter(i => /^cartridges/i.test(i.slotId || '')).map(i => i._tpl))], nm = PV_POCK[it[0]._tpl] ? tr(PV_POCK[it[0]._tpl]) : bname(it[0]._tpl), pock = !!PV_POCK[it[0]._tpl] || it === pvItems(b, 'Pockets');
+      return `<div class="pv-b in">${head(l, nm, `<em>${esc(pvThings(inn.length))}</em>`)}${pock ? '' : `<div class="pv-sp">${pvPic(it, 'box')}</div>`}${g.html ? `<h6>${esc(tr(T('칸 모양', 'Layout')))}<small>${esc(g.shape)}</small></h6><div class="pv-gw">${g.html}</div><p>${esc(fmt(tr(T('전체 {n}칸 중 {u}칸 사용', '{u} of {n} cells used')), { n: g.cells, u: g.used }))}</p>` : ''}${lists ? `<h6>${esc(tr(T('안에 든 것', 'Inside')))}</h6><div class="pv-ls">${lists}${spare.length ? `<div class="am"><b>${esc(tr(T('탄창 속 탄약', 'In magazines')))}</b><ul>${spare.map(t => `<li>${esc(bname(t))}</li>`).join('')}</ul></div>` : ''}</div>` : ''}</div>`;
+    };
+    let kg = 0, price = 0, ergo = 0, rec = 0;
+    for (const [k, v] of Object.entries(b.slots || {})) for (const i of v.items || []) { const q = ui.briefs[i._tpl]; if (!q || k === 'Pockets' && i === v.items[0]) continue; const n = i.upd && +i.upd.StackObjectsCount > 1 ? +i.upd.StackObjectsCount : 1; kg += (+q.kg || 0) * n; price += (+q.price || 0) * n; }
+    for (const i of pvInner(pvGun(b))) { const q = ui.briefs[i._tpl]; if (q) { ergo += +q.ergo || 0; rec += +q.recoil || 0; } }
+    const v = pvVest(b), hC = pvAc(pvItems(b, 'Headwear')), fC = pvPlate(v, 'front'), kC = pvPlate(v, 'back'), aC = pvAc(v), am0 = pvAmmo(pvGun(b))[0];
+    const armor = [hC && [hC, T('헬멧', 'Helmet')], fC && [fC, T('앞판', 'Front')], kC && [kC, T('뒤판', 'Back')], !fC && !kC && aC && [aC, T('몸', 'Body')]].filter(Boolean);
+    const facts = [[T('무게', 'Weight'), kg.toFixed(1) + ' kg'], [T('가치', 'Value'), '₽' + won(price)], [T('총 인체공학', 'Gun ergonomics'), String(Math.round(ergo))], [T('총 부품 반동', 'Recoil from parts'), signed(rec, '%')], [T('방탄', 'Armor'), armor.length ? armor.map(([n, l]) => tr(l) + ' ' + pvCls(n)).join(' · ') : tr(T('없음', 'None'))]].concat(am0 ? [[T('탄약', 'Ammo'), ammoLabel(am0)]] : []);
+    const sumHtml = `<div class="pv-kv">${facts.map(([l, x], i) => `<div><b>${esc(tr(l))}</b><span>${i === 4 && armor.length ? armor.map(([n, y]) => pvBox(n, tr(y) + ' ' + pvCls(n))).join('') : esc(x)}</span></div>`).join('')}</div>`;
+    const floor = (k, l, cls, inner, line) => `<section class="pv-fl" id="pv-fl-${k}"><h4>${esc(tr(l))}${fold[k] && line ? `<small>${esc(line)}</small>` : ''}<button class="pv-f${fold[k] ? ' go' : ''}" data-at="pvfold|${k}" aria-expanded="${!fold[k]}">${esc(tr(fold[k] ? T('펼치기', 'Expand') : T('접기', 'Collapse')))}</button></h4>${fold[k] ? '' : `<div class="pv-fg ${cls}">${inner}</div>`}</section>`;
+    const n = k => { const it = pvItems(b, k); return it ? bname(it[0]._tpl) : ''; }, line = ks => ks.map(n).filter(Boolean).join(' / ') || tr(T('없음', 'Empty')), L = k => tr((SLOTS.find(x => x[0] === k) || [k, T(k, k)])[1]);
+    const w = floor('w', T('무기', 'Weapons'), '', gun('FirstPrimaryWeapon', tr(T('주무기', 'Primary'))) + gun('SecondPrimaryWeapon', tr(T('보조무기', 'Secondary'))) + gun('Holster', L('Holster')) + gear('Scabbard', tr(T('근접무기', 'Melee')), 'one'), line([...WPN]));
+    const h = floor('h', T('머리', 'Head'), 'three', gear('Headwear', L('Headwear'), 'wide') + gear('FaceCover', L('FaceCover')) + gear('Earpiece', L('Earpiece')) + gear('Eyewear', L('Eyewear')), line(['Headwear', 'FaceCover', 'Earpiece', 'Eyewear']));
+    const c = b.clothes || {}, m = floor('b', T('몸과 옷', 'Body and clothing'), 'three', gear('ArmorVest', L('ArmorVest'), 'wide') + cloth(c.body, tr(T('상의', 'Top'))) + cloth(c.feet, tr(T('하의', 'Pants'))) + gear('ArmBand', L('ArmBand')), line(['ArmorVest']));
+    const s = floor('s', T('수납', 'Storage'), 'two', store(pvItems(b, 'TacticalVest'), L('TacticalVest')) + store(pvItems(b, 'Backpack'), L('Backpack')) + (beltOn() ? store(pvBelt(b), tr(BELT)) : '') + store(pvItems(b, 'Pockets'), L('Pockets')), line(['TacticalVest', 'Backpack']));
+    const u = floor('u', T('요약', 'Summary'), 'sum', sumHtml, facts.map(([l, x]) => tr(l) + ' ' + x).join(' / '));
+    const N = p.data.bots.length, name = fmt(tr(T('{n}번 봇', 'Bot {n}')), { n: p.sel + 1 });
+    const jump = big ? `<nav>${[['w', T('무기', 'Weapons')], ['h', T('머리', 'Head')], ['b', T('몸과 옷', 'Body and clothing')], ['s', T('수납', 'Storage')], ['u', T('요약', 'Summary')]].map(([k, l]) => btn('pvjump|' + k, esc(tr(l)))).join('')}</nav>` : '';
+    return `<div class="at-pop pv-pop"><div class="at-pop-back" data-at="pvclose"></div><div class="pv-dlg${big ? ' big' : ''}" role="dialog" aria-modal="true" aria-label="${esc(roleLabel(p.role) + ' ' + name)}"><header><strong>${esc(roleLabel(p.role))}</strong>${pvTier(b.tier)}<b>${esc(name)}</b><span class="pv-tag${b.set ? ' set' : ''}">${esc(b.set || tr(T('Gravity 장비', 'Gravity gear')))}</span><i class="at-sp"></i>${jump}<div class="pv-vw"><span>${esc(tr(T('보기', 'View')))}</span><button data-at="pvbig|0" aria-pressed="${!big}">${esc(tr(T('작게 보기', 'Compact')))}</button><button data-at="pvbig|1" aria-pressed="${big}">${esc(tr(T('크게 보기', 'Large')))}</button></div>${b.set ? '' : btn('pvcopy|' + p.sel, esc(tr(T('이 장비를 세트로 복사', 'Copy this gear to a set'))), 'gold')}${btn('pvstep|-1', esc(tr(T('이전 봇', 'Previous'))), '', N < 2 ? ' disabled' : '')}${btn('pvstep|1', esc(tr(T('다음 봇', 'Next'))), '', N < 2 ? ' disabled' : '')}${btn('pvclose', esc(tr(T('닫기', 'Close'))))}</header>
+      <div class="pv-body">${big ? w + h + m + s + u : `<div class="pv-c c1">${w}</div><div class="pv-c c2">${h + m + u}</div><div class="pv-c c3">${s}</div>`}</div></div></div>`;
+  }
+
+  /* 세트로 복사 */
+  function pvCopyBox() {
+    const p = ui.pv, c = p.copy, b = c && p.data && (p.data.bots || [])[c.i]; if (!b) return '';
+    const shell = (inner, foot) => `<div class="at-pop pv-pop"><div class="at-pop-back" data-at="pvcopyx"></div><div class="pv-dlg pv-cp" role="dialog" aria-modal="true"><header><strong>${esc(tr(T('세트로 복사', 'Copy to a set')))}</strong>${pvTier(b.tier)}<b>${esc(fmt(tr(T('{n}번 봇', 'Bot {n}')), { n: c.i + 1 }))}</b><i class="at-sp"></i>${btn('pvcopyx', esc(tr(T('닫기', 'Close'))))}</header>${inner}<footer>${foot}</footer></div></div>`;
+    if (!featureOn()) return shell(`<p class="pv-cn">${esc(tr(T('AppleTree가 꺼져 있어 세트를 만들 수 없습니다. AppleTree를 켜면 이 봇의 장비를 세트로 가져올 수 있습니다.', 'AppleTree is off, so sets cannot be made. Turn it on to copy this gear into a set.')))}</p>`, btn('pvcopyx', esc(tr(T('취소', 'Cancel')))) + btn('pvon', esc(tr(T('AppleTree 켜기', 'Turn on AppleTree'))), 'primary'));
+    const pick = (k, l) => `<label class="${c[k] ? 'on' : ''}"><input type="checkbox" data-at-in="pvcp|${k}"${c[k] ? ' checked' : ''}>${esc(tr(l))}</label>`;
+    const who = [['later', tr(T('나중에 정하기', 'Decide later'))], ['here', fmt(tr(T('{r} T{t}에 바로 넣기', 'Use for {r} T{t} now')), { r: roleLabel(p.role), t: b.tier })], ['other', tr(T('다른 봇 고르기', 'Pick other bots'))]];
+    const row = (l, inner) => `<div class="pv-row"><b>${esc(tr(l))}</b><div>${inner}</div></div>`;
+    const full = sets().length >= 200;
+    return shell(`<div class="pv-cpt">${['FirstPrimaryWeapon', 'ArmorVest', 'Headwear', 'TacticalVest', 'Backpack'].map(k => { const it = k === 'FirstPrimaryWeapon' ? pvGun(b) : pvItems(b, k); return it ? pvPic(it, 'box') : pvNone('box'); }).join('')}</div>
+      <p class="pv-cn">${esc(tr(T('지금 보이는 장비가 그대로 새 세트가 됩니다. 복사한 뒤에는 세트 탭에서 고칠 수 있습니다.', 'The gear you see becomes a new set. You can edit it on the Sets tab afterwards.')))}</p>
+      ${row(T('세트 이름', 'Set name'), `<input type="text" maxlength="64" data-at-in="pvname" value="${esc(c.name)}">`)}
+      ${row(T('가져올 것', 'Bring along'), `<div class="pv-ck"><label class="on fix"><input type="checkbox" checked disabled>${esc(tr(T('무기·장비·부착물', 'Weapons, gear, parts')))}</label>${pick('ammo', T('탄약·탄창', 'Ammo, magazines'))}${pick('loot', T('가방·주머니 물건', 'Backpack and pocket items'))}${pick('cloth', T('옷', 'Clothing'))}</div>`)}
+      ${row(T('입을 봇', 'Worn by'), `<div class="pv-seg">${who.map(([k, l]) => `<button data-at="pvwho|${k}" aria-pressed="${c.who === k}">${esc(l)}</button>`).join('')}</div>`)}
+      ${full ? `<p class="pv-cn warn">${esc(tr(T('세트가 200개라 더 만들 수 없습니다. 안 쓰는 세트를 먼저 지우십시오.', 'You already have 200 sets. Delete one you do not use first.')))}</p>` : ''}`,
+      btn('pvcopyx', esc(tr(T('취소', 'Cancel')))) + btn('pvcopygo|1', esc(tr(T('복사하고 세트 탭 열기', 'Copy and open Sets'))), '', full ? ' disabled' : '') + btn('pvcopygo|0', esc(tr(T('복사', 'Copy'))), 'primary', full ? ' disabled' : ''));
+  }
+  /** 뽑힌 봇 → AppleTree 세트. opt: {name, ammo, loot, cloth}. 아이템 번호는 새로, 자리·개수는 그대로. */
+  function pvToSet(b, opt) {
+    const slots = {}, MAX = 400;
+    for (const [k, v] of Object.entries((b && b.slots) || {})) {
+      if (!v || !Array.isArray(v.items) || !v.items.length || k === 'SecuredContainer' || k === 'Dogtag') continue;
+      let l = v.items; const drop = new Set();
+      for (const i of l.slice(1)) {
+        const kind = i.location ? pvKind(i._tpl) : '';
+        if (!opt.ammo && (PV_AMMO.test(i.slotId || '') || i.location && (kind === 'magazine' || kind === 'ammo'))) drop.add(i._id);
+        else if (!opt.loot && i.location && i.parentId === l[0]._id && kind !== 'magazine' && kind !== 'ammo') drop.add(i._id);
+      }
+      for (const id of drop) l = dropTree(l, id);
+      slots[k] = { items: reId(l.slice(0, MAX)) };
+    }
+    const s = { id: newId(), name: String(opt.name || '').trim().slice(0, 64) || tr(T('미리보기 세트', 'Preview set')), side: 'any', source: 'preview', slots };
+    if (opt.cloth && b.clothes) { const c = {}; if (b.clothes.body) c.body = b.clothes.body; if (b.clothes.feet) c.feet = b.clothes.feet; if (Object.keys(c).length) s.clothes = c; }
+    // 가방: 물건을 안 가져오면 Gravity 규칙대로, 가져오는데 이 봇 가방이 비어 있었으면 비운 채로
+    if (slots.Backpack) { if (!opt.loot) s.bag = 'gravity'; else if (!slots.Backpack.items.some(i => i.location)) s.bag = 'empty'; }
+    return s;
+  }
+  function pvCopyGo(open) {
+    const p = ui.pv, c = p.copy, b = c && p.data && (p.data.bots || [])[c.i]; if (!b || !featureOn()) return;
+    if (sets().length >= 200) return H.toast(tr(T('세트는 200개까지 만들 수 있습니다', 'You can keep up to 200 sets')));
+    const s = pvToSet(b, c), a = edit(); a.sets.push(s); ui.sel = s.id;
+    if (c.who === 'here') placeCell(s.id, p.role, String(b.tier - 1), true);
+    p.copy = null; if (open || c.who === 'other') { p.sel = -1; ui.tab = 'sets'; lsSet('appletree.tab', 'sets'); if (c.who === 'other') ui.placeOpen = true; }
+    H.toast(fmt(tr(T('"{n}" 세트를 만들었습니다. 위의 저장을 눌러야 게임에 적용됩니다', 'Made the set "{n}". Press Save at the top to use it in the game')), { n: s.name })); return done(s.id);
+  }
+  const pvOpenCopy = i => { const p = ui.pv, b = p.data && (p.data.bots || [])[i]; if (!b || b.set) return; const g = pvGun(b); p.copy = { i, name: `${roleLabel(p.role)} T${b.tier}${g ? ' ' + bname(g[0]._tpl) : ''}`.slice(0, 64), ammo: true, loot: true, cloth: true, who: 'later' }; H.rerender(); };
+
+  function rollTab() {
+    const p = ui.pv; loadClothing(); pvRoles();
+    if (!p.roles) return `<section class="at-panel pv-wait"><p>${esc(tr(T('봇 목록을 불러오는 중…', 'Loading the bot list…')))}</p></section>`;
+    if (typeof H.gearLocked === 'function' && H.gearLocked()) return `<section class="at-panel pv-wait"><p>${esc(tr(T('APBS가 봇 장비를 맡고 있어 미리볼 Gravity 장비가 없습니다. APBS를 빼면 다시 볼 수 있습니다.', 'APBS is handling bot gear, so there is no Gravity gear to preview. Remove APBS to use this again.')))}</p></section>`;
+    if (!p.roles.length) return `<section class="at-panel pv-wait"><p>${esc(p.err || tr(T('미리볼 봇이 없습니다', 'No bots to preview')))}</p></section>`;
+    const d = p.data; let out = '';
+    if (d && Array.isArray(d.bots)) wantBriefs(d.bots.flatMap(b => Object.values(b.slots || {}).flatMap(v => (v.items || []).map(i => i._tpl))));
+    if (p.busy) out = `<section class="at-panel pv-wait"><p>${esc(tr(T('봇을 뽑는 중…', 'Rolling bots…')))}</p></section>`;
+    else if (p.err) out = `<section class="at-panel pv-wait"><p>${esc(p.err)}</p>${btn('pvroll', esc(tr(T('다시 뽑기', 'Roll again'))), 'primary')}</section>`;
+    else if (d && d.off) out = `<section class="at-panel pv-wait"><p>${esc(tr(d.locked ? T('다른 모드가 봇 장비를 맡고 있어 미리볼 수 없습니다.', 'Another mod handles bot gear, so there is nothing to preview.') : T('Gravity 장비 기능이 꺼져 있습니다. 켜고 저장한 뒤 다시 뽑으십시오.', 'Gravity loadouts are off. Turn them on, save, then roll again.')))}</p></section>`;
+    else if (d && !(d.bots || []).length) out = `<section class="at-panel pv-wait"><p>${esc(tr(p.kit === 'sets' ? T('고른 티어에 배치한 세트가 없습니다. 배치 탭에서 세트를 넣거나 다른 장비 방식을 고르십시오.', 'No sets are placed at these tiers. Add one on the Placement tab or pick another gear option.') : T('나온 봇이 없습니다. 다시 뽑아 보십시오.', 'No bots came out. Try rolling again.')))}</p></section>`;
+    else if (d) out = pvTable();
+    else out = `<section class="at-panel pv-wait"><p>${esc(tr(T('위에서 봇과 티어를 고른 뒤 뽑으십시오. 실제 레이드와 같은 방법으로 10명을 만듭니다.', 'Pick a bot and tiers above, then roll. Ten bots are made the same way a raid makes them.')))}</p>${btn('pvroll', esc(tr(T('10명 뽑기', 'Roll 10 bots'))), 'primary')}</section>`;
+    const note = (pvChanged() ? `<div class="at-note warn" role="status">${esc(tr(T('저장하지 않은 수정은 미리보기에 나오지 않습니다. 저장한 뒤 다시 뽑으십시오.', 'Unsaved changes do not show here. Save, then roll again.')))}</div>` : '')
+      + (d && d.gravity === false ? `<div class="at-note" role="status">${esc(tr(T('이 봇은 "Gravity 장비 적용"이 꺼져 있어 게임 기본 장비로 나옵니다. 티어를 바꿔도 같습니다.', 'Gravity gear is off for this bot, so it uses the game\'s own loadout at every tier.')))}</div>` : '');
+    pvFit(); return `<div class="pv">${pvPickBox()}${note}${out}</div>${pvDialog()}${pvCopyBox()}`;
+  }
+  // 긴 이름은 자르지 않고 정해진 줄 수에 들어갈 때까지 글자를 줄인다(11px까지)
+  let pvFitQ = 0;
+  function pvFit() {
+    if (pvFitQ || typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') return;
+    pvFitQ = requestAnimationFrame(() => { pvFitQ = 0; try {
+      for (const el of document.querySelectorAll('.pv-dlg [data-fit]')) { el.style.fontSize = ''; const cs = getComputedStyle(el); let px = parseFloat(cs.fontSize); const max = +el.dataset.fit; for (let n = 0; n < 8 && px > 11; n++) { const lh = parseFloat(getComputedStyle(el).lineHeight) || px * 1.3; const rg = document.createRange(); rg.selectNodeContents(el); if (rg.getBoundingClientRect().height <= lh * max + 2 && el.scrollWidth <= el.clientWidth + 1) break; px -= .5; el.style.fontSize = px + 'px'; } }
+    } catch (_) { } });
+  }
+  function pvAct(a, x) {
+    const p = ui.pv;
+    switch (a) {
+      case 'pvgrp': case 'pvrole': if (x === p.role && a === 'pvrole') return; pvPick(x); return pvRoll();
+      case 'pvtier': {
+        const n = x === 'all' ? (p.tiers.length === 7 ? null : PV_ALL.slice()) : p.tiers.includes(+x) ? p.tiers.filter(t => t !== +x) : p.tiers.concat(+x).sort();
+        if (!n || !n.length) return H.toast(tr(x === 'all' ? T('이미 모든 티어를 골랐습니다. 빼려면 티어를 누르십시오', 'All tiers are already picked. Click a tier to remove it') : T('티어는 하나 이상 골라야 합니다', 'Keep at least one tier')));
+        p.tiers = n; return p.data || p.busy ? (p.busy = false, pvRoll()) : H.rerender();
+      }
+      case 'pvkit': if (p.kit === x) return; p.kit = x; return p.data || p.busy ? (p.busy = false, pvRoll()) : H.rerender();
+      case 'pvroll': return pvRoll();
+      case 'pvview': p.view = x; if (x !== 'all') p.shut[x] = false; return H.rerender();
+      case 'pvshut': p.shut[x] = !p.shut[x]; return H.rerender();
+      case 'pvshutall': for (const t of PV_ALL) p.shut[t] = x === '1'; return H.rerender();
+      case 'pvopen': p.open[x] = !p.open[x]; return H.rerender();
+      case 'pvsee': p.sel = +x; return H.rerender();
+      case 'pvclose': p.sel = -1; return H.rerender();
+      case 'pvstep': { const n = p.data ? (p.data.bots || []).length : 0; if (n) p.sel = (p.sel + +x + n) % n; H.rerender(); try { document.querySelectorAll('.pv-body,.pv-c').forEach(e => { e.scrollTop = 0; }); } catch (_) { } return; }
+      case 'pvbig': p.big = x === '1'; lsSet('appletree.pvbig', p.big); return H.rerender();
+      case 'pvfold': { const f = pvFold(); f[x] = !f[x]; lsSet('appletree.pvfold', f); return H.rerender(); }
+      case 'pvjump': { const f = pvFold(); if (f[x]) { f[x] = false; lsSet('appletree.pvfold', f); H.rerender(); } try { document.getElementById('pv-fl-' + x).scrollIntoView({ block: 'start' }); } catch (_) { } return; }
+      case 'pvcopy': return pvOpenCopy(+x);
+      case 'pvcopyx': p.copy = null; return H.rerender();
+      case 'pvwho': if (p.copy) p.copy.who = x; return H.rerender();
+      case 'pvcopygo': return pvCopyGo(x === '1');
+      case 'pvon': setFeature(true); done(); return;
+      case 'pvback': ui.offRoll = false; return H.rerender();
+      case 'pventer': ui.offRoll = true; return H.rerender();
+    }
+  }
+
   function render() {
-    if (!featureOn()) return offPage();
+    // 꺼져 있어도 봇 미리보기는 Gravity 장비만으로 볼 수 있다(Gravity 장비 화면의 "봇 미리보기 열기")
+    if (!featureOn()) { if (!ui.offRoll) return offPage(); keepScroll(); loadCatalog(); loadPhotoSettings();
+      return `<div class="at">${`<div class="at-tabrow"><div class="at-tabs"><button aria-selected="true">${esc(tr(T('봇 미리보기', 'Bot preview')))}</button></div>${btn('pvback', esc(tr(T('AppleTree 소개로', 'About AppleTree'))), 'link')}</div>`}<div class="at-tabbody">${rollTab()}</div></div>`; }
     keepScroll();
     loadCatalog(); loadPhotoSettings();
     if (!ui.tab) ui.tab = TABS.some(x => x[0] === lsGet('appletree.tab', '')) ? lsGet('appletree.tab', '') : 'sets';
@@ -2044,6 +2376,7 @@
     if (ui.tab === 'place') body = (ui.panel === 'copy' ? copyPanel() : '') + `<div class="at-placework">${placeTab()}</div>`;
     else if (ui.tab === 'stats') body = `<div class="at-sv">${btn('sv|set', esc(tr(T('세트별', 'By set'))), '', ` aria-pressed="${ui.sv === 'set'}"`)}${btn('sv|bot', esc(tr(T('봇별', 'By bot'))), '', ` aria-pressed="${ui.sv === 'bot'}"`)}</div>${statsTab()}`;
     else if (ui.tab === 'opts') body = optsTab();
+    else if (ui.tab === 'roll') body = rollTab();
     else body = (ui.panel && ui.panel !== 'copy' ? panel() : '') + (s ? `<div class="at-work">${setList()}${board(s)}${inspector(s)}</div>` : `<div class="at-work one">${setList()}</div>`);
     // Gravity 첫 안내·인트로가 남아 있으면 겹치지 않게 다음에 다시 본다(닫히면 이 화면을 다시 그린다)
     if (!ui.tourChecked && !(H.tourBusy && H.tourBusy())) { ui.tourChecked = true; if (lsGet(TOUR_KEY, '') !== TOUR_VER && canTour() && !document.getElementById('gTour')) setTimeout(openTour, 500); }
@@ -2055,6 +2388,10 @@
   function act(a, arg, arg2, arg3) {
     if (ui.menu && a !== 'msub' && a !== 'malign') ui.menu = null;
     if (a.startsWith('pk')) return pkAct(a, arg, arg2);
+    if (a.startsWith('pv')) return pvAct(a, arg);
+    if (a === 'rollgo') { ui.offRoll = true; ui.tab = 'roll'; lsSet('appletree.tab', 'roll'); return H.rerender(); }
+    if (a === 'bagm') { const s = curEdit(); if (!s) return; if (arg === 'set') delete s.bag; else s.bag = arg; return done(s.id); }
+    if (a === 'tagon') { const at = edit(); at.tagOn = !tagOn(); return done(); }
     if (a === 'gcell' || a === 'gsel' || a === 'grot' || a === 'gdel' || a === 'gundo') return gridAct(a, arg, arg2, arg3);
     if (a === 'alt' || a === 'altadd' || a === 'altdel') return altAct(a, arg);
     if (a === 'sample') { const s = cur(); if (s) rollRaid(s); return H.rerender(); }
@@ -2229,6 +2566,8 @@
         return;
       }
       case 'role': if (commit) { ui.role = v; H.rerender(); } return;
+      case 'pvname': if (ui.pv.copy) ui.pv.copy.name = String(v).slice(0, 64); return;
+      case 'pvcp': if (ui.pv.copy && ['ammo', 'loot', 'cloth'].includes(arg) && commit) { ui.pv.copy[arg] = !!el.checked; H.rerender(); } return;
       case 'cpr': case 'cpt': ui.cp[k === 'cpr' ? 'r' : 't'][arg] = !!el.checked; return;
       case 'q': ui.q = v; clearTimeout(timers.q); if (commit) H.rerender(); else timers.q = setTimeout(() => H.rerender(), 250); return;
       case 'profile': ui.profile = v; if (commit) H.rerender(); return;
@@ -2319,7 +2658,9 @@
       else if (e.key === 'Escape') { ui.newGrp = null; H.rerender(); }
       return;
     }
+    if (e.key === 'Escape' && (ui.pv.copy || ui.pv.sel >= 0) && (ui.tab === 'roll' || !featureOn())) { if (ui.pv.copy) ui.pv.copy = null; else ui.pv.sel = -1; return H.rerender(); }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (ui.pv.sel >= 0 && !ui.pv.copy && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { if (e.preventDefault) e.preventDefault(); return pvAct('pvstep', e.key === 'ArrowLeft' ? '-1' : '1'); }
     try {
       if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z' && ui.undo.length) { if (e.preventDefault) e.preventDefault(); gridAct('gundo'); }
       else if (ui.gsel && (e.key === 'r' || e.key === 'R')) gridAct('grot');

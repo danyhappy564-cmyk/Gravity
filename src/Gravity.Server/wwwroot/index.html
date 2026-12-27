@@ -3607,6 +3607,9 @@ function appleTreeCard(){const at=state.appletree||{};const sets=Array.isArray(a
 function sampleSetLine(b){return b&&b.set?`<div class="small atline">${tr(T('세트','Set'))}: ${esc(String(b.set))}</div>`:'';}
 /* ===== 애드온(AppleTree 계획 2): 서버 meta.addons에 있는 애드온의 js·css를 불러 붙이고, 애드온은 GravityHost.addTab으로 화면을 단다 ===== */
 const hasAddon=id=>!!(serverMeta&&Array.isArray(serverMeta.addons)&&serverMeta.addons.some(a=>a&&a.id===id));
+/** 장비 화면 제목 오른쪽: AppleTree의 봇 미리보기로(2.0.6). 다른 모드가 장비를 맡으면(잠금) 볼 것이 없어 숨긴다. */
+const ROLL_PAGES=['tiers','roles','botstats','weapons','items','blacklist','easyGear'];
+const rollBtn=()=>hasAddon('appletree')&&ROLL_PAGES.includes(page)&&!(serverMeta&&serverMeta.locked&&serverMeta.locked.gear)?`<button class="btn" data-nav="appletree" data-at="rollgo" style="flex:none">${tr(T('봇 미리보기 열기','Open bot preview'))}</button>`:'';
 const atEditBtn=l=>`<div class="btnrow" style="margin-top:10px"><button class="btn" data-nav="appletree">${tr(l)}</button></div>`;
 /** 불러올 애드온 파일 주소(css 먼저). id 규칙(소문자·숫자·-)에 안 맞거나 파일 이름에 / 가 있으면 뺀다. */
 function addonScripts(list){const ok=(s,ext)=>typeof s==='string'&&/^[\w.-]+$/.test(s)&&s.endsWith(ext);const out=[];(list||[]).forEach(a=>{if(!a||!/^[a-z0-9-]{1,32}$/.test(a.id||''))return;if(ok(a.style,'.css'))out.push(`addon/${a.id}/${a.style}`);if(ok(a.script,'.gjs'))out.push(`addon/${a.id}/${a.script}`);});return out;}
@@ -4803,7 +4806,7 @@ function render(){
   if(page==='flow'||page==='maps'||page==='near'||PAGE_ALIAS[page])selectPage(page);
   if(SUBS[page]&&!SUBS[page].some(x=>x[0]===subTab))selectPage(page);
   persistNavigation();renderShell();const unit=curUnit(),pg=P[unit],sl=SUBS[page]?subLabel(page,subTab):null;$('#main').classList.toggle('wide',unit==='tieredit');
-  swapHtml($('#main'),shortenDescs(`<div class="crumb">${u('settings')} / ${tr(navTitle(page))}${sl?' › '+tr(sl):''}</div><div class="head"><div><h1>${tr(navTitle(page))}${favStar(page)}</h1><p>${tr(pg.desc)}</p></div></div>${tabBar(page)}<div id="modeNote"></div>${liveBanner(unit)}${svmNotice(unit)}${pg.render()}<div id="advNote"></div>`));
+  swapHtml($('#main'),shortenDescs(`<div class="crumb">${u('settings')} / ${tr(navTitle(page))}${sl?' › '+tr(sl):''}</div><div class="head"><div><h1>${tr(navTitle(page))}${favStar(page)}</h1><p>${tr(pg.desc)}</p></div>${rollBtn()}</div>${tabBar(page)}<div id="modeNote"></div>${liveBanner(unit)}${svmNotice(unit)}${pg.render()}<div id="advNote"></div>`));
   const n=$('#main').querySelectorAll('.adv').length,easy=mode==='easy';
   try{document.documentElement.style.setProperty('--advtxt',JSON.stringify(tr(T('고급','Advanced'))));}catch(_){}
   $('#modeNote').innerHTML=`<div class="mode-note ${easy?'easy':'adv'}"><b>${tr(easy?T('쉬운 모드','Easy mode'):T('고급 모드','Advanced mode'))}</b><span>${tr(easy?T('자주 쓰는 칸만 보입니다.','Only the common settings are shown.'):T('모든 칸이 보입니다. 보라색 "고급" 표시가 붙은 칸은 쉬운 모드에서 숨겨집니다.','Every setting is shown. Ones marked "Advanced" in purple are hidden in Easy mode.'))}${n?' '+fmt(tr(easy?T('이 페이지에 숨겨진 고급 칸 {n}개.','{n} advanced settings hidden on this page.'):T('이 페이지의 고급 칸 {n}개.','{n} advanced settings on this page.')),{n}):''}</span>${easy?(n?`<button class="mini-btn" data-act="toAdv">${u('showAdv')}</button>`:''):`<button class="mini-btn" data-act="toEasy">${tr(T('쉬운 모드로','Back to Easy'))}</button>`}</div>`;
