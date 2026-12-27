@@ -17,13 +17,13 @@
 
 ## 변경 이력
 
-전체 변경 이력 162개는 [`changelog/`](changelog/) 폴더에 10개씩 나눠 있습니다 (번호가 클수록 최신, 최신 파일: [`CHANGELOG-017.md`](changelog/CHANGELOG-017.md)). 릴리즈별 요약은 [Releases](../../releases).
+전체 변경 이력 163개는 [`changelog/`](changelog/) 폴더에 10개씩 나눠 있습니다 (번호가 클수록 최신, 최신 파일: [`CHANGELOG-017.md`](changelog/CHANGELOG-017.md)). 릴리즈별 요약은 [Releases](../../releases).
 
 # Gravity 2.0.6
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-후원하기-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
+[![후원하기 (국내 결제)](https://img.shields.io/badge/후원하기-국내%20결제-FFDD00)](https://litt.ly/realfeels)
 
-모드가 마음에 드셨다면 후원으로 응원해 주세요: https://buymeacoffee.com/real_feels
+모드가 마음에 드셨다면 후원으로 응원해 주세요: https://litt.ly/realfeels (해외 결제 아님 · 국내)
 
 SPT **5.0**용 서버·클라이언트 모드입니다(SPT 4.1은 [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0)을 받으십시오. 소스는 [`4.1` 브랜치](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). 레이드에 **누가, 언제, 어디서, 무엇을 들고** 나오는지를 한 곳에서 정합니다. 설정은 게임 서버가 켜져 있을 때 브라우저로 여는 웹 화면에서 합니다.
 

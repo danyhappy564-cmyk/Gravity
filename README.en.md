@@ -17,13 +17,13 @@
 
 ## Changelog
 
-The full changelog (162 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-017.md`](changelog/CHANGELOG-017.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (163 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-017.md`](changelog/CHANGELOG-017.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.6
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FFDD00?logo=kofi&logoColor=black)](https://ko-fi.com/real_feels)
 
-If you like the mod, you can support it here: https://buymeacoffee.com/real_feels
+If you like the mod, you can support it here: https://ko-fi.com/real_feels
 
 A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0); its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
