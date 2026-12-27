@@ -19,7 +19,7 @@
 
 The full changelog (163 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-017.md`](changelog/CHANGELOG-017.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 2.0.6
+# Gravity 2.0.7
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FFDD00?logo=kofi&logoColor=black)](https://ko-fi.com/real_feels)
 
@@ -78,6 +78,13 @@ Dresses bots in complete outfits (**sets**) you put together (off by default). B
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**2.0.7:** New **Who fights whom** page (Advanced › Raid). Decide whether each of 14 bot sides is an enemy, neutral or a friend to the others, fixed or as a percentage. The default is the game's own relations.
+
+- Fixed **PMCs walking past Black Division, Wedge and the Russian soldiers**. Most maps leave these relations blank.
+- If the installed **SAIN** sets relations itself, Gravity's relations switch off automatically.
+- The **switches for only spawns or only loadouts** are now also at the top of the Spawns and Gear tiers pages. BTR settings, player scav names and seasonal events no longer keep Gravity's values once spawns are off.
+- Fixed bots that could carry **a gun without a magazine, a revolver with empty chambers, or a magazine of another caliber**.
 
 **2.0.6:** AppleTree gains a **Bot preview** tab and an **in-game window** (with a key you can set). Turning game builds whose names start with "AT " into sets is now off by default (it stays on if you already used it).
 
@@ -149,7 +156,7 @@ The **Roll 10 raids** tool uses saved server settings. Entries requiring an even
 - **ISB Special Forces** is neither blocked nor managed (ISB’s own config). Where the bot cap, Lab events and Black Division overlap is explained on the web **Compatibility** page and in the [FAQ](https://danyhappy564-cmyk.github.io/Gravity/#faq-isb).
 - **WTT PackNStrap** (1.0.7+): bots get tiered belts in the armband slot and keep magazines in them first (PMCs only, bot belts unlootable by default). Change it under **Mod items → PackNStrap belts** in the web UI. [FAQ](https://danyhappy564-cmyk.github.io/Gravity/?lang=en#faq-pns)
 - **PBT (Harmony_Profiles) is not supported. Please don't use it with Gravity.** PBT swaps PMC loadouts for its own saved kits, so loadout problems in that setup (e.g. bots without mags) are not supported.
-- **SPT 5.0**: SAIN, ORBIT and Classic Maps (variant maps) are detected and handled. The other mods listed above were checked with Gravity 1.3.0 on SPT 4.1 and have not been checked with a 5.0 build yet. See the **Compatibility** page in the web UI.
+- **SPT 5.0**: SAIN, ORBIT, SVM and Classic Maps (variant maps) are detected and handled. The other mods listed above were checked with Gravity 1.3.0 on SPT 4.1 and have not been checked with a 5.0 build yet. See the **Compatibility** page in the web UI.
 
 ## Credits
 
