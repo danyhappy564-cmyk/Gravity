@@ -58,9 +58,16 @@ A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.c
 
 ![AppleTree](https://raw.githubusercontent.com/danyhappy564-cmyk/Gravity/main/release-notes/images/appletree-en.gif)
 
-- Build **sets** piece by piece and give them to bots by type and tier (off by default).
-- Set the chance to wear a set and try it with Raid roll. Bots without a set are built by the loadout module.
-- Import equipment and weapon builds saved in the game, and trade sets with share codes.
+Dresses bots in complete outfits (**sets**) you put together (off by default). Bots without a set are still built by Gravity.
+
+- **Sets**: choose everything from the helmet to gun parts, ammo, rig and backpack items and clothing. Import equipment and weapon builds saved in the game, and trade sets with share codes.
+- **Placement**: choose which bots wear a set, at which tiers and how often.
+- **Bot preview**: pick a bot and its tiers, then roll. Ten bots are made the same way a raid makes them, with gear, attachments, loaded ammo, backpack items, clothing and armor class. Copy one you like to a set.
+- **In-game window**: in the main menu or hideout, pick one of your gear presets and tick the bots that wear it. Open it from F12 › Gravity › AppleTree, or set a key there to open and close it. The key does nothing while AppleTree is off.
+
+![Bot preview](https://raw.githubusercontent.com/danyhappy564-cmyk/Gravity/main/release-notes/images/atpreview-en.gif)
+
+![In-game AppleTree window](https://raw.githubusercontent.com/danyhappy564-cmyk/Gravity/main/release-notes/images/atgame-en.gif)
 
 ## Install
 
@@ -72,7 +79,9 @@ If you open the page from another PC or a Fika/LAN address (anything other than 
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
 
-**2.0.6:** Fixed **PMCs rarely attacking scavs**. Each map comes with a 70–100% chance for PMCs to treat scavs as enemies, but the server cleared it while building the raid, so PMCs only warned scavs and did not shoot first. The map values are now put back. **Expect more PMC and scav fights from early in the raid, and scavs thinning out sooner.** If you set a scav chance yourself in the server's `pmc.json`, that value is used. This applies to solo raids and to Fika and headless hosts. **Search boxes losing focus while typing** (Blacklist, AppleTree and the rest) are fixed too.
+**2.0.6:** AppleTree gains a **Bot preview** tab and an **in-game window** (with a key you can set). Turning game builds whose names start with "AT " into sets is now off by default (it stays on if you already used it).
+
+Fixed **PMCs rarely attacking scavs**. Each map comes with a 70–100% chance for PMCs to treat scavs as enemies, but the server cleared it while building the raid, so PMCs only warned scavs and did not shoot first. The map values are now put back. **Expect more PMC and scav fights from early in the raid, and scavs thinning out sooner.** If you set a scav chance yourself in the server's `pmc.json`, that value is used. This applies to solo raids and to Fika and headless hosts. **Search boxes losing focus while typing** (Blacklist, AppleTree and the rest) are fixed too.
 
 - Fixed members of **PMC squads that arrive mid-raid** sometimes spawning 50 m or more away from their leader. They now spawn together at the leader's point. (Fix contributed by rootdarkarchon)
 - With **SVM** installed, extra raid time set in SVM now shows on the settings page and the timeline. The notices for boss chance, PMC and scav replacement overlapping with SVM are back too.

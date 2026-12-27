@@ -75,19 +75,21 @@
   }
 
   // 1.3.0: AppleTree 움직이는 화면 — 멈추기 단추, '움직임 줄이기'면 처음부터 멈춘 화면(appletree-still-*)
-  let demoStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function setDemo(still) {
-    const img = document.getElementById('atDemo'), b = document.getElementById('atDemoToggle'); if (!img || !b) return;
-    demoStill = still;
-    for (const l of ['ko', 'en']) img.setAttribute(`data-src-${l}`, img.getAttribute(`data-src-${l}`).replace(/appletree-(still-)?/, still ? 'appletree-still-' : 'appletree-'));
+  // 2.0.6: 움직이는 화면이 셋이 되어 그림마다 따로 멈춘다. 멈춘 그림 이름은 <이름>-still-<언어>
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function setDemo(fig, still) {
+    const img = fig.querySelector('img'), b = fig.querySelector('.demo-toggle'); if (!img || !b) return;
+    for (const l of ['ko', 'en']) img.setAttribute(`data-src-${l}`, img.getAttribute(`data-src-${l}`).replace(/\/([a-z]+)-(?:still-)?(ko|en)\./, still ? '/$1-still-$2.' : '/$1-$2.'));
     img.setAttribute('src', img.getAttribute(`data-src-${lang}`));
     b.setAttribute('aria-pressed', String(still));
     b.querySelector('.ko').textContent = still ? '재생' : '멈추기'; b.querySelector('.en').textContent = still ? 'Play' : 'Pause';
   }
 
   function init() {
-    document.getElementById('atDemoToggle')?.addEventListener('click', () => setDemo(!demoStill));
-    if (demoStill) setDemo(true);
+    document.querySelectorAll('.shot-frame.demo').forEach(fig => {
+      fig.querySelector('.demo-toggle')?.addEventListener('click', e => setDemo(fig, e.currentTarget.getAttribute('aria-pressed') !== 'true'));
+      if (calm) setDemo(fig, true);
+    });
     document.querySelectorAll('[data-language]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.language, true)));
     setLang(lang);
 
