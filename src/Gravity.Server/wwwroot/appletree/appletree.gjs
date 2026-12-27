@@ -1823,7 +1823,7 @@
     ['place', '.at-placework', T('배치 탭', 'Placement'), T('봇을 고르고 티어 줄마다 세트를 입을 확률과 세트 값(0~100)을 정합니다. "실제 %"가 봇이 그 세트를 고를 확률입니다.', 'Pick a bot, then set the wear chance and set values (0–100) per tier row. "real %" is the chance a bot picks that set.')],
     ['roll', '.pv-pick', T('봇 미리보기', 'Bot preview'), T('봇과 티어를 고르고 뽑으면 실제 레이드와 같은 방법으로 10명을 만들어 장비·탄약·옷을 보여 줍니다. 마음에 드는 봇은 "세트로 복사"로 가져옵니다.', 'Pick a bot and tiers, then roll: ten bots are made the same way a raid makes them, with gear, ammo and clothing. Use "Copy to set" to keep one you like.')],
     ['stats', '.at-sv', T('통계', 'Stats'), T('세트별로 어느 티어에 주로 쓰이는지, 봇별로 어떤 세트를 몇 %로 입는지 봅니다.', 'See which tiers each set mostly lands on, and which sets each bot wears at what %.')],
-    ['opts', '.at-tabbody .at-panel', T('설정', 'Options'), T('게임이 그린 장비 사진을 켜고 끄며, 다른 모드가 넣은 세트 묶음을 켭니다. 이 안내는 ? 버튼으로 다시 봅니다.', 'Turn game-drawn gear pictures on or off, and enable set packs from other mods. Reopen this guide with the ? button.')],
+    ['opts', '.at-tabbody .at-panel', T('설정', 'Options'), T('게임이 그린 장비 사진을 켜고 끄며, 다른 모드가 넣은 세트 묶음을 켭니다. 게임 안 창을 여는 법과 단축키도 여기 있습니다. 이 안내는 ? 버튼으로 다시 봅니다.', 'Turn game-drawn gear pictures on or off, and enable set packs from other mods. How to open the in-game window and set its key is here too. Reopen this guide with the ? button.')],
   ];
   let tour = null;
   const canTour = () => typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof requestAnimationFrame === 'function';
@@ -2020,7 +2020,8 @@
     const tip = `<section class="at-panel"><button class="at-grp-h" data-at="tip" aria-expanded="${ui.tipOpen}"><i class="at-chev" aria-hidden="true"></i>${esc(tr(T('이름으로 자동 넣기', 'Import by name')))}</button>
       ${ui.tipOpen ? `<div class="at-photo-row"><label class="at-switch"><button class="at-tog${tagOn() ? ' on' : ''}" data-at="tagon" role="switch" aria-checked="${tagOn()}"><i></i></button><span>${esc(tr(T('"AT "로 시작하는 게임 프리셋을 세트로 넣기', 'Turn game builds that start with "AT " into sets')))}</span></label></div><p class="at-hint">${esc(tr(T('게임 안 AppleTree 창(F12)에서 프리셋을 골라 넣는 편이 쉽습니다. 이 스위치를 켜면 창 없이 이름만으로 넣습니다. 예: "AT USEC T5 AKM"은 USEC 5티어에 AKM 세트로 들어가고, 같은 이름으로 다시 저장하면 장비만 바뀝니다.', 'The in-game AppleTree window (F12) is the easier way to add a build. With this on, the name alone is enough: "AT USEC T5 AKM" becomes the set AKM for USEC tier 5, and saving it again under the same name only updates the gear.')))}</p>` : ''}</section>`;
     const off = `<section class="at-panel"><header>${esc(tr(T('AppleTree 끄기', 'Turn off AppleTree')))}</header><p class="at-hint">${esc(tr(T('세트 입히기, 사진 그리기, 게임 세트 가져오기가 모두 멈춥니다. 만들어 둔 세트는 지우지 않습니다.', 'Stops dressing bots, drawing pictures and importing game builds. Your sets are kept.')))}</p><div class="at-photo-btns">${btn('feature|off', esc(tr(T('AppleTree 끄기', 'Turn off AppleTree'))))}</div></section>`;
-    return photoPanel() + packsPanel(true) + tip + off;
+    const win = `<section class="at-panel"><header>${esc(tr(T('게임 안 AppleTree 창', 'In-game AppleTree window')))}</header><p class="at-hint">${esc(tr(T('게임의 메인 메뉴나 은신처에서 내 장비 프리셋을 골라 봇에 체크하는 창입니다. F12 › Gravity › AppleTree의 "AppleTree window(AppleTree 창)"에서 열고, 바로 아래 칸에 단축키를 정하면 그 키로 켜고 끕니다. 저장하지 않은 체크는 창을 꺼도 남습니다. AppleTree를 꺼 두면 단축키는 듣지 않습니다.', 'A window in the main menu and hideout for putting your own gear presets on bots. Open it from F12 › Gravity › AppleTree, under "AppleTree window". Set a key in the box below it to open and close the window with that key. Unsaved ticks stay while it is closed. The key does nothing while AppleTree is off.')))}</p></section>`;
+    return photoPanel() + win + packsPanel(true) + tip + off;
   }
 
   const KEEP_SCROLL = ['.pv-body', '.pv-c.c1', '.pv-c.c2', '.pv-c.c3', '.pv-scroll', '.at-pop-main', '.at-pop-f', '.at-insp', '.at-gscroll', '.at-sets'];
@@ -2036,7 +2037,7 @@
     const n = sets().length, li = o => `<li>${esc(tr(o))}</li>`;
     return `<div class="at"><section class="at-panel at-off"><header>${esc(tr(T('AppleTree가 꺼져 있습니다', 'AppleTree is off')))}</header>
       <p>${esc(tr(T('직접 맞춘 장비 세트를 봇에게 입히는 기능입니다. 꺼져 있는 동안 봇 장비는 지금처럼 Gravity가 조립합니다.', 'AppleTree dresses bots in gear sets you put together. While it is off, Gravity keeps building bot gear as usual.')))}</p>
-      <ul>${li(T('헬멧부터 총 부품, 조끼 안 물건까지 한 벌로 맞춥니다.', 'Put together a full outfit, from the helmet to weapon parts and what sits in the rig.'))}${li(T('게임에 저장해 둔 장비·무기 세트를 그대로 가져옵니다.', 'Bring in the equipment and weapon builds you saved in the game.'))}${li(T('어느 봇이 몇 티어에서 얼마나 자주 입을지 정합니다.', 'Choose which bots wear it, at which tier, and how often.'))}</ul>
+      <ul>${li(T('헬멧부터 총 부품, 조끼 안 물건까지 한 벌로 맞춥니다.', 'Put together a full outfit, from the helmet to weapon parts and what sits in the rig.'))}${li(T('게임에 저장해 둔 장비·무기 세트를 그대로 가져옵니다. 게임 안 창에서 바로 봇에 체크할 수도 있습니다.', 'Bring in the equipment and weapon builds you saved in the game, or tick bots for them in the in-game window.'))}${li(T('어느 봇이 몇 티어에서 얼마나 자주 입을지 정합니다.', 'Choose which bots wear it, at which tier, and how often.'))}</ul>
       ${n ? `<p class="at-hint">${esc(fmt(tr(T('만들어 둔 세트 {n}개는 그대로 있습니다.', 'Your {n} saved sets are still here.')), { n }))}</p>` : ''}
       <div class="at-photo-btns">${btn('feature|on', esc(tr(T('AppleTree 켜기', 'Turn on AppleTree'))), 'primary')}${btn('pventer', esc(tr(T('봇 미리보기만 열기', 'Open bot preview only'))))}</div>
       <p class="at-hint">${esc(tr(T('켠 뒤 위의 저장을 눌러야 게임에 적용됩니다.', 'Press Save at the top afterwards to apply it in the game.')))}</p></section></div>`;
