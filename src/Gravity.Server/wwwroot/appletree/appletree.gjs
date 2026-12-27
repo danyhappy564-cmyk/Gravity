@@ -2220,20 +2220,20 @@
       case 'clearoff': ui.photo.clearOff = !!el.checked; return;
       case 'pkf': {
         ui.pkf[arg] = arg === 'q' ? String(v) : v === '' ? '' : Math.max(0, +v || 0); ui.pkf.page = 1;
-        // 찾기 칸은 치는 동안에도 거르되(0.25초 묶음), 다시 그린 뒤 그 칸에 커서를 돌려 둔다
+        // 찾기 칸은 치는 동안에도 거른다(0.25초 묶음). 치는 칸은 Gravity의 다시 그리기(swapHtml)가 그대로 둔다
         if (commit) return H.rerender();
         if (arg !== 'q') return;
-        clearTimeout(timers.pkq); timers.pkq = setTimeout(() => { H.rerender(); try { const el2 = document.querySelector('[data-at-in="pkf|q"]'); if (el2) { el2.focus(); el2.setSelectionRange(el2.value.length, el2.value.length); } } catch (_) { } }, 250);
+        clearTimeout(timers.pkq); timers.pkq = setTimeout(() => H.rerender(), 250);
         return;
       }
       case 'role': if (commit) { ui.role = v; H.rerender(); } return;
       case 'cpr': case 'cpt': ui.cp[k === 'cpr' ? 'r' : 't'][arg] = !!el.checked; return;
-      case 'q': ui.q = v; if (commit) H.rerender(); return;
+      case 'q': ui.q = v; clearTimeout(timers.q); if (commit) H.rerender(); else timers.q = setTimeout(() => H.rerender(), 250); return;
       case 'profile': ui.profile = v; if (commit) H.rerender(); return;
       case 'paste': ui.paste = v; return;
       case 'ngname': if (ui.newGrp) ui.newGrp.name = String(v); return;
       case 'sf': ui.sf[arg] = String(v); if (commit || arg !== 'q') return H.rerender();
-        clearTimeout(timers.sfq); timers.sfq = setTimeout(() => { H.rerender(); try { const el2 = document.querySelector('[data-at-in="sf|q"]'); if (el2) { el2.focus(); el2.setSelectionRange(el2.value.length, el2.value.length); } } catch (_) { } }, 250);
+        clearTimeout(timers.sfq); timers.sfq = setTimeout(() => H.rerender(), 250);
         return;
       case 'share': {
         const n = Math.max(0, Math.min(100, Math.round(+v || 0))), t = arg || 'any';

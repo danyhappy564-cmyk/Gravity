@@ -2256,11 +2256,11 @@ function openPop(key,ev,keep=false){
   const e=estimate(m),scope=(pmc||kind==='scav')&&!isSpawnMap()?tr(T('모든 맵 공통 · 맵별 카드가 켜진 곳은 그 값을 유지합니다.','Shared across maps; existing map-specific cards keep their values.')):(pmc||kind==='scav')?tr(T('바꾸는 카드는 이 맵 설정으로 전환됩니다. 다른 카드는 유지됩니다.','The edited card switches to map values; other cards stay as they are.')):tr(scopeOf(sp.rows[0]?.[1]||(kind==='evbot'?EVB_BASE[arg]||'events.halloween':'')));
   const panelScope=kind==='panel'?tr(['bosses','specials','factions','events','shared',...Object.keys(GLOBAL_PREVIEW)].includes(arg)?T('항목에 표시된 맵 또는 전체 공통에 적용됩니다. 맵 동시 선택과 별개입니다.','Applies to each stated map or globally, independently of the batch map selection.'):T('현재 미리보기 맵에 적용합니다. 변경한 카드만 맵별 설정으로 전환됩니다.','Applies to the preview map. Only edited cards switch to map-specific values.')):scope;
   const targets=isSpawnMap()&&batch.length&&(pmc||kind==='scav')?[mid,...batch].map(mname).join(' · '):mname(mid);
-  const box=$('#tlpop');box.innerHTML=`<div class="tp-h"><b>${esc(pmc?'PMC · '+sp.title:sp.title)}</b><span class="small muted">${esc(mname(mid))}</span><button class="mini-btn" data-act="tlpopClose" aria-label="${tr(T('닫기','Close'))}">✕</button></div>
+  const box=$('#tlpop');swapHtml(box,`<div class="tp-h"><b>${esc(pmc?'PMC · '+sp.title:sp.title)}</b><span class="small muted">${esc(mname(mid))}</span><button class="mini-btn" data-act="tlpopClose" aria-label="${tr(T('닫기','Close'))}">✕</button></div>
     ${split?`<div class="tp-tabs" role="tablist">${[['basic',T('기본 수정','Basic')],['details',T('자세한 수정','Details')]].map(([k,l])=>`<button role="tab" aria-selected="${tlPopTab===k}" class="${tlPopTab===k?'on':''}" data-pop-tab="${k}">${tr(l)}</button>`).join('')}</div>`:''}${spawnStyleButtons(kind,arg,mid)}
     <div class="tp-context"><b>${esc(targets)}</b><span>${esc(panelScope)}</span>${e&&(pmc||kind==='scav')?`<span data-pop-estimate>${tr(kind==='scav'?T('예상 스캐브','Expected scavs'):T('예상 PMC','Expected PMCs'))}: ${kind==='scav'?e.smin+'–'+e.smax:e.pmin+'–'+e.pmax} · ${tr(T('레이드 전체 예상치','estimate for the entire raid'))}</span>`:''}</div>
     ${sp.note?`<details class="tp-help"><summary>${tr(T('적용 방식 안내','How this applies'))}</summary><p class="small muted">${esc(sp.note)}</p></details>`:''}${tlPopTab==='details'?`<div class="tp-full" ${isSpawnMap()?'data-preview-map="'+mid+'"':''}>${previewDetails(kind,arg,m)}</div>`:startMode+(sp.extra||'')+popRows(rows,mid)}
-    <p class="tp-footer">${tr(T('수정값은 미리보기에 바로 반영됩니다. 아래 저장 바에서 저장하면 다음 레이드부터 적용됩니다.','Preview updates immediately. Save with the bottom save bar to apply from the next raid.'))}</p>`;
+    <p class="tp-footer">${tr(T('수정값은 미리보기에 바로 반영됩니다. 아래 저장 바에서 저장하면 다음 레이드부터 적용됩니다.','Preview updates immediately. Save with the bottom save bar to apply from the next raid.'))}</p>`);
   box.classList.toggle('tp-expanded',tlPopTab==='details');box.hidden=false;
   const bw=box.offsetWidth||340,narrow=window.innerWidth<700,x=narrow?8:clampN(tlPopAnchor.x,8,Math.max(8,window.innerWidth-bw-8)),y=narrow?Math.round(window.innerHeight*0.3):clampN(tlPopAnchor.y,8,Math.max(8,window.innerHeight-680));
   // 폰은 누른 자리와 상관없이 화면 아래쪽 70%에 창을 띄운다(아래쪽을 누르면 창이 너무 작아지던 것).
@@ -4774,12 +4774,34 @@ function renderShell(){
   $('#gearPresetSel').innerHTML=gearPresetOpts();
   $('#gearPresetSel').value=state.tierPreset;document.body.classList.toggle('easy',mode==='easy');renderNav();
 }
+/* 2.0.6 외부 제보 #328(12-18 #209 재발): 다시 그릴 때 치고 있던 글 입력 칸까지 새 칸으로 바뀌어 커서가 빠졌다. 커서를 되돌리는 방식은 id가 없는 칸(AppleTree)과
+   render()를 바로 부르는 길을 놓쳤고, 한글처럼 조합해서 치는 글자도 끊었다. 그래서 치고 있는 칸과 그 칸을 감싼 틀은 그대로 두고 둘레만 바꾼다. */
+let typingEl=null;   // 치는 중이라 아직 확정(change)되지 않은 칸 — 새 화면의 값으로 덮지 않는다
+const textField=el=>!!el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|search|number|url|email|tel|password)$/.test(el.type||'text')));
+document.addEventListener('input',e=>{typingEl=textField(e.target)?e.target:null;},true);
+document.addEventListener('change',e=>{if(typingEl===e.target)typingEl=null;},true);
+const sameField=(x,a)=>x.tagName===a.tagName&&(a.id||x.id?x.id===a.id:JSON.stringify(x.dataset)===JSON.stringify(a.dataset));
+/** 다시 그린 뒤 커서 되돌리기: 칸이 그대로 살아 있으면 아무것도 하지 않는다(커서를 다시 놓으면 조합 중인 글자가 끊긴다). */
+function refocus(n,pos,end){if(!n||n===document.activeElement||!n.focus)return;n.focus({preventScroll:true});if(pos!=null&&n.setSelectionRange)try{n.setSelectionRange(pos,end==null?pos:end);}catch(e){}}
+function swapHtml(root,html){
+  const a=document.activeElement;if(!textField(a)||!root.contains||!root.contains(a)){root.innerHTML=html;return;}
+  const twins=r=>[...r.querySelectorAll(a.tagName)].filter(x=>sameField(x,a)),at=twins(root).indexOf(a),box=document.createElement(root.tagName);box.innerHTML=html;
+  const n=twins(box)[at],up=(x,top)=>{const l=[];for(;x&&x!==top;x=x.parentNode)l.unshift(x);return l;},o=up(a,root),w=n?up(n,box):[];
+  if(n&&o.length===w.length&&o.every((x,i)=>x.tagName===w[i].tagName)){
+    let host=root;o.forEach((k,i)=>{const m=w[i];
+      while(k.previousSibling)k.previousSibling.remove();while(k.nextSibling)k.nextSibling.remove();
+      while(m.previousSibling)host.insertBefore(m.previousSibling,host.firstChild);while(m.nextSibling)host.appendChild(m.nextSibling);
+      [...k.attributes].forEach(t=>{if(!m.hasAttribute(t.name))k.removeAttribute(t.name);});[...m.attributes].forEach(t=>{if(k.getAttribute(t.name)!==t.value)k.setAttribute(t.name,t.value);});host=k;});
+    if(typingEl!==a&&a.value!==n.value)a.value=n.value;return;}
+  let s0=null,s1=null;try{s0=a.selectionStart;s1=a.selectionEnd;}catch(e){}
+  root.innerHTML=html;refocus(twins(root)[at],s0,s1);
+}
 function render(){
   // 쉬움 전용 화면(레이드·장비)에서 고급으로 바꿔도 보던 화면 그대로(사용자 12-06: 한눈에로 강제 이동하던 것)
   if(page==='flow'||page==='maps'||page==='near'||PAGE_ALIAS[page])selectPage(page);
   if(SUBS[page]&&!SUBS[page].some(x=>x[0]===subTab))selectPage(page);
   persistNavigation();renderShell();const unit=curUnit(),pg=P[unit],sl=SUBS[page]?subLabel(page,subTab):null;$('#main').classList.toggle('wide',unit==='tieredit');
-  $('#main').innerHTML=shortenDescs(`<div class="crumb">${u('settings')} / ${tr(navTitle(page))}${sl?' › '+tr(sl):''}</div><div class="head"><div><h1>${tr(navTitle(page))}${favStar(page)}</h1><p>${tr(pg.desc)}</p></div></div>${tabBar(page)}<div id="modeNote"></div>${liveBanner(unit)}${svmNotice(unit)}${pg.render()}<div id="advNote"></div>`);
+  swapHtml($('#main'),shortenDescs(`<div class="crumb">${u('settings')} / ${tr(navTitle(page))}${sl?' › '+tr(sl):''}</div><div class="head"><div><h1>${tr(navTitle(page))}${favStar(page)}</h1><p>${tr(pg.desc)}</p></div></div>${tabBar(page)}<div id="modeNote"></div>${liveBanner(unit)}${svmNotice(unit)}${pg.render()}<div id="advNote"></div>`));
   const n=$('#main').querySelectorAll('.adv').length,easy=mode==='easy';
   try{document.documentElement.style.setProperty('--advtxt',JSON.stringify(tr(T('고급','Advanced'))));}catch(_){}
   $('#modeNote').innerHTML=`<div class="mode-note ${easy?'easy':'adv'}"><b>${tr(easy?T('쉬운 모드','Easy mode'):T('고급 모드','Advanced mode'))}</b><span>${tr(easy?T('자주 쓰는 칸만 보입니다.','Only the common settings are shown.'):T('모든 칸이 보입니다. 보라색 "고급" 표시가 붙은 칸은 쉬운 모드에서 숨겨집니다.','Every setting is shown. Ones marked "Advanced" in purple are hidden in Easy mode.'))}${n?' '+fmt(tr(easy?T('이 페이지에 숨겨진 고급 칸 {n}개.','{n} advanced settings hidden on this page.'):T('이 페이지의 고급 칸 {n}개.','{n} advanced settings on this page.')),{n}):''}</span>${easy?(n?`<button class="mini-btn" data-act="toAdv">${u('showAdv')}</button>`:''):`<button class="mini-btn" data-act="toEasy">${tr(T('쉬운 모드로','Back to Easy'))}</button>`}</div>`;
@@ -4908,16 +4930,16 @@ function apply(el,final){
 }
 document.addEventListener('input',e=>{const el=e.target;
   if(el.dataset.itemSearch){itemQuery=el.value;itemFetchSequence++;itemResults=[];itemError='';clearTimeout(itemTimer);itemTimer=setTimeout(fetchManualItems,250);return;}
-  if(el.id==='itSearch'){itQ=el.value;itMore=0;const pos=el.selectionStart;render();const n=$('#itSearch');if(n){n.focus();n.setSelectionRange(pos,pos);}return;}
+  if(el.id==='itSearch'){itQ=el.value;itMore=0;const pos=el.selectionStart;render();const n=$('#itSearch');refocus(n,pos);return;}
   if(el.id==='navSearch'){navQ=el.value;navCur=0;renderNavResults();return;}
-  if(el.id==='needsQ'){needsQ=el.value;const pos=el.selectionStart;rerender();const n=$('#needsQ');if(n&&n.focus){n.focus();if(n.setSelectionRange)n.setSelectionRange(pos,pos);}return;}
-  if(el.id==='faqSearch'){faqQ=el.value;const pos=el.selectionStart;render();const n=$('#faqSearch');if(n){n.focus();n.setSelectionRange(pos,pos);}return;}
-  if(el.id==='modSearch'){modSearch=el.value;const pos=el.selectionStart;render();const n=$('#modSearch');n.focus();n.setSelectionRange(pos,pos);return;}
+  if(el.id==='needsQ'){needsQ=el.value;const pos=el.selectionStart;rerender();const n=$('#needsQ');refocus(n,pos);return;}
+  if(el.id==='faqSearch'){faqQ=el.value;const pos=el.selectionStart;render();const n=$('#faqSearch');refocus(n,pos);return;}
+  if(el.id==='modSearch'){modSearch=el.value;const pos=el.selectionStart;render();const n=$('#modSearch');refocus(n,pos);return;}
   if(el.id==='ioBox'){ioText=el.value;return;}
   if(el.id==='tierIo'){tierIo=el.value;return;}
-  if(el.id==='pq'){pq=el.value;const pos=el.selectionStart;rerender();const n=$('#pq');n.focus();n.setSelectionRange(pos,pos);return;}
-  if(el.id==='iq'){iq=el.value;const pos=el.selectionStart;rerender();const n=$('#iq');n.focus();n.setSelectionRange(pos,pos);return;}
-  if(el.id==='blSearch'){blSearch=el.value;clearTimeout(blTimer);blTimer=setTimeout(blFetch,250);const pos=el.selectionStart;render();const n=$('#blSearch');n.focus();n.setSelectionRange(pos,pos);return;}
+  if(el.id==='pq'){pq=el.value;const pos=el.selectionStart;rerender();const n=$('#pq');refocus(n,pos);return;}
+  if(el.id==='iq'){iq=el.value;const pos=el.selectionStart;rerender();const n=$('#iq');refocus(n,pos);return;}
+  if(el.id==='blSearch'){blSearch=el.value;clearTimeout(blTimer);blTimer=setTimeout(blFetch,250);const pos=el.selectionStart;render();const n=$('#blSearch');refocus(n,pos);return;}
   if(el.id==='lvPrev'){lvPrev=+el.value;el.style.setProperty('--p',pctOf(lvPrev,1,LVMAX));refreshLive();return;}
   if(el.dataset.ovr)ensureOverride(el.dataset.ovr);
   if(el.dataset.p&&el.type==='range')apply(el,false);});

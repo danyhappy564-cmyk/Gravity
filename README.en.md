@@ -17,7 +17,7 @@
 
 ## Changelog
 
-The full changelog (156 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-016.md`](changelog/CHANGELOG-016.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (157 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-016.md`](changelog/CHANGELOG-016.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.6
 
@@ -72,7 +72,7 @@ If you open the page from another PC or a Fika/LAN address (anything other than 
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
 
-**2.0.6:** Fixed **PMCs rarely attacking scavs**. Each map comes with a 70–100% chance for PMCs to treat scavs as enemies, but the server cleared it while building the raid, so PMCs only warned scavs and did not shoot first. The map values are now put back. **Expect more PMC and scav fights from early in the raid, and scavs thinning out sooner.** If you set a scav chance yourself in the server's `pmc.json`, that value is used. This applies to solo raids and to Fika and headless hosts.
+**2.0.6:** Fixed **PMCs rarely attacking scavs**. Each map comes with a 70–100% chance for PMCs to treat scavs as enemies, but the server cleared it while building the raid, so PMCs only warned scavs and did not shoot first. The map values are now put back. **Expect more PMC and scav fights from early in the raid, and scavs thinning out sooner.** If you set a scav chance yourself in the server's `pmc.json`, that value is used. This applies to solo raids and to Fika and headless hosts. **Search boxes losing focus while typing** (Blacklist, AppleTree and the rest) are fixed too.
 
 - Fixed members of **PMC squads that arrive mid-raid** sometimes spawning 50 m or more away from their leader. They now spawn together at the leader's point. (Fix contributed by rootdarkarchon)
 - With **SVM** installed, extra raid time set in SVM now shows on the settings page and the timeline. The notices for boss chance, PMC and scav replacement overlapping with SVM are back too.
