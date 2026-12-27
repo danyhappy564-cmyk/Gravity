@@ -61,6 +61,9 @@ namespace Gravity.Client
             // AppleTree: 탭이 부탁한 아이템 사진 그리기·조끼 격자 재기(메인 메뉴에서만, 꺼져 있으면 30초마다 묻기만)
             AddComponent<AppleTree.IconRunner>();
             AddComponent<AppleTree.LayoutRunner>();
+            // AppleTree 게임 안 창(F12에서 열기): 닫혀 있으면 그리지 않는다
+            AppleTree.GameWindowRunner.Bind(Config);
+            AddComponent<AppleTree.GameWindowRunner>();
             EnablePatches();
         }
 #else

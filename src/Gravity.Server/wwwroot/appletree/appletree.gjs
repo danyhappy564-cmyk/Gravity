@@ -2696,6 +2696,11 @@
   document.addEventListener('dragover', e => { const c = e.target && e.target.closest && e.target.closest('[data-at^="gcell|"]'); if (c && ui.gsel && e.preventDefault) e.preventDefault(); });
   document.addEventListener('drop', e => { const c = e.target && e.target.closest && e.target.closest('[data-at^="gcell|"]'); if (!c || !ui.gsel || !isOpen()) return; if (e.preventDefault) e.preventDefault(); const [, g, x, y] = c.dataset.at.split('|'); try { gridAct('gcell', g, x, y); } catch (_) { } });
 
+  // 게임 안 창의 '웹에서 자세히 보기': /gravity/?atset=<세트>#appletree → 그 세트를 골라 세트 탭으로. 주소에서는 바로 지워 새로 고쳐도 다시 튀지 않게.
+  try {
+    const u = new URL(location.href), want = u.searchParams.get('atset');
+    if (want) { ui.sel = want; ui.tab = 'sets'; lsSet('appletree.tab', 'sets'); u.searchParams.delete('atset'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  } catch (_) { }
   H.addTab({
     id: 'appletree', icon: '❦', title: T('AppleTree', 'AppleTree'),
     desc: T('사람이 맞춘 장비 세트를 봇에게 입힙니다. 세트를 입지 않는 봇은 봇별 장비 표대로 조립됩니다.', 'Dress bots in hand-made gear sets. Bots that do not wear a set are built from the per-bot gear tables.'),
