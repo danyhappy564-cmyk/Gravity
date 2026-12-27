@@ -132,8 +132,11 @@ public static class GearRuntime
     internal static void DressLoadout(BotType bot, Gravity.Core.GearSettings g, string roleId, int? tier, string? side, Random rnd)
     {
         if (!g.Loadouts.Active || LoadoutLookup(g) is not { } lk) return;
+        // 봇 미리보기의 "Gravity 장비만"·"세트만"(레이드 봇은 늘 Mix)
+        var kit = GearPreview.Kit.Value;
+        if (kit == PreviewKit.Gravity) return;
         var sd = (side ?? "").ToLowerInvariant();
-        if (LoadoutPick.Decide(g.Loadouts, roleId, tier, sd, lk, rnd) is not { } picked) return;
+        if (LoadoutPick.Decide(g.Loadouts, roleId, tier, sd, lk, rnd, kit == PreviewKit.Sets) is not { } picked) return;
         // AppleTree 칸 후보: 봇마다 가중치로 하나(없는 아이템이 든 후보는 뺌). 격자 넣기(LoadoutGrid)도 같은 결과를 쓴다.
         var set = picked.Resolve(rnd, lk.Exists);
         LoadoutApply.ToTemplate(bot, set, sd, lk, g.Loadouts.AllowClash);
@@ -565,7 +568,7 @@ public class GearBotPatch : AbstractPatch
         GearRuntime.PmcTier = null;
         var worn = GearRuntime.CurrentSet;
         GearRuntime.CurrentSet = null;
-        if (worn != null && __result?.Id?.ToString() is { Length: > 0 } wornId) GearSample.RememberSet(wornId, worn.Name, GearSample.PreviewTier.Value != null);
+        if (worn != null && __result?.Id?.ToString() is { Length: > 0 } wornId) GearSample.RememberSet(wornId, worn.Name, GearSample.PreviewTier.Value != null, worn.Id);
         var pick = ctx?.Pick;
         ApplyStats(botGenerationDetails, __result, pick?.Tier);
         // 1.1.7 #108: 큰 쪽 확률로 만든 봇이면 야투경 유지 표시(클라가 나오는 순간 지금 시각에 맞게 뺌).

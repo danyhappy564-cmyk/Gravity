@@ -41,6 +41,8 @@ public sealed record LoadoutSet(string Id, string Name, string Side, IReadOnlyDi
 {
     /// <summary>이 세트에서만 블랙리스트(막힘)를 넘기는 아이템(AppleTree에서 "예외로 쓰기"를 고른 것). 다른 세트는 그대로 막힌다.</summary>
     public IReadOnlySet<string> AllowBlocked { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+    /// <summary>가방 물건: "set" = 세트에 담은 것(담은 게 없으면 Gravity 규칙), "empty" = 늘 비움, "gravity" = 세트에 담은 것 대신 Gravity 규칙.</summary>
+    public string Bag { get; init; } = "set";
 
     /// <summary>
     /// 후보가 있는 칸마다 가중치로 하나를 골라 후보 없는 세트로 만든다(봇 하나당 한 번). 없는 아이템이 든 후보는 뺀다.
@@ -163,7 +165,7 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
         if (o["allowBlocked"] is JsonArray ab)
             foreach (var x in ab.Take(MaxItems))
                 if (Str(x) is { } t && SPTarkov.Server.Core.Models.Common.MongoId.IsValidMongoId(t)) allow.Add(t);
-        return new LoadoutSet(id, name, side, slots, body, feet, contents) { AllowBlocked = allow };
+        return new LoadoutSet(id, name, side, slots, body, feet, contents) { AllowBlocked = allow, Bag = Str(o["bag"]) is "empty" or "gravity" ? Str(o["bag"])! : "set" };
     }
 
     private static LoadoutContents ParseContents(JsonObject c)

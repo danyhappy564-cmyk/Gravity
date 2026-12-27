@@ -174,6 +174,7 @@ public class GravityLoader(
             catch (Exception ex) { logger.Warning($"{GravityInfo.Tag} bot base preview: {ex.Message}"); }
             Gravity.Gear.GearRuntime.Activity = activity;
             Gravity.Gear.GearRuntime.OrbitInstalled = orbit.Installed;
+            Gravity.Gear.GearPreview.BotTypes = () => bots.Types.Keys.ToList();
             Gravity.Gear.GearVariants.Source = role => bots.Types.GetValueOrDefault(role.ToLowerInvariant());
             Gravity.Gear.GearRuntime.Templates = templates.Items;
             Gravity.Gear.GearRuntime.CustomizationIds = (templates.Customization ?? new()).Keys.ToHashSet();

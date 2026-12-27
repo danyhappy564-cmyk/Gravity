@@ -22,9 +22,10 @@ public static class LoadoutGrid
         Func<string, bool>? isAmmo = null, Func<string, string, string, bool>? accepts = null)
     {
         int placed = 0, dropped = 0;
+        if (set.Bag == "empty") ClearGrids(botItems, equipmentId, "Backpack", grid);
         foreach (var (slotKey, slot) in set.Slots)
         {
-            if (slot.Root is not { } root) continue;
+            if (slot.Root is not { } root || slotKey == "Backpack" && set.Bag != "set") continue;
             var inGrid = slot.Items.Where(i => i.ParentId == root.Id && i.Loc != null).ToList();
             if (inGrid.Count == 0) continue;
             var worn = botItems.FirstOrDefault(i => i.ParentId == equipmentId && i.SlotId == slotKey);
@@ -32,14 +33,7 @@ public static class LoadoutGrid
             var wornId = worn.Id.ToString();
             var wornTpl = worn.Template.ToString();
 
-            // 봇이 그 그릇 격자에 넣은 것(자식까지) 빼기 — 부착 자리(방탄판 등)는 격자 이름이 아니라 그대로 남는다
-            var gone = new HashSet<string>(botItems.Where(i => i.ParentId == wornId && i.SlotId is { } s && grid(wornTpl, s) != null).Select(i => i.Id.ToString()));
-            for (var d = 0; d < MaxDepth; d++)
-            {
-                var more = botItems.Where(i => i.ParentId is { } p && gone.Contains(p) && !gone.Contains(i.Id.ToString())).Select(i => i.Id.ToString()).ToList();
-                if (more.Count == 0) break;
-                gone.UnionWith(more);
-            }
+            var gone = InGrids(botItems, wornId, wornTpl, grid);
             // 2.0.4 #289: 세트가 이 그릇에 탄창을 담지 않았으면 봇의 예비 탄창(탄째)은 남는 자리에 다시 넣는다 — 탄 한 묶음만 담아도 예비 탄창 0이 되던 것
             // 2.0.6: 예비 낱탄도 같다(탄창이 안 들어가는 총은 낱탄이 예비 전부). 세트가 탄을 담았으면 세트 것만.
             bool ownAmmo = isAmmo == null || inGrid.Any(i => isAmmo(i.Tpl));
@@ -98,6 +92,27 @@ public static class LoadoutGrid
                 }
         }
         return (placed, dropped);
+    }
+
+    /// <summary>봇이 그 그릇 격자에 넣은 것(자식까지) — 부착 자리(방탄판 등)는 격자 이름이 아니라 들지 않는다.</summary>
+    private static HashSet<string> InGrids(List<Item> items, string boxId, string boxTpl, Func<string, string, (int H, int V)?> grid)
+    {
+        var ids = new HashSet<string>(items.Where(i => i.ParentId == boxId && i.SlotId is { } s && grid(boxTpl, s) != null).Select(i => i.Id.ToString()));
+        for (var d = 0; d < MaxDepth; d++)
+        {
+            var more = items.Where(i => i.ParentId is { } p && ids.Contains(p) && !ids.Contains(i.Id.ToString())).Select(i => i.Id.ToString()).ToList();
+            if (more.Count == 0) break;
+            ids.UnionWith(more);
+        }
+        return ids;
+    }
+
+    /// <summary>입은 그릇(가방 등)의 격자를 비운다.</summary>
+    private static void ClearGrids(List<Item> items, string equipmentId, string slot, Func<string, string, (int H, int V)?> grid)
+    {
+        if (items.FirstOrDefault(i => i.ParentId == equipmentId && i.SlotId == slot) is not { } worn) return;
+        var gone = InGrids(items, worn.Id.ToString(), worn.Template.ToString(), grid);
+        items.RemoveAll(i => gone.Contains(i.Id.ToString()));
     }
 
     /// <summary>격자들에서 이 크기가 들어갈 첫 빈자리(안 되면 돌려서). 찾으면 그 칸을 찬 것으로 표시한다.</summary>

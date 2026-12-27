@@ -33,20 +33,25 @@ public static class GearSample
     /// <summary>미리보기 생성 중이면 고정할 티어(0~6). 비동기 호출 사슬을 따라간다.</summary>
     public static readonly AsyncLocal<int?> PreviewTier = new();
     public static IServiceProvider? Services { get; set; }
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> SetNames = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Name, string? Id)> SetNames = new();
+    /// <summary>미리보기 요청은 한 번에 하나씩: 두 화면이 같이 뽑아도 세트 이름 기록이 섞이지 않고 서버가 몰리지 않는다.</summary>
+    internal static readonly SemaphoreSlim Gate = new(1, 1);
 
     /// <summary>봇 생성 뒤처리(GearBotPatch)가 부른다: 미리보기 봇이면 입은 세트 이름을 적어 두고 Summarize가 꺼내 간다(레이드 봇은 적지 않음).</summary>
-    public static void RememberSet(string botId, string setName, bool preview)
+    public static void RememberSet(string botId, string setName, bool preview, string? setId = null)
     {
         if (!preview) return;
         // One preview request can generate a whole SPT wave (45 scavs) — the old 64 cap wiped names of the bots about to be shown.
         // Run() clears this before each request, so the cap only guards against leftovers.
         if (SetNames.Count > 2000) SetNames.Clear();
-        SetNames[botId] = setName;
+        SetNames[botId] = (setName, setId);
     }
 
     /// <summary>Takes (and forgets) the set name remembered for a preview bot.</summary>
-    public static string? TakeSet(string botId) => SetNames.TryRemove(botId, out var n) ? n : null;
+    public static string? TakeSet(string botId) => TakeSetInfo(botId)?.Name;
+
+    /// <summary>Same, with the set id (the bot preview links back to the set).</summary>
+    public static (string Name, string? Id)? TakeSetInfo(string botId) => SetNames.TryRemove(botId, out var n) ? n : null;
 
     /// <summary>
     /// Picks n bots evenly from the whole generated wave. SPT returns the wave in finishing order, so the first n were the fastest
@@ -133,6 +138,7 @@ public static class GearSample
         // 봇 레벨 기준이 되는 프로필(레벨만 읽음). 레벨이 있는 첫 프로필.
         MongoId? sid = save.GetProfiles().Where(kv => kv.Value?.CharacterData?.PmcData?.Info?.Level is > 0).Select(kv => (MongoId?)kv.Key).FirstOrDefault();
         if (sid == null) return (503, new { error = "캐릭터가 있는 프로필이 없습니다 / No profile with a character" });
+        await Gate.WaitAsync();
         PreviewTier.Value = tier - 1;
         ForgetSets();
         try
@@ -146,6 +152,6 @@ public static class GearSample
             return (200, new { bots = PickShown(bots.OfType<BotBase>().ToList(), n, Random.Shared).Select(b => Summarize(b, GearRuntime.Items)).ToList(), gravity = on });
         }
         catch (Exception ex) { return (500, new { error = ex.Message }); }
-        finally { PreviewTier.Value = null; }
+        finally { PreviewTier.Value = null; Gate.Release(); }
     }
 }

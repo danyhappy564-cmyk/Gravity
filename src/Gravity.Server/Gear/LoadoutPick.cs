@@ -164,18 +164,21 @@ public static class LoadoutPick
     private static string? WeaponTpl(IReadOnlyDictionary<string, LoadoutSlot> slots, string slot) =>
         WeaponSlots.Contains(slot) && slots.TryGetValue(slot, out var s) ? s.Root?.Tpl : null;
 
+    /// <summary>이 봇·티어가 보는 배치 칸: 티어 칸이 있으면 그것, 없으면 "모든 티어".</summary>
+    public static LoadoutPlace? PlaceOf(LoadoutConfig cfg, string roleId, int? tier) =>
+        !cfg.Place.TryGetValue(roleId, out var byTier) ? null
+        : tier is { } t && byTier.TryGetValue(t.ToString(), out var pt) ? pt : byTier.GetValueOrDefault("any");
+
     /// <summary>
     /// 이 봇에 입힐 세트(없으면 null = Gravity 조립). tier null = 장비 적용이 꺼진 역할 → place["any"]만 본다.
     /// 순서: 배치 찾기 → 세트 비율 굴리기 → 진영·문제 없는 세트만 → 가중치 뽑기 → 호환 안 되는 부분 뺀 세트.
     /// </summary>
-    public static LoadoutSet? Decide(LoadoutConfig cfg, string roleId, int? tier, string side, ILoadoutLookup lk, Random rnd)
+    /// <param name="force">미리보기 "세트만": 비율을 굴리지 않는다(0%로 끈 자리는 그대로 안 입음).</param>
+    public static LoadoutSet? Decide(LoadoutConfig cfg, string roleId, int? tier, string side, ILoadoutLookup lk, Random rnd, bool force = false)
     {
-        if (!cfg.Active || !cfg.Place.TryGetValue(roleId, out var byTier)) return null;
-        LoadoutPlace? place = null;
-        if (tier is { } t && byTier.TryGetValue(t.ToString(), out var pt)) place = pt;
-        else if (byTier.TryGetValue("any", out var pa)) place = pa;
+        var place = cfg.Active ? PlaceOf(cfg, roleId, tier) : null;
         if (place == null || place.Share <= 0 || place.Sets.Count == 0) return null;
-        if (rnd.NextDouble() * 100 >= place.Share) return null;
+        if (!force && rnd.NextDouble() * 100 >= place.Share) return null;
         int tierForChecks = tier ?? 6;
         var cands = new List<(LoadoutSet Set, double W)>();
         foreach (var (id, w) in place.Sets)

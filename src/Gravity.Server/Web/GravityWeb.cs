@@ -243,6 +243,25 @@ public class GravityWeb : IHttpListener
                         await Send(res, st2, ob2);
                         return;
                     }
+                    case ("gear/preview/roles", "GET"):
+                        await Send(res, 200, new { roles = Gravity.Gear.GearPreview.Roles() });
+                        return;
+                    case ("gear/preview", "POST"):
+                    case ("gear/preview/sum", "POST"):
+                    {
+                        // AppleTree 봇 미리보기: 저장된 설정으로 여러 티어를 뽑아 장비 전체를 / 티어 하나를 100명 뽑아 센 종합을
+                        JsonNode? pb;
+                        try { pb = await ReadJson(req, 4096, cancellationToken); }
+                        catch (Exception) { await Send(res, 400, new { error = "JSON 형식 오류 / Bad JSON" }); return; }
+                        static int Int(JsonNode? x, int d) => x is JsonValue v && v.TryGetValue<int>(out var i) ? i : d;
+                        var kit = Gravity.Gear.GearPreview.KitOf(pb?["kit"]?.ToString());
+                        var prole = pb?["role"]?.ToString() ?? "";
+                        var (st3, ob3) = api.EndsWith("/sum", StringComparison.Ordinal)
+                            ? await Gravity.Gear.GearPreview.RunSum(prole, Int(pb?["tier"], 0), kit)
+                            : await Gravity.Gear.GearPreview.Run(prole, (pb?["tiers"] as JsonArray ?? []).Take(7).Select(x => Int(x, 0)).ToList(), Int(pb?["n"], 10), kit);
+                        await Send(res, st3, ob3);
+                        return;
+                    }
                     case ("lang", "GET"):
                         await Send(res, 200, new { langs = GravityWebPaths.Paths is { } lp0 ? LangStore.List(lp0.LangDir) : new List<LangStore.LangInfo>() });
                         return;
