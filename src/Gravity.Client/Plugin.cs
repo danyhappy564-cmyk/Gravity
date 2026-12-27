@@ -97,6 +97,9 @@ namespace Gravity.Client
             Enable(new PmcLootFirPatch()); // 2.0.4: PMC 전리품 "레이드에서 발견" 표시(설정 기본 끔), 스폰과 무관
 #endif
             Enable(new NvgPhasePatch()); // 1.1.7 #108: 스폰 잠금·ABPS와 무관(장비 쪽), 인사 판 호환일 때만 동작
+#if SPT5
+            Enable(new OwnRelationsPatch()); // 2.0.7: 적대 관계 화면에서 정한 중립·확률(스폰 잠금·ABPS와 무관)
+#endif
 
             if (AbpsPresent)
             {

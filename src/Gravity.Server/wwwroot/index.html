@@ -1139,6 +1139,18 @@ details[open]>:not(summary){animation:none}
 .lvm td{border:0;padding:5px 2px}.lvm td.lv{grid-column:1/3;text-align:left;padding-left:8px}.lvm td.lv small{display:inline;margin-left:8px}.lvm tr:not(:has(.x)) td.lv{grid-column:1/4;align-self:center}.lvm td.tr{grid-column:3;grid-row:1;align-self:center}.lvm td.ok{grid-column:4;grid-row:1;align-self:center}.lvm td.x{grid-column:4;grid-row:3;align-self:center}.lvm .b{grid-column:1/-1;width:auto;padding:6px 8px}.lvm tr:has(.x) .b{grid-column:1/4;grid-row:3}
 .lvm td.v::before{content:attr(data-l);display:block;font-size:11px;color:var(--dim);margin-bottom:4px}.lvm input[type=number]{width:46px}.lvm td u{margin-left:2px}.lvm td.ok .mini-btn{white-space:normal;padding:4px 6px}
 .dfo thead{display:none}.dfo,.dfo tbody,.dfo tr,.dfo td{display:block}.dfo tr{padding:8px 0;border-bottom:1px solid var(--line)}.dfo td,.dfo td:first-child{border:0;text-align:left;padding:3px 0}.dfo td[data-l]::before{content:attr(data-l) ' · ';color:var(--dim)}}
+/* 2.0.7 적대 관계 · 모듈 스위치 */
+.modbar{padding:10px 18px}.modbar .modrow2{padding:4px 0}.modoff{align-items:center}.modoff>:nth-child(2){flex:1}
+.hs-tools{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;margin-bottom:12px}.hs-all{display:flex;gap:10px;align-items:center}
+.hs-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(120px,.8fr) auto;gap:6px 16px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font-size:13px}
+.ro .hs-row{grid-template-columns:minmax(150px,1fr) minmax(120px,1fr)}
+.hs-head{border-top:0;color:var(--muted);font-size:12px;font-weight:600;padding-bottom:6px}
+.hs-row.set{background:#6ea8ff0a}.hs-row.set .hs-name{font-weight:650}.hs-row.set .hs-base{opacity:.55}.hs-name small{color:var(--muted);font-weight:400}
+.hs-base{font-variant-numeric:tabular-nums;color:var(--muted)}.hs-base.hs-enemy{color:#f0a196}.hs-base.hs-friend{color:#8fdcb8}.hs-base.hs-mixed{color:var(--amber)}
+.seg button.hs-enemy.on{background:#4a2320;color:#ffd0c8;box-shadow:0 0 0 1px #f0867740 inset}.seg button.hs-friend.on{background:#17392c;color:#c4f3dc;box-shadow:0 0 0 1px #5fd4a640 inset}
+.hs-chance{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr auto;gap:18px;align-items:end;padding:2px 0 6px}.hs-one label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}.hs-one b{color:var(--text);font-variant-numeric:tabular-nums}
+.hs-cnt{margin-left:auto;font-size:11px;color:#cfe0ff;background:#6ea8ff1f;border-radius:6px;padding:0 6px}
+@media(max-width:760px){.hs-row,.ro .hs-row{grid-template-columns:minmax(0,1fr) auto}.hs-row>.seg{grid-column:1/-1;display:flex}.hs-row>.seg button{flex:1;padding:8px 4px}.hs-head>:nth-child(3){display:none}.hs-chance{grid-template-columns:1fr}}
 </style>
 </head>
 <body class="easy">
@@ -1456,7 +1468,7 @@ function makeDefaults(){
     near:{on:false,firstDelay:15,interval:180,botDelay:5,minDist:200,maxDist:300,spacing:15,waveMin:3,waveMax:8,slotChance:50,useDefault:true,pmcChance:30,
       custom:{on:false,t1:'raider',cap1:5,t2:'rogue',cap2:5,ratio2:50,diff:'normal'},group:{scavOff:false,chance:25,min:2,max:5},attempts:3,sight:false,sightPriority:70,stopAtCap:true},
     maps,bosses,bossCommon:{on:false,chance:35},bossProg:{on:false,step:10,min:20,max:100,regressive:false},bossDiff:{easy:0,normal:60,hard:30,imp:10},weeklyBoss:true,stats:statDefaults(),
-    specials,factions,
+    specials,factions,hostility:{mode:'spt',pairs:{},overSain:false},
     events:{halloween:{mode:'auto',zTagilla:'default',zTagillaChance:25,zFactory:25,zLab:25,nightCult:40,summon:true,gear:true,ztagT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},ritual:{peace:'table',cult:'table',revenge:'table'},zmap:{factory:{botCap:0,zas:{mode:'default',style:'waves',every:60,groups:9,start:2,chance:100,min:6,max:7,from:2,to:14,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpm:{mode:'default',style:'waves',every:60,groups:8,start:1,chance:100,min:6,max:6,from:4,to:14,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpc:{mode:'default',style:'waves',every:60,groups:4,start:4,chance:50,min:1,max:4,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}},lab:{botCap:0,zas:{mode:'default',style:'waves',every:60,groups:10,start:2,chance:100,min:6,max:6,from:2,to:19,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpm:{mode:'default',style:'waves',every:60,groups:13,start:2,chance:100,min:6,max:6,from:4,to:20,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpc:{mode:'default',style:'waves',every:60,groups:5,start:5,chance:50,min:1,max:4,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}}}},christmas:{mode:'auto',santa:25,gifts:true,snow:true,gear:true,santaT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}},newyears:{mode:'auto',fireworks:true},aprilfools:{mode:'off',gnomes:true},scourge:{mode:'auto'},detect:true},
     gear:{poolVer:2,chanceVer:2,pmcLootFir:false,itemTier:{},thermalAdd:[],thermalRemove:[],tierMode:'level',tierRange:'near',mixPct:15,fixedTier:4,startTier:1,lv:lvDefaults(),splitAmmo:true,thermalsT7:true,seasonal:true,clothingLevel:true,clothingRange:'near',modClothUnlockTier:4,modClothCheap:false,partsShift:0,bagLoot:'auto',inheritTier:false,noQuest:true,pns:{on:true,pmcOnly:true,unlootable:true},tiers},
     roles,
@@ -1470,7 +1482,7 @@ function makeDefaults(){
     blacklist:{entries:[{id:'59e690b686f7746c9f75e848',bots:['scavs']},{id:'5c110624d174af029e69734c',bots:['all']},{id:'5c1d0efb86f7744baf2e7b7b',bots:['all']}],scavPenCap:40,blockDev:true,blockQuest:true},
     dev:{markers:false,zones:false,overlay:false,verbose:false},appletree:{on:false,sets:[],place:{}},addons:{appletree:false},settingsVer:201,tierPreset:'auto',tierOwn:{},tierData:tierDataDefaults()};
 }
-const RAID_KEYS=['spawn','near','maps','bosses','bossCommon','bossProg','bossDiff','weeklyBoss','specials','factions','events','eventsOwner','svmOwn','lab','btr'];
+const RAID_KEYS=['spawn','near','maps','bosses','bossCommon','bossProg','bossDiff','weeklyBoss','specials','factions','hostility','events','eventsOwner','svmOwn','lab','btr'];
 const GEAR_KEYS=['gear','roles','weapons','mods','appletree'];
 /* 2.0.0 #209(사용자 12-18 "그대로 두게"): 장비 프리셋·애드온 '파일을 불러올 때' 파일에 이 칸이 없으면 지금 설정을 그대로 둔다 — AppleTree 세트가 없는
    프리셋(Relaxed Leveling 등)을 불러와도 내 세트가 기본값으로 덮이지 않게. 기본 프리셋을 고를 때는 예전대로 세트도 그 프리셋 것(없으면 비움). */
@@ -1519,6 +1531,7 @@ function labelFor(p){
   if(k[0]==='gear'&&k[1]==='tiers')return `T${+k[2]+1} · ${tr(TIERF[k[3]])}`;
   if(k[0]==='roles')return `${roleName(k[1])} · ${k.slice(2).join('.')}`;
   if(k[0]==='specials'){const s=SPECIALS.find(x=>x[0]===k[1]);return `${tr(s[1])} · ${k[2]==='chance'||k[2]==='extra'?mname(k[3]):k[2]}`;}
+  if(k[0]==='hostility')return k[1]==='pairs'?`${tr(T('적대 관계','Relations'))} · ${hsPairName(k[2])}`:tr(T('적대 관계','Relations'));
   if(k[0]==='factions'){const f=FACTIONS.find(x=>x.id===k[1]);return `${f?tr(facName(f)):k[1]==='scourge'?tr(T('스커지','Scourge')):k[1]} · ${k.slice(2).map(x=>MAPS.some(m=>m.id===x)?mname(x):x).join('.')}`;}
   if(k[0]==='weapons'&&k[1]==='range')return `${tr(T('원거리 무기 비중','Long-range share'))} · ${mname(k[2])}`;
   if(k[0]==='mods'&&k[1]==='allowed'){const it=(MODS[k[2]]||[]).find(x=>x[0]===k[3]);return `${tr(T('허용 모드','Allowed mod'))} · ${it?it[1]:k[3]}`;}
@@ -2344,7 +2357,7 @@ function statBox(m){const e=estimate(m);if(!e)return '';return `<div class="kv">
 // 1.1.4: 메뉴 22→16. 이름이 비슷한 화면은 한 페이지의 탭으로 합쳤다(SUBS). 옛 주소·저장된 마지막 페이지는 PAGE_ALIAS로 새 자리에 연다.
 const NAV=[
  [T('시작','START'),[['quick','↯',T('빠른 설정','Quick setup')],['dashboard','◈',T('한눈에','Overview')]]],
- [T('레이드','RAID'),[['spawn','⌁',T('스폰','Spawns')],['bosses','★',T('보스','Bosses')],['specials','✦',T('특수 봇','Special bots')],['factions','⚑',T('팩션','Factions')],['events','✷',T('이벤트','Events')]]],
+ [T('레이드','RAID'),[['spawn','⌁',T('스폰','Spawns')],['bosses','★',T('보스','Bosses')],['specials','✦',T('특수 봇','Special bots')],['factions','⚑',T('팩션','Factions')],['hostility','⚔︎',T('적대 관계','Who fights whom')],['events','✷',T('이벤트','Events')]]],
  [T('장비','LOADOUT'),[['tiers','◇',T('장비 티어','Gear tiers')],['roles','☰',T('봇별 장비','Per-bot gear')],['botstats','♥︎',T('봇 체력 · 스킬','Bot health & skills')],['weapons','⌖',T('무기 구성','Weapon build')],['items','▤',T('모드 아이템','Mod items')],['blacklist','⊘',T('블랙리스트','Blacklist')]]],
  [T('시스템','SYSTEM'),[['client','⚙︎',T('게임 안 동작','In-game')],['diag','⊙',T('호환 · 진단','Compatibility')],['presets','❖',T('프리셋 · 백업','Presets & backup')],['lang','文',T('번역','Translate')]]]
 ];
@@ -2408,8 +2421,15 @@ function ppesNote(){const pp=serverMeta&&serverMeta.ppes;if(!pp||!pp.installed)r
   if(pp.seasonalRotation&&pp.seasonalRotation!=='off')on.push(fmt(tr(T('계절 이벤트 자동 교체({m})','seasonal rotation ({m})')),{m:esc(pp.seasonalRotation)}));
   if(pp.spawnEdits&&pp.spawnEdits.length)on.push(fmt(tr(T('스폰 편집 {n}곳: {l}','{n} spawn edit(s): {l}')),{n:pp.spawnEdits.length,l:esc(pp.spawnEdits.slice(0,6).join(', '))+(pp.spawnEdits.length>6?' …':'')}));
   return `<div class="notice warn"><span>ⓘ</span><span>${tr(T('PPES Mods에서 확률을 바꾸는 기능이 켜져 있습니다: ','PPES Mods has chance-changing features on: '))}<b>${on.join(' · ')}</b><br><span class="small">${tr(base)}</span></span></div>`;}
-const spawnOff=()=>spawnLocked()?conflictNotice():!state.modules.spawn?notice(T('스폰 모듈이 꺼져 있습니다. 값은 저장되지만 적용되지 않습니다.','Spawn module is off. Values are kept but not applied.'),'warn'):'';
-const gearOff=()=>apbsDemo?conflictNotice():!state.modules.gear?notice(T('장비 모듈이 꺼져 있습니다.','Loadout module is off.'),'warn'):'';
+const spawnOff=()=>spawnLocked()?conflictNotice():!state.modules.spawn?modOffNote('spawn',T('스폰 모듈이 꺼져 있습니다. 값은 저장되지만 적용되지 않습니다.','Spawn module is off. Values are kept but not applied.')):'';
+const gearOff=()=>apbsDemo?conflictNotice():!state.modules.gear?modOffNote('gear',T('장비 모듈이 꺼져 있습니다. 값은 저장되지만 적용되지 않습니다.','Loadout module is off. Values are kept but not applied.')):'';
+/** 2.0.7: 꺼져 있다는 안내에서 바로 켤 수 있게. */
+function modOffNote(k,t){return `<div class="notice warn modoff"><span>ⓘ</span><span>${tr(t)}</span><button class="mini-btn" data-segp="modules.${k}" data-v="true">${tr(T('켜기','Turn on'))}</button></div>`;}
+/** 2.0.7(사용자 요청): 스폰만·장비만 쓰는 스위치를 스폰·장비 화면 맨 위에도 둔다(한눈에 › 모듈과 같은 값). */
+const MOD_SW={spawn:[T('스폰 모듈','Spawn module'),T('끄면 스폰은 SPT나 다른 모드가 정합니다. 장비와 적대 관계는 그대로 씁니다.','Off = SPT or another mod decides spawns. Loadouts and relations keep working.')],
+  gear:[T('장비 모듈','Loadout module'),T('끄면 봇 장비는 SPT나 다른 모드가 정합니다. 스폰은 그대로 씁니다.','Off = SPT or another mod dresses the bots. Spawns keep working.')]};
+function modBar(k){const lock=k==='spawn'?spawnLocked():apbsDemo;if(lock)return '';const [l,d]=MOD_SW[k];
+  return `<section class="card modbar">${`<div class="modrow2"><div><b>${tr(l)}</b><small>${tr(d)}</small></div><label class="sw"><input type="checkbox" data-p="${reg('modules.'+k,l)}" data-t="b" aria-label="${tr(l)}" ${state.modules[k]?'checked':''}><span class="tr"></span></label></div>`}</section>`;}
 
 /* ================= 1.1.4 빠른 설정 =================
    자주 바꾸는 값 6가지를 단계 버튼으로 한 번에 맞춘다. 단계 = 기본값(makeDefaults)에 배율이나 정해진 값.
@@ -2763,7 +2783,7 @@ P.dashboard={desc:T('지금 설정이 레이드에서 어떻게 보일지 요약
     ${tile(state.modules.gear&&!apbsDemo?u('on'):u('off'),T('장비','Loadouts'),useNote('gear')||fmt(tr(T('적용 봇 {n}종','{n} bot types dressed')),{n:ROLES.filter(r=>state.roles[r.id].on).length}),state.modules.gear&&!apbsDemo?'#5fd4a6':'#647089','roles')}
     ${tile(avgP,T('맵 평균 PMC','Avg PMCs per map'),tr(T('레이드 전체 기준','whole raid')),'#a78bfa','maps')}
     ${tile(BOSSES.filter(b=>state.bosses[b.id].on).length+'/'+BOSSES.length,T('켜진 보스','Bosses on'),state.bossCommon.on?tr(T('공통 확률','shared chance'))+' '+state.bossCommon.chance+'%':tr(T('보스별 확률','per-boss chance')),'#e8b04b','bosses')}</div>
-   <div class="grid g2">${card(T('모듈','Modules'),modRow('spawn',T('스폰 모듈','Spawn module'),T('끄면 SPT 기본 스폰','Off = SPT default spawns'))+modRow('gear',T('장비 모듈','Loadout module'),T('끄면 SPT 기본 장비','Off = SPT default gear')),{icon:'◈'})}
+   <div class="grid g2">${card(T('모듈','Modules'),modRow('spawn',T('스폰 모듈','Spawn module'),MOD_SW.spawn[1])+modRow('gear',T('장비 모듈','Loadout module'),MOD_SW.gear[1]),{icon:'◈'})}
    ${card(T('함께 쓰는 모드','Detected mods'),`<div class="chips">${detectedMods().map(n=>pill('✓ '+esc(n),'good')).join('')||(qbDemo||isbOn()||abpsDemo||apbsDemo?'':`<span class="muted small">${tr(T('없음','None'))}</span>`)}${qbDemo?pill('Questing Bots',state.compat.lockWithQuestingBots?'bad':'warn'):''}${isbOn()?pill('! ISB Special Forces → '+tr(T('일부 겹침','partly overlaps')),'warn'):''}${abpsDemo?pill('✕ ABPS → '+tr(T('스폰 꺼짐','spawns off')),'bad'):''}${apbsDemo?pill('✕ APBS → '+tr(T('장비 꺼짐','loadouts off')),'bad'):''}</div><p class="muted small" style="margin-top:10px">${tr(T('겹치는 기능은 자동으로 비켜 갑니다. 자세한 내용은 호환 · 진단.','Overlapping features step aside automatically. See Compatibility.'))}</p>`,{icon:'⊙',right:`<button class="mini-btn" data-nav="diag">${tr(T('자세히','Details'))} →</button>`})}</div>
    ${card(T('스폰 방식 한 번에 바꾸기','Set spawn style for all maps'),`<div class="choice c3">${[['waves','⌁',T('웨이브','Waves'),T('정해진 간격으로 무리 지어 들어옵니다.','Groups arrive at intervals.')],['infinite','∞',T('무한 보충','Endless refill'),T('동시 상한까지 계속 채웁니다.','Keeps filling up to the cap.')],['start','▶',T('시작 스폰만','Start spawns only'),T('레이드 시작 때만 넣습니다.','Spawns once at raid start.')]].map(([v,ic,l,d])=>{const n=MAPS.filter(m=>state.maps[m.id].style===v).length;return `<button class="opt ${n===MAPS.length?'on':''}" data-allstyle="${v}"><span class="oi">${ic}</span><b>${tr(l)} <small class="muted">· ${n}/${MAPS.length}</small></b><small>${tr(d)}</small></button>`;}).join('')}</div><p class="muted small" style="margin-top:10px">${tr(T('누르면 13개 맵 전부 그 방식이 됩니다. 맵마다 다르게 하려면 아래 맵 표의 스폰 방식 표시를 누르세요.','Applies to all 13 maps. To vary per map, click the style tag in the map table below.'))}</p>`,{icon:'⇄',cls:abpsDemo?'off':''})}
    ${card(T('맵','Maps'),cards,{icon:'▦',nofold:true})}</div>`;}};
@@ -3016,7 +3036,7 @@ P.spawn={desc:T('공통 흐름과 맵별 스폰 설정을 한곳에서 정합니
   const all=spawnTab==='all';if(!all)mapSel=spawnTab;
   const tabs=`<div class="tabs spawn-tabs trig-tabs" role="tablist" data-trigkey="spawnmaps"><button data-spawn-tab="all" class="${all?'on':''}">${tr(T('모든 맵(공통)','All maps (shared)'))}</button>${MAPS.map(m=>`<button data-spawn-tab="${m.id}" class="${spawnTab===m.id?'on':''}">${tr(m.name)}${mapChanged(m.id)?`<span class="map-changed">${tr(T('변경됨','changed'))}</span>`:''}</button>`).join('')}</div>`;
   const acts=`<div class="fold-acts"><button class="mini-btn" data-act="foldAll">${tr(T('모두 열기','Open all'))}</button><button class="mini-btn" data-act="foldNone">${tr(T('모두 닫기','Close all'))}</button>${all?'':`<button class="mini-btn danger" data-act="resetMap" ${mapChanged(mapSel)?'':'disabled'}>${tr(T('이 맵만 원본으로 되돌리기','Reset this map only'))}</button>`}</div>`;
-  FOLD='spawn-'+(all?'all':'map');let body;try{body=all?spawnCommon.render():spawnOff()+spawnMap.render();}finally{FOLD=null;}
+  FOLD='spawn-'+(all?'all':'map');let body;try{body=(all?modBar('spawn')+spawnCommon.render():spawnOff()+spawnMap.render());}finally{FOLD=null;}
   // 그 칸이 카드 묶음 밖에 있으면 막대를 맨 위에
   if(!all&&ovrAsk&&ovrAsk.mid===mapSel&&!body.includes('data-act="ovrThis"'))body=ovrAskBar()+body;
   // 맵 탭에서는 맵 고르는 줄을 '여러 맵 동시 설정' 아래·'미리보기' 위로(사용자 12-06)
@@ -3208,6 +3228,67 @@ function evSummary(ev){
     return `<div class="sub">${tr(T('좀비판에 나오는 봇','Bots in zombie raids'))}</div><p class="small muted" style="margin:0 0 6px">${fmt(tr(T('좀비 공장: {f} · 좀비 랩: {l} · 좀비 타길라: {c}. 일반 좀비·PMC 좀비·좀비 타길라·PMC의 무리 수·확률·시각은 타임라인의 [할로윈] 보기에서 정합니다.','Zombie Factory: {f} · zombie Lab: {l} · zombie Tagilla: {c}. Group counts, chances and times of zombies, PMC zombies, zombie Tagilla and PMCs are set in the [Halloween] view of the timeline.')),{f:st('factory'),l:st('lab'),c:zt})}</p><div class="chips" style="margin:0 0 10px">${evGoBtn('halloween',T('좀비 공장 타임라인','Zombie Factory timeline'),'factory4_day')}${evGoBtn('halloween',T('좀비 랩 타임라인','Zombie Lab timeline'),'laboratory')}</div>`;}
   if(ev==='christmas')return `<p class="small muted" style="margin:0 0 6px">${fmt(tr(T('산타: {c}% · {t}. 확률·시각·구역은 스폰 › 맵 타임라인의 [크리스마스] 보기에서 정합니다.','Santa: {c}% · {t}. Chance, time and zones are set in the [Christmas] view of the map timeline (Spawn).')),{c:+state.events.christmas.santa||0,t:evWin('santa')})}</p><div style="margin:0 0 10px">${evGoBtn('christmas')}</div>`;
   const d=state.lab.dark;return `<p class="small muted" style="margin:8px 0 6px">${fmt(tr(T('블랙 디비전 {g}무리(시작 {s}) {c}% · 웨지 {w}%. 인원·시각·구역은 랩 (연구소) 타임라인의 [블랙아웃] 보기에서 정합니다.','Black Division {g} squads ({s} at start) {c}% · Wedge {w}%. Size, time and zones are set in the [Blackout] view of the Lab timeline.')),{g:d.bd.groups,s:d.bd.start,c:d.bd.chance,w:d.wedge.chance})}</p>${evGoBtn('blackout')}`;}
+/* ================= 2.0.7 적대 관계 =================
+   같은 편 목록이 서버(Spawn/FactionHostility.cs)와 SAIN zzap에도 있다 — 바꾸면 셋을 같이(SPT5/도구/hostility_sync.py가 대조). */
+const HS_SIDES=[['usec','USEC','USEC'],['bear','BEAR','BEAR'],['scav','스캐브','Scavs'],['sniper','저격 스캐브','Sniper scavs'],['raider','레이더','Raiders'],['rogue','로그','Rogues'],['boss','보스와 부하','Bosses and guards'],
+  ['goons','군즈(나이트·빅 파이프·버드아이)','Goons (Knight, Big Pipe, Birdeye)'],['cultist','컬티스트','Cultists'],['blackdiv','블랙 디비전·웨지','Black Division and Wedge'],['russian','러시아군','Russian soldiers'],['un','평화유지군','Peacekeepers'],['scourge','스커지','Scourge'],['infected','감염자','Infected']].map(([id,ko,en])=>({id,name:T(ko,en)}));
+const HS_SELF=['usec','bear'],HS_KINDS=[['enemy',T('적','Enemy')],['neutral',T('중립','Neutral')],['friend',T('아군','Friend')],['chance',T('확률','Chance')]];
+let hsSel='usec',hsBoth=readLocal('gravity.hsBoth','1')==='1',HSMETA=null,hsAsked=false;
+const hsName=id=>{const x=HS_SIDES.find(y=>y.id===id);return x?tr(x.name):id;};
+function hsPairName(key){const [a,b]=String(key).split('>');return `${hsName(a)} → ${hsName(b)}`;}
+/** 지금 기본값(맵 전체의 최저~최고, -1 = 아군). 서버가 레이드에 넣는 표를 맵마다 만들어 센 값이다. */
+function hsBase(key){const v=HSMETA&&HSMETA.defaults&&HSMETA.defaults[key];if(!v)return ['','–'];const [a,b]=v;
+  if(a===b)return a===-1?['friend',tr(T('아군','Friend'))]:a===0?['neutral',tr(T('중립','Neutral'))]:a===100?['enemy',tr(T('적','Enemy'))]:['enemy',tr(T('적','Enemy'))+' '+a+'%'];
+  if(a<=0)return ['mixed',(a<0?tr(T('아군','Friend')):tr(T('중립','Neutral')))+' / '+tr(T('적','Enemy'))+(b<100?' '+b+'%':'')+' · '+tr(T('맵마다 다름','varies by map'))];
+  return ['enemy',tr(T('적','Enemy'))+' '+a+'–'+b+'%'];}
+function hsLoad(){if(hsAsked||!serverMeta||DEMO)return;hsAsked=true;
+  Promise.resolve().then(()=>fetch('api/hostility')).then(r=>r&&r.ok?r.json():null).catch(()=>null).then(j=>{HSMETA=j&&j.defaults?j:{defaults:null,error:1};if(page==='hostility')rerender();});}
+const hsOwner=()=>serverMeta&&serverMeta.hostility||'gravity';
+function hsPut(key,v){const m=(state.hostility.pairs||={});if(v)m[key]=v;else delete m[key];}
+/** data-hs: side|<편>, both, set|<짝>|<종류>, all|<편>|<종류>, clear. 바꾼 뒤에는 다른 칸처럼 레이드 프리셋·저장 막대에 알린다. */
+function hsClick(cmd){const [c,a,k]=String(cmd).split('|');
+  if(c==='side'){if(HS_SIDES.some(x=>x.id===a))hsSel=a;rerender();return;}
+  if(c==='both'){hsBoth=!hsBoth;writeLocal('gravity.hsBoth',hsBoth?'1':'0');rerender();return;}
+  const rule=()=>k==='base'?null:k==='chance'?{k,e:50,f:0}:{k};
+  const put=key=>{const cur=state.hostility.pairs&&state.hostility.pairs[key];if(k==='chance'&&cur&&cur.k==='chance')return;hsPut(key,rule());if(hsBoth){const [x,y]=key.split('>');if(x!==y)hsPut(y+'>'+x,rule());}};
+  if(c==='set')put(a);
+  else if(c==='all')HS_SIDES.filter(x=>x.id!==a||HS_SELF.includes(a)).forEach(x=>put(a+'>'+x.id));
+  else if(c==='clear'){const n=Object.keys(state.hostility.pairs||{}).length;if(!n)return;
+    gAsk(fmt(tr(T('직접 정한 관계 {n}개를 모두 기본값으로 되돌릴까요?','Reset all {n} of your relations to default?')),{n}),()=>{state.hostility.pairs={};presetTouched('hostility.pairs');updateSavebar();rerender();});return;}
+  presetTouched('hostility.pairs');updateSavebar();rerender();}
+const hsRest=r=>fmt(tr(T('나머지 {n}%는 중립','the other {n}% is neutral')),{n:100-r.e-r.f});
+/** 확률 두 칸. 합이 100을 넘지 않게 다른 쪽을 줄이고, '상대도 똑같이'면 반대쪽도 맞춘다. 끄는 동안에는 숫자만 고치고 놓을 때 다시 그린다. */
+function hsSlide(ref,v,done){const [key,w]=String(ref).split('|'),cur=(state.hostility.pairs||{})[key];if(!cur||cur.k!=='chance'||!['e','f'].includes(w))return;
+  const o=w==='e'?'f':'e';cur[w]=Math.max(0,Math.min(100,Math.round(+v)||0));if(cur[w]+cur[o]>100)cur[o]=100-cur[w];
+  const [a,b]=key.split('>');if(hsBoth&&a!==b)hsPut(b+'>'+a,{k:'chance',e:cur.e,f:cur.f});
+  if(done){presetTouched('hostility.pairs');updateSavebar();rerender();return;}
+  ['e','f'].forEach(x=>{document.querySelectorAll(`[data-hsv="${key}|${x}"]`).forEach(n=>n.textContent=cur[x]+'%');document.querySelectorAll(`[data-hsr="${key}|${x}"]`).forEach(n=>{n.value=cur[x];n.style.setProperty('--p',cur[x]);});});
+  document.querySelectorAll(`[data-hsn="${key}"]`).forEach(n=>n.textContent=hsRest(cur));updateSavebar();}
+function hsRow(a,b,edit){const key=a+'>'+b,r=edit&&(state.hostility.pairs||{})[key]||null,[cls,txt]=hsBase(key),k=r?r.k:'base';
+  const btn=(v,l)=>`<button data-hs="set|${key}|${v}" class="${k===v?'on hs-'+v:''}" aria-pressed="${k===v}">${tr(l)}</button>`;
+  const one=(w,l)=>`<div class="hs-one"><label>${tr(l)}<b data-hsv="${key}|${w}">${r[w]}%</b></label><input type="range" min="0" max="100" step="5" value="${r[w]}" data-hsr="${key}|${w}" aria-label="${hsPairName(key)} ${tr(l)}" style="--p:${r[w]}"></div>`;
+  return `<div class="hs-row${r?' set':''}"><div class="hs-name">${hsName(b)}${a===b?` <small>${tr(T('(같은 진영의 다른 분대)','(other squads of the same side)'))}</small>`:''}</div><div class="hs-base hs-${cls}">${txt}</div>${edit?`<div class="seg">${btn('base',T('기본','Default'))}${HS_KINDS.map(([v,l])=>btn(v,l)).join('')}</div>`:''}
+    ${k==='chance'?`<div class="hs-chance">${one('e',T('적','Enemy'))}${one('f',T('아군','Friend'))}<span class="muted small" data-hsn="${key}">${hsRest(r)}</span></div>`:''}</div>`;}
+P.hostility={desc:T('봇 진영끼리 서로 적인지, 지나치는지, 같은 편인지를 정합니다.','Decide which bot sides fight, ignore or help each other.'),render(){
+  hsLoad();const H=state.hostility,own=hsOwner();
+  if(own==='zzap')return `<div class="stack">${card(T('적대 관계는 SAIN이 정합니다','SAIN decides the relations'),`<p class="muted">${tr(T('설치된 SAIN zzap에 같은 설정 화면이 있습니다. 두 모드가 같은 값을 따로 바꾸지 않도록 Gravity는 적대 관계를 건드리지 않습니다. 스폰과 장비는 그대로 Gravity가 맡습니다.','The installed SAIN zzap has the same settings page. Gravity leaves the relations alone so the two mods never change the same values. Spawns and loadouts stay with Gravity.'))}</p><p style="margin-top:12px"><a class="btn" href="/sain/hostility" target="_blank" rel="noopener">${tr(T('SAIN 적대 관계 화면 열기','Open the SAIN relations page'))}</a></p>`,{icon:'⚔︎'})}</div>`;
+  const sain=own==='sain',handed=sain&&!H.overSain,edit=H.mode==='custom'&&!handed,n=Object.keys(H.pairs||{}).length;
+  const sainCard=sain?card(T('SAIN과 같이 쓰기','Using SAIN'),notice(T('이 SAIN은 PMC, 스캐브, 컬티스트, 랩 (연구소) 스커지의 관계를 스스로 정합니다. 그래서 Gravity의 적대 관계는 자동으로 꺼집니다.','This SAIN sets the relations of PMCs, scavs, cultists and the Lab Scourge itself, so Gravity’s relations switch off automatically.'),'flat')
+    +sw('hostility.overSain',T('그래도 Gravity 관계 쓰기','Use Gravity’s relations anyway'),T('켜면 아래에서 고른 방식을 적용합니다. SAIN이 정하는 네 가지는 SAIN 설정에서 꺼야 여기 값이 통합니다.','When on, the choice below applies. The four relations SAIN sets still win until you turn them off in SAIN.')),{}):'';
+  const mode=card(T('방식','Mode'),choice('hostility.mode',T('적대 관계를 어떻게 정할까요?','How should relations be set?'),'',[
+     ['spt','◎',T('투숀카 기본값','Tushonka default'),T('게임이 정한 관계입니다. 빠진 칸만 채웁니다.','The game’s own relations, with missing entries filled in.')],
+     ['custom','✎',T('직접 정하기','My own'),T('기본값에서 원하는 짝만 바꿉니다.','Start from the default and change the pairs you want.')],
+     ['off','○',T('손대지 않기','Leave alone'),T('빠진 칸도 채우지 않고 서버 값 그대로 둡니다.','Keep the server’s values, gaps included.')]],{dis:handed})
+     +`<p class="muted small" style="margin-top:10px">${tr(T('다음 레이드부터 적용됩니다(서버를 다시 켤 필요 없음). 중립인 봇도 먼저 맞으면 반격합니다. 사람 플레이어를 대하는 방식은 바꾸지 않습니다.','Applies from the next raid, no server restart. Neutral bots still shoot back when hit. How bots treat human players is not changed.'))}</p>`,{icon:'⚔︎',cls:handed?'off':''});
+  if(handed)return `<div class="stack">${sainCard}${mode}</div>`;
+  if(H.mode==='off')return `<div class="stack">${sainCard}${mode}</div>`;
+  const list=`<div class="list">${HS_SIDES.map(x=>{const c=Object.keys(H.pairs||{}).filter(k=>k.startsWith(x.id+'>')).length;return `<button data-hs="side|${x.id}" class="${x.id===hsSel?'on':''}">${tr(x.name)}${edit&&c?`<span class="hs-cnt">${c}</span>`:''}</button>`;}).join('')}</div>`;
+  const others=HS_SIDES.filter(x=>x.id!==hsSel||HS_SELF.includes(hsSel));
+  const tools=edit?`<div class="hs-tools"><label class="sw"><input type="checkbox" data-hsboth="1" ${hsBoth?'checked':''}><span class="tr"></span><span>${tr(T('상대도 똑같이','Same for the other side'))}</span></label><span class="hs-all"><span class="muted small">${tr(T('모두 한 번에','All at once'))}</span><span class="seg">${[['base',T('기본','Default')],...HS_KINDS.slice(0,3)].map(([v,l])=>`<button data-hs="all|${hsSel}|${v}">${tr(l)}</button>`).join('')}</span></span></div>`:notice(T('지금 레이드에 들어가는 값입니다. 바꾸려면 위에서 "직접 정하기"를 고르십시오.','These are the values raids use now. Pick "My own" above to change them.'),'flat');
+  const err=HSMETA&&(HSMETA.error||!HSMETA.defaults)?notice(T('기본값을 불러오지 못했습니다. 정한 값은 그대로 적용됩니다. 서버 창을 확인한 뒤 새로고침하십시오.','Could not load the default values. Your own values still apply. Check the server window, then reload.'),'warn'):'';
+  const table=card(T(fmt('{s} → 상대',{s:hsName(hsSel)}),fmt('{s} → others',{s:hsName(hsSel)})),tools+err+`<div class="hs-table${edit?'':' ro'}"><div class="hs-row hs-head"><div>${tr(T('상대','Other side'))}</div><div>${tr(T('기본값','Default'))}</div>${edit?`<div>${tr(T('바꾸기','Change'))}</div>`:''}</div>${others.map(x=>hsRow(hsSel,x.id,edit)).join('')}</div>`,{right:edit?`<button class="mini-btn danger" data-hs="clear" ${n?'':'disabled'}>${fmt(tr(T('모두 기본값으로 ({n})','Reset all ({n})')),{n})}</button>`:''});
+  return `<div class="stack">${sainCard}${mode}<div class="split">${list}${table}</div></div>`;}};
+
 P.events={desc:T('SPT 시즌 이벤트(할로윈·크리스마스 등)를 켜고 끄고, 이벤트 봇 스폰을 정합니다.','Turn SPT seasonal events on/off and set event bot spawns.'),render(){
   const ev=state.events,m3=[['auto',T('날짜 따라 자동','By date')],['on',T('항상 켜기','Always on')],['off',T('끄기','Off')]];
   // #165: 담당이 SPT·SVM이면 카드 머리에 Gravity 저장값(자동·강제) 대신 누가 켜고 끄는지를 보인다 — 아래 확률 칸은 담당과 상관없이 Gravity가 씀
@@ -3241,7 +3322,7 @@ P.tiers={desc:T('플레이어 레벨에 따라 7단계로 나눈 장비 수준�
   const g=state.gear,t=g.tiers[tierSel],p='gear.tiers.'+tierSel+'.';
   const tabs=`<div class="ttabs">${g.tiers.map((x,i)=>`<button data-tier="${i}" class="${i===tierSel?'on':''}">T${i+1}<small>Lv ${x.min}–${x.max}</small></button>`).join('')}</div>`;
   let gapWarn='';for(let i=1;i<g.tiers.length;i++)if(g.tiers[i].min!==g.tiers[i-1].max+1){gapWarn=notice(fmt(tr(T('티어 {a}와 {b} 사이 레벨이 비거나 겹칩니다.','Gap/overlap between tier {a} and {b}.')),{a:i,b:i+1}),'warn');break;}
-  return `<div class="stack">${gearOff()}<div class="grid g2 tiergrid">
+  return `<div class="stack">${state.modules.gear?modBar('gear'):gearOff()}<div class="grid g2 tiergrid">
    ${(()=>{const fold=FOLD;FOLD='tiers';try{ // 12-05: 항목마다 접는 카드, 왼쪽 ①②·결과 / 오른쪽 의상·공통
      return `<div class="stack">${card(T('봇 티어','Bot tier'),gearTierModeCtl()
       +mixTable()+slider('gear.fixedTier',T('고정 티어','Fixed tier'),'',{min:1,max:7,unit:'',dis:g.tierMode!=='fixed'})+slider('gear.startTier',T('가장 낮은 티어','Lowest tier'),T('이보다 낮은 티어는 쓰지 않습니다.','Never below this tier.'),{min:1,max:7,unit:'',adv:true}),{icon:'◇'})}
@@ -4748,7 +4829,7 @@ function bagLootCtl(){const v=['empty','loot'].includes(state.gear.bagLoot)?stat
   return seg('gear.bagLoot',T('봇 가방 (모든 봇 공통)','Bot backpacks (all bots)'),T('봇이 태어날 때 가방에 전리품을 넣을지 정합니다. 자동은 ORBIT이 있으면 PMC 가방만 비웁니다. 직접 파밍하는 봇이 처음부터 찬 가방을 메고 나오면 어색하기 때문입니다. Gravity 장비를 적용한 봇에만 적용됩니다.','Whether bots spawn with loot in the backpack. Auto empties PMC backpacks when ORBIT is installed, because bots that loot for themselves should not start full. Applies to bots that use Gravity loadouts.'),[['auto',T('자동','Auto')],['empty',T('비우고 나옴','Empty')],['loot',T('전리품 넣고 나옴','With loot')]],{val:v})
    +`<p class="df-d">${tr(now)}<br>${tr(T('탄약·의료품은 그대로 챙깁니다. AppleTree 세트의 가방 속 물건도 그대로 들어갑니다.','Ammo and meds are kept. Items inside AppleTree set backpacks are kept too.'))}</p>`
    +sw('gear.pmcLootFir',T('PMC 전리품에 레이드에서 발견 표시','Found in raid mark on PMC loot'),T('PMC 가방과 주머니에서 나온 물건에 레이드에서 발견 표시를 붙입니다. 게임은 원래 스캐브 물건에만 붙이고 PMC 물건에는 붙이지 않습니다. 끄면 게임 규칙 그대로입니다. 총, 방어구, 탄창, 탄약에는 붙이지 않습니다. 다음 레이드부터 적용됩니다.','Marks items from PMC backpacks and pockets as found in raid. By default the game only marks Scav items, not PMC items. Off keeps the game rule. Weapons, armor, magazines and ammo are never marked. Applies from the next raid.'));}
-function pageOfPath(p){const h=String(p).split('.')[0];if(/^(spawn\.diff|bossDiff)/.test(String(p)))return 'difficulty';return ({spawn:'spawn',maps:'spawn',near:'spawn',bosses:'bosses',bossCommon:'bosses',specials:'specials',factions:'factions',events:'events',gear:'tiers',roles:'roles',stats:'botstats',weapons:'weapons',mods:'items',blacklist:'blacklist',client:'client',orbit:'orbit',compat:'diag',dev:'dev'})[h]||'dashboard';}
+function pageOfPath(p){const h=String(p).split('.')[0];if(/^(spawn\.diff|bossDiff)/.test(String(p)))return 'difficulty';return ({spawn:'spawn',maps:'spawn',near:'spawn',bosses:'bosses',bossCommon:'bosses',specials:'specials',factions:'factions',hostility:'hostility',events:'events',gear:'tiers',roles:'roles',stats:'botstats',weapons:'weapons',mods:'items',blacklist:'blacklist',client:'client',orbit:'orbit',compat:'diag',dev:'dev'})[h]||'dashboard';}
 // (orbit·dev는 selectPage가 PAGE_ALIAS로 합친 페이지 탭으로 바꾼다)
 function flashEl(el){if(!el)return;if(el.scrollIntoView)el.scrollIntoView({block:'center'});if(el.classList){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2000);}}
 const KIND_IC={set:'⚙︎',page:'▤',faq:'?'};
@@ -4936,6 +5017,7 @@ function apply(el,final){
 document.addEventListener('input',e=>{const el=e.target;
   if(el.dataset.itemSearch){itemQuery=el.value;itemFetchSequence++;itemResults=[];itemError='';clearTimeout(itemTimer);itemTimer=setTimeout(fetchManualItems,250);return;}
   if(el.id==='itSearch'){itQ=el.value;itMore=0;const pos=el.selectionStart;render();const n=$('#itSearch');refocus(n,pos);return;}
+  if(el.dataset.hsr){hsSlide(el.dataset.hsr,el.value,false);return;}
   if(el.id==='navSearch'){navQ=el.value;navCur=0;renderNavResults();return;}
   if(el.id==='needsQ'){needsQ=el.value;const pos=el.selectionStart;rerender();const n=$('#needsQ');refocus(n,pos);return;}
   if(el.id==='faqSearch'){faqQ=el.value;const pos=el.selectionStart;render();const n=$('#faqSearch');refocus(n,pos);return;}
@@ -4949,6 +5031,8 @@ document.addEventListener('input',e=>{const el=e.target;
   if(el.dataset.ovr)ensureOverride(el.dataset.ovr);
   if(el.dataset.p&&el.type==='range')apply(el,false);});
 document.addEventListener('change',e=>{const el=e.target;
+  if(el.dataset&&el.dataset.hsboth){hsClick('both');return;}
+  if(el.dataset&&el.dataset.hsr){hsSlide(el.dataset.hsr,el.value,true);return;}
   if(el.dataset&&el.dataset.mapchance){const [bid,mid]=el.dataset.mapchance.split('|'),bb=state.bosses[bid];if(!bb||!MAPS.some(m=>m.id===mid))return;bb.mapChance||={};const raw=String(el.value??'').trim();
     if(raw===''){delete bb.mapChance[mid];presetTouched('bosses.'+bid+'.mapChance');}else{const n=Math.round(Number(raw));if(Number.isFinite(n))writeSetting(`bosses.${bid}.mapChance.${mid}`,Math.min(100,Math.max(0,n)));}
     updateSavebar();rerender();return;}
@@ -5127,6 +5211,7 @@ document.addEventListener('click',e=>{
   if(d.map){mapSel=d.map;spawnTab=mapSel;batch=batch.filter(x=>x!==mapSel);rerender();return;}
   if(d.boss){bossSel=d.boss;if(tlPopKey.startsWith('boss|'))tlPopKey='boss|'+d.boss;rerender();return;}
   if(d.role){roleSel=d.role;rerender();return;}
+  if(d.hs){hsClick(d.hs);return;}
   if(d.fac){facSel=d.fac;if(tlPopKey.startsWith('fac|'))tlPopKey='fac|'+d.fac;rerender();return;}
   if(d.tier!=null){tierSel=+d.tier;pickTiers=null;rerender();return;}
   if(d.modtab){modTab=d.modtab;modSearch='';rerender();return;}

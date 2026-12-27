@@ -133,7 +133,7 @@ public class GravityLoader(
             logger.Warning($"{GravityInfo.Tag} {m.Id}: {L.T("SPT 원본 구역을 못 읽어 웹의 원본 배치 편집을 비활성화합니다", "could not read the SPT original zones; original-layout zone editing is disabled in the web UI")}");
         if (sptData == null) logger.Warning($"{GravityInfo.Tag} {L.T("SPT_Data 폴더를 못 찾아 다른 모드 PMC 구분·랩 (연구소) 게이트 복원을 끕니다", "SPT_Data folder not found; other-mod PMC detection and Labs gate restore are off")}");
         // 1.1.0(#67) BTR 빈도: 켠 경우 서버 시작 때도 한 번(레이드마다 다시 맞춘다).
-        Gravity.Spawn.BtrControl.Apply(GravityRuntime.Instance.BtrTable, store.Current.Btr);
+        if (store.Current.SpawnModule && !detect.SpawnLocked) Gravity.Spawn.BtrControl.Apply(GravityRuntime.Instance.BtrTable, store.Current.Btr);
         RaidStartPatch.Activity = activity;
         // 1.1.0 RUAF 검문소 반경: RUAF가 클라에 보내는 메모리 설정을 레이드 시작 때 웹 값으로(0 = RUAF 값).
         if (detect.Ruaf)
@@ -149,7 +149,19 @@ public class GravityLoader(
         PmcHostilityPatch.Donor = () => locations.GetLocation(PmcHostility.DonorMap)?.Base;
         PmcHostilityPatch.Info = DiagLog.Info(m => logger.Info(m));
         PmcHostilityPatch.Warn = DiagLog.Warn(m => logger.Warning(m));
-        new PmcHostilityPatch().Enable();
+        // 2.0.7: 같은 설정 화면을 가진 SAIN zzap이 있으면 봇끼리의 관계는 SAIN이 정한다. 원작 SAIN(5.0.0-rc4 이상)이면 사용자가 고를 때만 Gravity가 정한다.
+        HostilityOwner.Current = HostilityOwner.Detect(AppDomain.CurrentDomain.GetAssemblies());
+        PmcHostilityPatch.Plan = () => store.Current.Hostility;
+        PmcHostilityPatch.HandedOver = () => HostilityOwner.Current == HostilityOwner.Sain && !store.Current.HostilityOverSain;
+        if (HostilityOwner.Current != HostilityOwner.Zzap) new PmcHostilityPatch().Enable();
+        HostilityMeta.Defaults = () =>
+        {
+            if (services.GetService(typeof(SPTarkov.Server.Core.Services.InRaid.LocationLifecycleService)) is not { } life) return [];
+            var step = life.GetType().GetMethod("AdjustBotHostilitySettings", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            PmcHostilityPatch.Preview = true;
+            try { return FactionHostility.Defaults(catalog.All.Select(m => locations.GetLocation(m.Id)?.Base), l => step?.Invoke(life, [l]), bots); }
+            finally { PmcHostilityPatch.Preview = false; }
+        };
         new DarkLabPatch().Enable();
         GravityRuntime.Instance?.RollDarkLab(); // 서버 시작 직후 첫 목록도 설정을 따르게
 
@@ -238,7 +250,8 @@ public class GravityLoader(
                 ? L.T($"(봇 재우기 켬, 깨우는 거리 {orbit.WakeDistance:0}m)", $"(bot sleeping on, wake distance {orbit.WakeDistance:0}m)")
                 : L.T("(봇 재우기 끔)", "(bot sleeping off)"))
             : L.T("ORBIT(설정 파일 못 읽음)", "ORBIT (config not readable)"));
-        if (detect.Sain) found.Add("SAIN");
+        if (detect.Sain) found.Add(HostilityOwner.Current == HostilityOwner.Gravity || PmcHostilityPatch.HandedOver?.Invoke() == false && HostilityOwner.Current == HostilityOwner.Sain
+            ? "SAIN" : L.T("SAIN(봇끼리의 적대 관계는 SAIN이 정함)", "SAIN (decides who bots fight)"));
         if (detect.Ruaf) found.Add("RUAF");
         if (detect.Untar) found.Add("UNTAR");
         if (detect.BlackDiv) found.Add("BlackDiv");

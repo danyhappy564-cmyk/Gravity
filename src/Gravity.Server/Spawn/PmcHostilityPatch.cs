@@ -26,14 +26,7 @@ public static class PmcHostility
         foreach (var role in PmcRoles)
         {
             if (Find(list, role) is not null || Find(source, role) is not { } entry) continue;
-            list.Add(entry with
-            {
-                AlwaysEnemies = [.. entry.AlwaysEnemies ?? []], // SPT가 null 검사 없이 여기에 더한다
-                AlwaysFriends = entry.AlwaysFriends is null ? null : [.. entry.AlwaysFriends],
-                Neutral = entry.Neutral is null ? null : [.. entry.Neutral],
-                Warn = entry.Warn?.ToList(),
-                ChancedEnemies = entry.ChancedEnemies?.Select(x => x with { }).ToList(),
-            });
+            list.Add(FactionHostility.Copy(entry));
             added.Add(role);
         }
         if (added.Count > 0) target.AdditionalHostilitySettings = list;
@@ -82,6 +75,14 @@ public class PmcHostilityPatch : AbstractPatch
 {
     internal static Func<LocationBase?>? Donor;
     internal static Action<string>? Info, Warn;
+    /// <summary>2.0.7: 지금 쓸 적대 관계 설정(적대 관계 화면).</summary>
+    internal static Func<HostilityPlan>? Plan;
+    /// <summary>2.0.7: SAIN(5.0.0-rc4 이상)이 봇끼리 관계를 정하는 판이면 true — 게임 자료에서 사라진 값만 되살리고 관계는 건드리지 않는다.</summary>
+    internal static Func<bool>? HandedOver;
+    /// <summary>화면에 보여 줄 기본값을 셀 때(기록 없이, 사용자가 정한 짝 없이).</summary>
+    [ThreadStatic] internal static bool Preview;
+    private static HostilityPlan Now => Preview ? HostilityPlan.Default : Plan?.Invoke() ?? HostilityPlan.Default;
+    private static void Say(string text) { if (!Preview) Info?.Invoke(text); }
 
     protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(LocationLifecycleService), "AdjustBotHostilitySettings");
 
@@ -91,8 +92,9 @@ public class PmcHostilityPatch : AbstractPatch
         __state = null;
         try
         {
+            if (Now.Mode == HostilityPlan.Off) return;
             var added = PmcHostility.Fill(location, Donor?.Invoke());
-            if (added.Count > 0) Info?.Invoke($"{GravityInfo.Tag} {location.Id}: {L.T("SPT 맵 자료에 없는 PMC 적대 항목을 채움", "added the PMC hostility entries missing from the SPT map data")} ({string.Join(", ", added)})");
+            if (added.Count > 0) Say($"{GravityInfo.Tag} {location.Id}: {L.T("SPT 맵 자료에 없는 PMC 적대 항목을 채움", "added the PMC hostility entries missing from the SPT map data")} ({string.Join(", ", added)})");
             __state = PmcHostility.MapChances(location);
         }
         catch (Exception ex) { Warn?.Invoke($"{GravityInfo.Tag} {L.T("PMC 적대 항목을 채우지 못함", "could not add the PMC hostility entries")}: {ex.Message}"); }
@@ -103,9 +105,16 @@ public class PmcHostilityPatch : AbstractPatch
     {
         try
         {
+            var plan = Now;
+            if (plan.Mode == HostilityPlan.Off) return;
             var back = PmcHostility.RestoreMapChances(location, __state);
-            if (back.Count > 0) Info?.Invoke($"{GravityInfo.Tag} {location.Id}: {L.T("PMC가 스캐브를 적으로 볼 확률을 맵 값으로 되돌림", "restored the map's chance for PMCs to be hostile to scavs")} ({string.Join(", ", back)})");
+            if (back.Count > 0) Say($"{GravityInfo.Tag} {location.Id}: {L.T("PMC가 스캐브를 적으로 볼 확률을 맵 값으로 되돌림", "restored the map's chance for PMCs to be hostile to scavs")} ({string.Join(", ", back)})");
+            if (!Preview && HandedOver?.Invoke() == true) return;
+            var filled = FactionHostility.FillGaps(location);
+            if (filled.Count > 0) Say($"{GravityInfo.Tag} {location.Id}: {L.T("맵 자료에 안 적힌 적대 관계를 채움", "filled hostility the map data leaves out")} ({string.Join(", ", filled)})");
+            var own = Preview ? [] : FactionHostility.Apply(location, plan, () => Random.Shared.Next(100));
+            if (own.Count > 0) Say($"{GravityInfo.Tag} {location.Id}: {L.T("직접 정한 적대 관계", "your own bot relations")} ({string.Join(", ", own)})");
         }
-        catch (Exception ex) { Warn?.Invoke($"{GravityInfo.Tag} {L.T("PMC의 스캐브 적대 확률을 되돌리지 못함", "could not restore the PMC chance against scavs")}: {ex.Message}"); }
+        catch (Exception ex) { Warn?.Invoke($"{GravityInfo.Tag} {L.T("봇끼리의 적대 관계를 맞추지 못함", "could not set the relations between bots")}: {ex.Message}"); }
     }
 }

@@ -143,10 +143,14 @@ public class GravityWeb : IHttpListener
                             botBase = Gravity.Gear.GearRuntime.BotBase.ToDictionary(kv => kv.Key, kv => new { hp = new[] { kv.Value.HpMin, kv.Value.HpMax }, head = kv.Value.Head, skills = kv.Value.Skills }),
                             orbit = rt.Orbit,
                             lockReason = rt.Detect.SpawnLockReason,
+                            hostility = Gravity.Spawn.HostilityOwner.Current,
                             layout = rt.LastLayout,
                             recent = DiagLog.RecentEntries().Select(e => new { at = e.At.ToString("HH:mm:ss"), level = e.Level, text = e.Text }),
                             reports = new { dir = DiagLog.ReportsDir, last = rt.LastReportFile }
                         });
+                        return;
+                    case ("hostility", "GET"):
+                        await Send(res, 200, Gravity.Spawn.HostilityMeta.Build());
                         return;
                     case ("library", "GET"):
                         await Send(res, 200, new { library = rt.Library?.Current, loadWarning = rt.Library?.LoadWarning });

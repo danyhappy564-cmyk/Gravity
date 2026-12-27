@@ -258,6 +258,9 @@ public sealed record GravityConfig(
     public FactionSettings? Untar { get; init; }
     /// <summary>1.1.0 이번 판에서 다른 모드(변형 맵)가 맡는 보스 역할. Gravity는 이 역할 항목을 건드리지 않고 새로 넣지도 않는다.</summary>
     public IReadOnlySet<string> BossKeepRoles { get; init; } = new HashSet<string>();
+    /// <summary>2.0.7 봇끼리의 적대 관계(적대 관계 화면 hostility.*). OverSain = 원작 SAIN이 있어도 Gravity가 정한다.</summary>
+    public Gravity.Spawn.HostilityPlan Hostility { get; init; } = Gravity.Spawn.HostilityPlan.Default;
+    public bool HostilityOverSain { get; init; }
     /// <summary>1.1.0(#67) BTR 빈도(삼림·스트리트, 2.0.0 등대, 꺼짐 = SPT 그대로).</summary>
     public Gravity.Spawn.BtrSettings Btr { get; init; } = new();
     /// <summary>2.0.0 블랙아웃 랩 (연구소)(lab.dark.*): 랩 판마다 확률로 게임 블랙아웃판, 블랙아웃판 블랙 디비전·웨지 값.</summary>
@@ -546,6 +549,8 @@ public static partial class ConfigModel
                 Btr(r, "btr.lighthouse.", Gravity.Spawn.BtrSettings.LighthouseDefault)),
             DarkLab = ReadDarkLab(r),
             Scourge = ReadScourge(r, FacMaps("factions.scourge.maps")),
+            Hostility = Gravity.Spawn.HostilityPlan.Read(r.Node("hostility")),
+            HostilityOverSain = r.Bool("hostility.overSain", false),
             ClientOpts = new ClientOptions((int)r.Num("client.perFrame", 1, 1, 5),
                 r.Num("settingsVer", 0, 0, 999) >= 110 ? (int)r.Num("client.preload", 6, 0, 20) : 0, r.Bool("client.pmcAnywhere", false),
                 r.Bool("dev.markers", false), r.Bool("dev.zones", false), r.Bool("dev.overlay", false), r.Bool("dev.verbose", false))

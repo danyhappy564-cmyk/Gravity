@@ -234,6 +234,12 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
             if (EventControl.FixEventBotMapping(seasonal) is { Count: > 0 } fixedRoles)
                 logger.Info($"{GravityInfo.Tag} {L.T("스커지 봇 생성 오류 우회(SPT 이벤트 역할 표에 추가)", "Scourge bot generation fix (added to SPT event role table)")}: {string.Join(", ", fixedRoles)}");
             if (det.SpawnLocked) return Task.CompletedTask;
+            // 2.0.7: 스폰 기능을 껐으면 시즌 이벤트도 SPT·다른 모드에 맡긴다(서버를 켤 때 한 번 정하므로 바꾸면 서버를 다시 켜야 한다).
+            if (!GravityBoot.Store!.Current.SpawnModule)
+            {
+                logger.Info($"{GravityInfo.Tag} {L.T("스폰 기능이 꺼져 있어 시즌 이벤트도 건드리지 않음", "Spawn module is off, seasonal events left alone")}");
+                return Task.CompletedTask;
+            }
             // #167 담당이 누구든(스폰을 Gravity가 맡을 때): 일반 맵 감염은 쓰지 않는다
             if (GravityBoot.Store!.Current.SpawnModule && EventControl.DropMapInfection(seasonal) is > 0 and var dropped)
                 logger.Info($"{GravityInfo.Tag} {L.T($"할로윈 일반 맵 감염 끔({dropped}칸) — 좀비는 좀비 공장·좀비 랩 (연구소)에만", $"Halloween infection on normal maps off ({dropped} entries) — zombies only on the infected Factory and Labs")}");

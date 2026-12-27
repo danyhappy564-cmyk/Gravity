@@ -350,9 +350,14 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
                 Last = new LastRaid(DateTime.Now, $"{id}: {note}", null, null);
                 return false;
             }
-            if (SkipReason(cfg, id, current, abpsClient) is { } why) return Skip(id, why, gearNote);
+            if (SkipReason(cfg, id, current, abpsClient) is { } why)
+            {
+                LeaveSpawns(cfg.SpawnModule && !Detect.SpawnLocked);
+                return Skip(id, why, gearNote);
+            }
             Catalog.TryGet(id, out var info);
             if (current != null && Catalog.InfoFor(id, current) is { } curInfo) info = curInfo;
+            _playerScavChance ??= BotCfg?.ChanceAssaultScavHasPlayerScavName;
             if (BotCfg != null) BotCfg.ChanceAssaultScavHasPlayerScavName = (int)Math.Round(cfg.SpawnFor(id).Scav.PscavChance);
 
             // 복제본의 EscapeTimeLimit(분)는 SVM·스캐브 단축까지 반영된 "남은" 길이다.
@@ -573,6 +578,20 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
                     $"next infected maps: Factory {(r.Factory == true ? "infected" : "normal")} ({ev.ZFactory:0}%), Lab {(r.Lab == true ? "infected" : darkOn ? "blackout" : "normal")} ({ev.ZLab:0}%)"));
         }
         catch (Exception ex) { warn($"{GravityInfo.Tag} infected map roll: {ex.Message}"); }
+    }
+
+    /// <summary>서버를 켰을 때의 플레이어 스캐브 이름 확률(Gravity가 처음 바꾸기 전 값).</summary>
+    private int? _playerScavChance;
+
+    /// <summary>
+    /// 2.0.7: 스폰을 적용하지 않는 판에는 앞 판에서 바꿔 둔 서버 값도 원래대로 돌린다(플레이어 스캐브 이름 확률, RUAF 검문소 반경).
+    /// 스폰 기능 자체를 껐거나 잠겼으면 BTR도 SPT 값으로.
+    /// </summary>
+    private void LeaveSpawns(bool moduleOn)
+    {
+        if (BotCfg != null && _playerScavChance is { } chance) BotCfg.ChanceAssaultScavHasPlayerScavName = chance;
+        if (Detect.Ruaf) Gravity.Factions.RuafLink.ApplyRadius(0);
+        if (!moduleOn) Gravity.Spawn.BtrControl.Apply(BtrTable, new Gravity.Spawn.BtrSettings());
     }
 
     private bool Skip(string id, string why, string? gearNote = null)
