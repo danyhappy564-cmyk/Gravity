@@ -11,9 +11,11 @@ using UnityEngine;
 // IL2CPP: 게임 함수의 Task·콜백은 Il2CppSystem 형식이라 패치 인자도 그 형식이어야 Harmony가 건다(12-08 실행 시험). 몸체는 관리 Task로 본다(NativeScope.M/G).
 using GTask = Il2CppSystem.Threading.Tasks.Task;
 using GOwnerCb = Il2CppSystem.Action<EFT.BotOwner>;
+using GPoints = Il2CppSystem.Collections.Generic.List<EFT.Game.Spawning.ISpawnPoint>;
 #else
 using GTask = System.Threading.Tasks.Task;
 using GOwnerCb = System.Action<EFT.BotOwner>;
+using GPoints = System.Collections.Generic.List<EFT.Game.Spawning.ISpawnPoint>;
 #endif
 
 namespace Gravity.Client.Patches
@@ -247,6 +249,7 @@ namespace Gravity.Client.Patches
     /// BotBossSpawn.SpawnBossSupports(BotBossSpawn.cs:509) 뒤: 분대장이 활성화된 뒤 대원 생성을 시작하는 함수다. 이 Task가 끝나면
     /// 대원도 게임 집계(생성 중 또는 대기열)에 잡혔으므로 그 분대의 남은 예약을 푼다(재검토 1번). 대원 생성은 상한 검사를 하지 않으므로
     /// (withCheckMinMax:false, BotSpawner.cs:506) 그 전까지 예약으로 자리를 잡아 둬야 다른 요청이 그 자리를 쓰지 않는다.
+    /// 앞에서는 Gravity가 낸 분대의 대원을 분대장 자리에 바로 내게 한다(forceSpawn, JoinsLeader — rootdarkarchon의 PR #10).
     /// </summary>
     internal sealed class BossSupportsPatch : ModulePatch
     {
@@ -254,14 +257,58 @@ namespace Gravity.Client.Patches
             typeof(BotBossSpawn).GetMethod(nameof(BotBossSpawn.SpawnBossSupports), BindingFlags.Instance | BindingFlags.Public)!;
 
         [PatchPrefix]
-        private static bool Prefix(BossLocationSpawn wave, ref GTask __result, out bool __state)
+        private static bool Prefix(BossLocationSpawn wave, GPoints pointsToSpawn, ref bool forceSpawn, ref GTask __result, out bool __state)
         {
             __state = false;
             var c = RaidContext.Current;
             if (c == null || wave == null || !c.WatchOf.TryGetValue(wave, out var w)) return true;
-            if (w.Life.StartSupports()) { __state = true; return true; }
+            if (w.Life.StartSupports())
+            {
+                __state = true;
+                if (!forceSpawn) forceSpawn = JoinsLeader(c, wave, pointsToSpawn);
+                return true;
+            }
             __result = NativeScope.G(Task.CompletedTask);
             return false;
+        }
+
+        /// <summary>
+        /// 게임은 시작 뒤 웨이브의 대원을 forceSpawn:false로 낸다. 대원 지점은 분대장 지점의 복제라 재사용 대기(SpawnSystem.IsValidSpawn →
+        /// NextBornTime, 분대장을 고른 때부터 14초 이상)에 걸리고, 게임은 지점을 버린 채 대기열에 넣어 구역 아무 곳에 따로 낸다.
+        /// Gravity가 낸 분대(PMC·근처 보충)는 시작 분대처럼 분대장 자리에 낸다. 그 사이 사람이 분대장 지점의 사람 거리 안으로 왔으면 게임대로 둔다.
+        /// </summary>
+        private static bool JoinsLeader(RaidContext c, BossLocationSpawn wave, GPoints points)
+        {
+            try
+            {
+                if (points == null || points.Count == 0 || !c.Owns(wave)) return false;
+                // 분대장 지점을 고를 때의 사람 거리: 근처 보충은 최소 거리, PMC 분대는 완화된 PMC 거리(늦은 대원 판정과 같음).
+                double min = c.NearWaves.TryGetValue(wave, out _) ? c.S.Near.MinDist : c.S.PmcDist * 0.75;
+                double human = NearestHuman(points[0].Position);
+                if (human >= min) return true;
+                Log.Verbose($"{c.S.MapId} 분대 대원을 분대장 자리에 내지 않음(게임대로): {wave.BossType}, {wave.Time:0}초 웨이브, 사람 {human:0}m < {min:0}m");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log.ErrorOnce("JoinsLeader", ex);
+                return false;
+            }
+        }
+
+        /// <summary>pos에서 가장 가까운 사람까지 거리(사람이 없으면 double.MaxValue).</summary>
+        internal static double NearestHuman(Vector3 pos)
+        {
+            double best = double.MaxValue;
+            var gw = Comfort.Common.Singleton<GameWorld>.Instance;
+            if (gw == null) return best;
+            var alive = gw.AllAlivePlayersList;
+            for (int i = 0; i < alive.Count && i < 256; i++)
+            {
+                var p = alive[i];
+                if (p != null && !p.IsAI) best = Math.Min(best, Vector3.Distance(p.Position, pos));
+            }
+            return best;
         }
 
         [PatchPostfix]
@@ -519,17 +566,7 @@ namespace Gravity.Client.Patches
                 if (SquadRules.IsLate(late)) c.Diag["lateEscort"]++;
                 var lp = w.Leader != null ? w.Leader.GetPlayer : null;
                 bool leaderAlive = lp != null && lp.HealthController != null && lp.HealthController.IsAlive;
-                double human = double.MaxValue;
-                var gw = Comfort.Common.Singleton<GameWorld>.Instance;
-                if (gw != null)
-                {
-                    var alive = gw.AllAlivePlayersList;
-                    for (int i = 0; i < alive.Count && i < 256; i++)
-                    {
-                        var p = alive[i];
-                        if (p != null && !p.IsAI) human = Math.Min(human, Vector3.Distance(p.Position, me.Position));
-                    }
-                }
+                double human = BossSupportsPatch.NearestHuman(me.Position);
                 var verdict = SquadRules.JudgeEscort(late, leaderAlive, human, c.S.PmcDist * 0.75);
                 if (late >= SquadRules.LateJudgeSec)
                     Log.Verbose($"{c.S.MapId} PMC 대원 늦게 등장: {w.Wave.BossType}, 분대장보다 {late:0}초 늦음, 분대장 {(leaderAlive ? "생존" : "사망")}, "

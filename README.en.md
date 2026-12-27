@@ -17,9 +17,9 @@
 
 ## Changelog
 
-The full changelog (150 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-015.md`](changelog/CHANGELOG-015.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (153 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-016.md`](changelog/CHANGELOG-016.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 2.0.5
+# Gravity 2.0.6
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
@@ -71,6 +71,11 @@ A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.c
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**2.0.6:** Fixed **PMCs rarely attacking scavs**. Each map comes with a 70–100% chance for PMCs to treat scavs as enemies, but the server cleared it while building the raid, so PMCs only warned scavs and did not shoot first. The map values are now put back. **Expect more PMC and scav fights from early in the raid, and scavs thinning out sooner.** If you set a scav chance yourself in the server's `pmc.json`, that value is used. This applies to solo raids and to Fika and headless hosts.
+
+- Fixed members of **PMC squads that arrive mid-raid** sometimes spawning 50 m or more away from their leader. They now spawn together at the leader's point. (Fix contributed by rootdarkarchon)
+- With **SVM** installed, extra raid time set in SVM now shows on the settings page and the timeline. The notices for boss chance, PMC and scav replacement overlapping with SVM are back too.
 
 **2.0.5:** Fixed USEC and BEAR rarely fighting on the level 1–20 version of **Ground Zero**. The game's data for that map has no PMC hostility entries, so the chances set by the server had nowhere to go. It now gets the same entries as the level 21+ version. Expect more PMC fights on that map.
 
