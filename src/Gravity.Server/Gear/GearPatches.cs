@@ -647,7 +647,7 @@ public class GearBotPatch : AbstractPatch
             t => tpls.TryGetValue(new MongoId(t), out var ti) && ti?.Properties?.Grids is { } gs
                 ? gs.Where(g => g?.Name != null && g.Properties != null).Select(g => (g.Name!, g.Properties!.CellsH ?? 0, g.Properties.CellsV ?? 0)).ToList() : [],
             t => GearRuntime.Items.Info.GetValueOrDefault(t) is { Section: "ammo" },
-            (box, g, item) => !tpls.TryGetValue(new MongoId(box), out var bi) || bi?.Properties?.Grids?.FirstOrDefault(x => x?.Name == g) is not { } gd || GearBelts.GridAccepts(gd, new MongoId(item), tpls));
+            (box, g, item) => !tpls.TryGetValue(new MongoId(box), out var bi) || bi?.Properties?.Grids?.FirstOrDefault(x => x?.Name == g) is not { } gd || GridLimits.Accepts(gd, new MongoId(item), tpls));
         if (dropped > 0) GearRuntime.LastError = $"AppleTree '{worn.Name}': 격자 물건 {dropped}개를 못 넣음(겹침·밖·없는 격자·받지 않는 칸) / {dropped} grid item(s) did not fit";
         if (GearRuntime.LogBots && placed + dropped > 0) Gravity.Core.DiagLog.GearLine($"AppleTree grid {worn.Name}: placed {placed}, dropped {dropped}");
     }

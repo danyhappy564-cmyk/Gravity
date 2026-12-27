@@ -202,15 +202,16 @@ public class GravityLoader(
                 new Gravity.Gear.GearEquipModPatch().Enable();
                 new Gravity.Gear.GearLightPatch().Enable();
                 new Gravity.Gear.GearMagPatch().Enable();
+                // 2.0.6 칸마다 받는 물건이 다른 조끼·가방·벨트(약 칸·수류탄 칸)를 게임 규칙대로 채운다
+                Gravity.Gear.GridLimits.Templates = templates.Items;
+                new Gravity.Gear.GridAllowedPatch().Enable();
+                new Gravity.Gear.GridSkipPatch().Enable();
                 // 1.0.7 PackNStrap 벨트: 벨트 아이템이 있을 때만 건다(없으면 완장·탄창 칸은 SPT 그대로).
                 var belts = Gravity.Gear.GearBelts.All(Gravity.Gear.GearRuntime.Items).Count();
                 if (belts > 0)
                 {
                     new Gravity.Gear.GearBeltEquipPatch().Enable();
                     new Gravity.Gear.GearBeltSlotsPatch().Enable();
-                    Gravity.Gear.GearBelts.Templates = templates.Items;
-                    new Gravity.Gear.GearBeltAllowedPatch().Enable();
-                    new Gravity.Gear.GearBeltGridPatch().Enable();
                     var bs = store.Current.Gear;
                     int locked = bs is { Module: true, Belts: { On: true, Unlootable: true } }
                         ? Gravity.Gear.GearBelts.MarkUnlootable(templates.Items, Gravity.Gear.GearRuntime.Items) : 0;

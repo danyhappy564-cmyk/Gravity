@@ -71,7 +71,10 @@ public static class AppleTreeApi
             {
                 var allow = b?["allowClash"] is JsonValue acv && acv.TryGetValue<bool>(out var acb) && acb;
                 var c = LoadoutCheck.Check(b?["set"], S(b?["role"]) ?? "usec", (int)Num(b?["tier"], 6), allow);
-                return Ok(new { ok = c.Problems.Count == 0, problems = c.Problems, notes = c.Notes });
+                // 2.0.6 칸 제한: 그 칸이 받지 않는 물건은 grid:<장비 칸>:<물건 _id>:<tpl>로 알린다(봇에게 입힐 때 빠짐)
+                var misplaced = TemplatesSource?.Invoke() is { } mt && LoadoutConfig.ParseOne(b?["set"]) is { } ms
+                    ? mt.Misplaced(ms).Select(m => $"grid:{m.Slot}:{m.Id}:{m.Tpl}") : [];
+                return Ok(new { ok = c.Problems.Count == 0, problems = c.Problems, notes = c.Notes.Concat(misplaced).ToList() });
             }
             case ("clash", "POST"):
             {
@@ -143,7 +146,7 @@ public static class AppleTreeApi
                 var tpl = req.Query.GetValueOrDefault("tpl") ?? "";
                 if (ti.Get(tpl) is not { } n) return NotFound("아이템을 찾지 못했습니다 / Item not found");
                 // layout: 게임 화면의 격자 배치(계획 Task 5, 클라가 읽어 보냄) — 아직 없으면 null → 탭이 격자를 차례로 나열
-                return Ok(new { ok = true, grids = n.Grids.Select(g => new { name = g.Name, h = g.H, v = g.V }), layout = LayoutSource?.Invoke(tpl) });
+                return Ok(new { ok = true, grids = n.Grids.Select(g => new { name = g.Name, h = g.H, v = g.V, only = Only(ti, g) }), layout = LayoutSource?.Invoke(tpl) });
             }
             case ("briefs", "POST"):
             {
@@ -171,7 +174,8 @@ public static class AppleTreeApi
                 var tpl = req.Query.GetValueOrDefault("tpl") ?? "";
                 var grid = req.Query.GetValueOrDefault("grid") ?? "";
                 if (ti.GridItems(tpl, grid) is not { } ids) return NotFound("격자를 찾지 못했습니다 / Grid not found");
-                return Ok(new { ok = true, items = Briefs(ids) });
+                var limited = ti.Get(tpl)!.Grids.First(g => g.Name == grid);
+                return Ok(new { ok = true, items = Briefs(ids), big = ti.OnlyTypes(limited).Length > 0 ? ti.TooBig(limited) : [] });
             }
             case ("clothes", "GET"):
             {
@@ -259,6 +263,35 @@ public static class AppleTreeApi
     }
 
     /// <summary>팝업 카드에 쓸 짧은 정보 묶음(id → {ko,en,w,h,price,source}). 정보를 못 구한 id는 뺀다(탭이 "아이템 …id"로 보임).</summary>
+    /// <summary>자주 나오는 분류는 관리 페이지와 같은 쉬운 말로, 게임 언어 자료에 이름이 없는 분류는 여기서. 나머지는 게임이 붙인 이름.</summary>
+    private static readonly Dictionary<string, (string Ko, string En)> TypeNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["543be6564bdc2df4348b4568"] = ("수류탄", "Grenades"), ["5448f39d4bdc2d0a728b4568"] = ("구급상자", "Medkits"),
+        ["5448f3ac4bdc2dce718b4569"] = ("붕대·부목·지혈대", "Bandages & splints"), ["5448f3a64bdc2d60728b456a"] = ("주사기", "Stims"),
+        ["5448f3a14bdc2d27728b4569"] = ("진통제·알약", "Painkillers & pills"), ["543be6674bdc2df1348b4569"] = ("음식·음료", "Food & drink"),
+        ["5c99f98d86f7745c314214b3"] = ("열쇠", "Mechanical key"), ["5c164d2286f774194c5e69fa"] = ("키카드", "Keycard"),
+        ["644120aa86ffbe10ee032b6f"] = ("방탄판", "Armor plate"), ["6ae86bbbcaa9da06590fca6d"] = ("방탄판", "Armor plate"),
+        ["67446d4f04141c10630604e7"] = ("로켓 발사기", "Rocket launcher"), ["677ae5df4be46b83620bf055"] = ("로켓", "Rocket"),
+        ["617f1ef5e8b54b0998387733"] = ("리볼버", "Revolver"), ["610720f290b75a49ff2e5e25"] = ("리볼버 탄창", "Cylinder magazine"),
+        ["5f4fbaaca5573a5ac31db429"] = ("나침반", "Compass"), ["66abb0743f4d8b145b1612c1"] = ("멀티툴", "Multitool"),
+        ["61605ddea09d851a0a0c1bbc"] = ("거리 측정기", "Rangefinder"), ["616eb7aea207f41933308f46"] = ("수리 키트", "Repair kit"),
+        ["5d650c3e815116009f6201d2"] = ("연료", "Fuel"), ["6759673c76e93d8eb20b2080"] = ("전단지", "Flyer"),
+        ["6aa06bf4e9b836a3a30e7616"] = ("비밀 탈출구 물건", "Secret exit item"), ["6a96adbd3d3dd4f0d102a724"] = ("퀘스트 아이템", "Quest item"),
+        ["6aa0113024680d57d406b661"] = ("인식표", "Dogtag"),
+    };
+
+    /// <summary>격자가 정해진 종류만 받으면 그 이름(분류 넷까지, 낱개 아이템은 셋 이상이면 하나만)과 남은 수. 아무거나 받으면 null.</summary>
+    private static object? Only(TemplateInfo ti, TplGrid g)
+    {
+        var ids = ti.OnlyTypes(g);
+        if (ids.Length == 0) return null;
+        var kinds = ids.Count(id => ti.Get(id)!.IsNode); var single = ids.Length - kinds;
+        var shown = ids.Take(Math.Min(kinds, 4)).Concat(kinds > 4 ? [] : ids.Skip(kinds).Take(single <= 2 ? single : kinds == 0 ? 3 : 1)).ToArray();
+        var names = shown.Select(id => TypeNames.TryGetValue(id, out var n) ? n : BriefSource?.Invoke(id) is { } b ? (b.Ko, b.En) : (id, id))
+            .Distinct().Select(n => new { ko = n.Item1, en = n.Item2 }).ToArray();
+        return new { names, more = ids.Length - shown.Length };
+    }
+
     private static Dictionary<string, object> Briefs(IEnumerable<string> ids)
     {
         var d = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);

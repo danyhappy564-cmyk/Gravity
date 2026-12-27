@@ -1178,3 +1178,12 @@ img.at-ph{filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 0 4px 
 .at .at-bagm{margin-top:4px}
 @media (max-width:1180px){.pv-body{display:flex;flex-direction:column;overflow:auto}.pv-c{flex:none;overflow:visible}.pv-g3{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-dlg.big .pv-gun{grid-template-columns:1fr}}
 @media (max-width:760px){.pv-av,.pv-g3,.pv-dlg.big .pv-fg.three,.pv-dlg.big .pv-fg.two{grid-template-columns:minmax(0,1fr)}.pv-row{grid-template-columns:76px minmax(0,1fr)}.pv-cpt{grid-template-columns:repeat(3,1fr)}.pv-mx{grid-template-columns:92px repeat(7,minmax(0,1fr))}}
+/* 2.0.6 칸 제한: 종류마다 색 하나(격자 테두리 = 아래 설명 줄), 고른 물건이 못 들어가는 칸은 흐리게 */
+.at-grid.lim{border-color:var(--lim);background:color-mix(in srgb,var(--lim) 12%,#0a0e14)}
+.at .lim1{--lim:#6fb7a8}.at .lim2{--lim:#d0a24e}.at .lim3{--lim:#8f9fd8}.at .lim4{--lim:#c98aa8}
+.at-grid.no{opacity:.32}
+.at-glims{display:flex;flex-wrap:wrap;gap:4px 14px;list-style:none;margin:8px 16px 0;padding:0;font-size:12px;color:var(--text)}
+.at-glims li{display:flex;align-items:center;gap:6px}
+.at-glims i{flex:none;width:10px;height:10px;border-radius:2px;background:var(--lim)}
+.at-gi.wrong{border-color:var(--red);background:#3a1a20}
+.at .at-pop-only{margin:0;padding:8px 16px;border-bottom:1px solid var(--line);color:var(--amber);font-size:13px}

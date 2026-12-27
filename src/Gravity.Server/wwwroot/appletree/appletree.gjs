@@ -283,7 +283,9 @@
     const c = ui.checks[id]; if (!c) return '';
     if (c.problems.includes('notready')) return '';
     if (c.problems.length) return `<span class="at-chip warn">${esc(fmt(tr(T('문제 {n}', '{n} issue(s)')), { n: c.problems.length }))}</span>`;
-    if (c.notes.length) return `<span class="at-chip">${esc(fmt(tr(T('빠지는 부품 {n}', '{n} part(s) dropped')), { n: c.notes.length }))}</span>`;
+    const wrong = c.notes.filter(n => n.startsWith('grid:')).length, parts = c.notes.length - wrong;
+    if (wrong) return `<span class="at-chip warn">${esc(fmt(tr(T('못 들어가는 물건 {n}', '{n} item(s) not allowed')), { n: wrong }))}</span>`;
+    if (parts) return `<span class="at-chip">${esc(fmt(tr(T('빠지는 부품 {n}', '{n} part(s) dropped')), { n: parts }))}</span>`;
     return `<span class="at-chip ok">${esc(tr(T('검사 통과', 'Checked')))}</span>`;
   }
 
@@ -622,7 +624,10 @@
     const c = ui.checks[s.id];
     const probs = c && c.problems.length && !c.problems.includes('notready') ? `<div class="at-note warn at-fixnote at-probs"><ul>${c.problems.map(probRow).join('')}</ul><div class="at-probs-a">${btn('fixask', esc(tr(T('자동으로 고치기', 'Fix automatically'))), 'primary')}</div></div>` : '';
     const blx = Array.isArray(s.allowBlocked) && s.allowBlocked.length ? `<div class="at-note at-blnote">${esc(tr(T('블랙리스트 예외(이 세트만)', 'Blacklist exceptions (this set only)')))}: ${s.allowBlocked.map(t => `<span class="at-blx">${esc(bname(t))} ${btn('blx|' + t, esc(tr(T('예외 풀기', 'Remove exception'))), 'link')}</span>`).join('')}</div>` : '';
-    const notes = c && c.notes.length ? `<div class="at-note">${esc(tr(T('봇에게 입힐 때 빠지는 부품', 'Parts left out when a bot wears it')))}: ${c.notes.map(n => esc(name(n.replace(/^dropped:/, '')))).join(', ')}</div>` : '';
+    const parts = c ? c.notes.filter(n => !n.startsWith('grid:')) : [], wrong = c ? c.notes.filter(n => n.startsWith('grid:')).map(n => n.split(':')) : [];
+    const slotName = k => tr((SLOTS.find(x => x[0] === k) || [k, T(k, k)])[1]);
+    const notes = (parts.length ? `<div class="at-note">${esc(tr(T('봇에게 입힐 때 빠지는 부품', 'Parts left out when a bot wears it')))}: ${parts.map(n => esc(name(n.replace(/^dropped:/, '')))).join(', ')}</div>` : '')
+      + (wrong.length ? `<div class="at-note">${esc(tr(T('그 칸이 받지 않는 물건이라 봇에게 입힐 때 빠집니다', 'Left out because that grid does not take them')))}: ${wrong.map(w => esc(`${bname(w[3])} (${slotName(w[1])})`)).join(', ')}</div>` : '');
     return `<section class="at-panel at-board">${head}<div class="at-slots">${slotSecs(s)}</div>${probs}${blx}${notes}${summary(s)}</section>`;
   }
 
@@ -1026,12 +1031,16 @@
         ${ui.pk.noMeta ? '' : `<span class="at-card-m">${tierOf(x) ? `<em class="t${tierOf(x)}">T${tierOf(x)}</em>` : ''}${+x.armorClass > 0 ? `<em>${esc(tr(T('등급', 'Class')))} ${+x.armorClass}</em>` : ''}<span class="at-num">₽${won(x.price)}</span></span>`}
         ${why ? `<span class="at-card-x">${esc(clashText(why))}</span>` : ui.pk.noMeta ? (x.tier ? `<span class="at-card-m"><em class="t${+x.tier}">T${+x.tier}</em></span>` : '') : `<span class="at-card-s">${esc(x.mod ? x.source || 'mod' : tr(T('바닐라', 'Vanilla')))}</span>`}${bl ? `<span class="at-card-bl">${esc(tr(allowBl.has(x.id) ? T('블랙리스트 · 이 세트 예외', 'Blacklisted · allowed here') : T('블랙리스트', 'Blacklisted')))}</span>` : ''}</button>
         ${ui.pk.noMeta ? '' : `<button class="at-fav" data-at="pkfav|${esc(x.id)}" aria-pressed="${fav.has(x.id)}" aria-label="${esc(tr(T('즐겨찾기', 'Favorite')))}">${STAR}</button>`}</li>`; }).join('');
+    const q0 = f.q.trim().toLowerCase(), inBase = ui.pk.only && q0 ? new Set(base.map(x => x.id)) : null;
+    const refused = inBase ? (ui.cat || []).filter(x => x && x.id && !inBase.has(x.id) && ((x.ko || '').toLowerCase().includes(q0) || (x.en || '').toLowerCase().includes(q0))).slice(0, 12)
+      .map(x => { const w = ui.pk.refuse(x.id) || ui.pk.only; return `<li><button class="at-card off" disabled title="${esc(w)}">${cardPhoto(x.id, 'card')}<b>${esc(tr(T(x.ko || x.en || x.id, x.en || x.ko || x.id)))}</b><span class="at-card-x">${esc(w === ui.pk.only ? tr(T('이 칸에 못 넣음', 'Not allowed here')) : w)}</span></button></li>`; }).join('') : '';
     return `<div class="at-pop" role="dialog" aria-modal="true" aria-label="${esc(ui.pk.title)}"><div class="at-pop-back" data-at="pkclose"></div>
       <div class="at-pop-box"><header><b>${esc(ui.pk.title)}</b><input type="search" value="${esc(f.q)}" placeholder="${esc(tr(T('이름으로 찾기', 'Search by name')))}" data-at-in="pkf|q" aria-label="${esc(tr(T('이름으로 찾기', 'Search by name')))}">
         <span class="at-muted at-num">${esc(fmt(tr(T('{n}개', '{n} items')), { n: list.length }))}</span><span class="at-sp"></span>${btn('pkclose', esc(tr(T('닫기', 'Close'))))}</header>
+      ${ui.pk.only ? `<p class="at-pop-only">${esc(ui.pk.only)}</p>` : ''}
       ${ui.pk.noMeta && ui.pk.tiers ? `<div class="at-pop-tbar"><span class="at-muted">${esc(tr(T('티어', 'Tier')))}</span><div class="at-seg">${[1, 2, 3, 4, 5, 6, 7].map(t => `<button data-at="pkf|tier|${t}" aria-pressed="${f.tier === t}">T${t}</button>`).join('')}</div><span class="at-muted">${esc(tr(T('Gravity 옷 레벨 티어 기준', 'By Gravity outfit level tiers')))}</span></div>` : ''}
       ${ui.pk.noMeta && ui.pk.sides ? `<div class="at-pop-tbar"><span class="at-muted">${esc(tr(T('진영', 'Side')))}</span><div class="at-seg">${CLOTH_SIDES.map(([k2, l]) => `<button data-at="pkf|side|${k2}" aria-pressed="${f.side === k2}">${esc(tr(l))}</button>`).join('')}</div></div>` : ''}
-      <div class="at-pop-body${ui.pk.noMeta ? ' one' : ''}">${ui.pk.noMeta ? '' : side}<div class="at-pop-main">${cards ? `<ul class="at-cards">${cards}</ul>` : `<p class="at-empty">${esc(tr(T('맞는 아이템이 없습니다 — 거르기를 줄여 보세요', 'No matching items — loosen the filters')))}</p>`}
+      <div class="at-pop-body${ui.pk.noMeta ? ' one' : ''}">${ui.pk.noMeta ? '' : side}<div class="at-pop-main">${cards || refused ? `<ul class="at-cards">${cards}${refused}</ul>` : `<p class="at-empty">${esc(tr(T('맞는 아이템이 없습니다 — 거르기를 줄여 보세요', 'No matching items — loosen the filters')))}</p>`}
         ${list.length > shown.length ? `<div class="at-more">${btn('pkmore', esc(fmt(tr(T('더 보기 ({n}개 남음)', 'Show more ({n} left)')), { n: list.length - shown.length })))}</div>` : ''}</div></div></div></div>`;
   }
   // 팝업 키보드: / = 찾기 칸, 화살표 = 카드 사이 이동(찾기 칸에서 ↓ = 첫 카드), Enter = 고르기(버튼 기본 동작)
@@ -1107,9 +1116,9 @@
     const allow = {}; for (const t of new Set(inside.map(x => x._tpl))) allow[t] = await gridsForItem(tpl, t);
     await wait(() => inside.every(x => ui.briefs[x._tpl]), 20);
     v = find(); const gi = ui.gridInfo[tpl]; if (!v || !gi || !Array.isArray(gi.grids)) return;
-    const root = v.items[0]; let miss = 0;
+    const root = v.items[0]; let miss = 0, kind = 0;
     for (const it of inside) {
-      const ok = allow[it._tpl] || []; let at = null, g0 = null;
+      const ok = allow[it._tpl] || []; if (!ok.length) { kind++; continue; } let at = null, g0 = null;
       const same = gi.grids.find(g => g.name === it.slotId && ok.includes(g.name));
       if (same) { const r = rotOf(it.location), [w, h] = dimsOf(it._tpl, r), x = +it.location.x || 0, y = +it.location.y || 0; if (fits(v.items, root, same, x, y, w, h, null)) { at = { x, y, r }; g0 = same; } }
       if (!at) for (const g of gi.grids) { if (!ok.includes(g.name)) continue; const p = findSpot(v.items, root, g, it._tpl); if (p) { at = p; g0 = g; break; } }
@@ -1119,7 +1128,9 @@
       for (const x of oldItems) if (x !== it && !rest.includes(x)) v.items.push(Object.assign({}, x));
     }
     done(setId);
-    if (miss) H.toast(fmt(tr(T('새 칸에 자리가 모자라 안에 든 물건 {n}개를 뺐습니다', '{n} item(s) did not fit in the new container and were removed')), { n: miss }));
+    const why = [miss && fmt(tr(T('새 칸에 자리가 모자라 안에 든 물건 {n}개를 뺐습니다', '{n} item(s) did not fit in the new container and were removed')), { n: miss }),
+      kind && fmt(tr(T('새 칸이 받지 않는 종류라 {n}개를 뺐습니다', '{n} item(s) were removed because the new container does not take them')), { n: kind })].filter(Boolean);
+    if (why.length) H.toast(why.join(' · '));
   }
 
   /* ---------- 게임 기본 프리셋(완성형) ---------- */
@@ -1354,9 +1365,20 @@
     const key = tpl + '|' + g; if (ui.gridItems[key]) return;
     ui.gridItems[key] = { loading: true, ids: [] };
     let r = null; try { r = await apiQuiet('griditems?tpl=' + encodeURIComponent(tpl) + '&grid=' + encodeURIComponent(g)); } catch (_) { }
-    const its = r && !r.error && r.items && typeof r.items === 'object' ? r.items : {};
-    Object.assign(ui.briefs, its); ui.gridItems[key] = { ids: Object.keys(its) };
+    const ok = !!(r && !r.error && r.items && typeof r.items === 'object'), its = ok ? r.items : {}, ids = Object.keys(its);
+    Object.assign(ui.briefs, its); ui.gridItems[key] = { ids, set: new Set(ids), big: new Set(ok && Array.isArray(r.big) ? r.big : []), failed: !ok };
     H.rerender();
+  }
+  // 칸마다 받는 종류(서버가 아이템 자료에서 읽어 준다: grids의 only = {names:[{ko,en}], more}). 아무거나 받는 칸은 null.
+  const onlyOf = g => (g && g.only && Array.isArray(g.only.names) && g.only.names.length ? g.only : null);
+  const onlyNames = o => o.names.map(n => tr(T(n.ko || n.en, n.en || n.ko))).join(', ') + (+o.more > 0 ? ' ' + fmt(tr(T('외 {n}종', 'and {n} more')), { n: +o.more }) : '');
+  const onlyText = o => fmt(tr(T('이 칸에는 {w}만 들어갑니다', 'Only {w} can go in this grid')), { w: onlyNames(o) });
+  // 그 칸에 못 넣는 까닭. 넣을 수 있으면(또는 목록을 못 받아 모르면) null — 모를 때는 서버가 봇에게 입힐 때 거른다.
+  function whyNot(rootTpl, g, tpl) {
+    const gl = ui.gridItems[rootTpl + '|' + g.name]; if (!gl || gl.loading || gl.failed || gl.set.has(tpl)) return null;
+    const [w, h] = dimsOf(tpl, 0), o = onlyOf(g);
+    if (gl.big.has(tpl) || (!o && !((w <= +g.h && h <= +g.v) || (h <= +g.h && w <= +g.v)))) return tr(T('이 칸보다 큰 물건입니다', 'It is bigger than this grid'));
+    return o ? onlyText(o) : tr(T('이 칸에서 막아 둔 종류입니다', 'This grid does not take that kind of item'));
   }
   const rotOf = loc => loc && (loc.r === 1 || loc.r === '1' || String(loc.r).toLowerCase() === 'vertical') ? 1 : 0;
   // 물건 크기(칸): 서버 짧은 정보. 모르면 1×1. 눕히면 가로·세로 바뀜.
@@ -1390,27 +1412,34 @@
     if (!root) return '';
     if (!gi) { loadGrids(root._tpl); return ''; }
     if (!gi.grids.length) return '';
-    const lay = layoutOf(gi);
+    const lay = layoutOf(gi), picked = ui.gsel && items.find(x => x._id === ui.gsel);
+    // 받지 않는 칸에 든 물건(전에 저장한 세트·모드가 칸 제한을 바꾼 경우): 서버 검사 결과로 빨갛게
+    const wrong = new Set(((ui.checks[ui.sel] || {}).notes || []).filter(n => n.startsWith('grid:')).map(n => n.split(':')[2]));
+    const lims = []; // 제한 종류마다 색 하나 — 아래 설명 줄과 같은 색
     const boxes = gi.grids.map(g => {
+      const only = onlyOf(g), ow = only && onlyNames(only); let li = 0;
+      if (only) { let l = lims.find(x => x.w === ow); if (!l) lims.push(l = { w: ow, n: 0 }); l.n++; li = lims.indexOf(l) % 4 + 1; }
+      const no = picked && whyNot(root._tpl, g, picked._tpl);
       if (!ui.gridItems[root._tpl + '|' + g.name]) loadGridItems(root._tpl, g.name);
       let cells = '';
       for (let y = 0; y < +g.v; y++) for (let x = 0; x < +g.h; x++) cells += `<button class="at-gc" data-at="gcell|${esc(g.name)}|${x}|${y}" aria-label="${esc(fmt(tr(T('칸 {x},{y}', 'Cell {x},{y}')), { x: x + 1, y: y + 1 }))}"></button>`;
       const placed = items.filter(it => it.parentId === root._id && it.slotId === g.name && it.location).map(it => {
         const r = rotOf(it.location), [w, h] = dimsOf(it._tpl, r), x = +it.location.x || 0, y = +it.location.y || 0;
-        return `<button class="at-gi${ui.gsel === it._id ? ' sel' : ''}" data-at="gsel|${esc(it._id)}" draggable="true"${fxAttr('gi:' + it._id)} style="left:calc(${x} * var(--gc));top:calc(${y} * var(--gc));width:calc(${w} * var(--gc));height:calc(${h} * var(--gc))" title="${esc(bname(it._tpl))}">${photo(items.filter(c => c._id === it._id || c.parentId === it._id).map(c => c._id === it._id ? { _id: 'r', _tpl: c._tpl } : c), 'grid')}<span>${esc(bname(it._tpl))}</span></button>`;
+        return `<button class="at-gi${ui.gsel === it._id ? ' sel' : ''}${wrong.has(it._id) ? ' wrong' : ''}" data-at="gsel|${esc(it._id)}" draggable="true"${fxAttr('gi:' + it._id)} style="left:calc(${x} * var(--gc));top:calc(${y} * var(--gc));width:calc(${w} * var(--gc));height:calc(${h} * var(--gc))" title="${esc(bname(it._tpl))}">${photo(items.filter(c => c._id === it._id || c.parentId === it._id).map(c => c._id === it._id ? { _id: 'r', _tpl: c._tpl } : c), 'grid')}<span>${esc(bname(it._tpl))}</span></button>`;
       }).join('');
-      const label = esc(fmt(tr(T('칸 {n} · {w}×{h}', 'Grid {n} · {w}×{h}')), { n: g.name, w: g.h, h: g.v }));
-      const grid = `<div class="at-grid" style="grid-template-columns:repeat(${+g.h}, var(--gc));grid-template-rows:repeat(${+g.v}, var(--gc))">${cells}${placed}</div>`;
+      const label = esc(fmt(tr(T('칸 {n} · {w}×{h}', 'Grid {n} · {w}×{h}')), { n: g.name, w: g.h, h: g.v })), tip = only ? `${label} — ${esc(onlyText(only))}` : label;
+      const grid = `<div class="at-grid${li ? ' lim lim' + li : ''}${no ? ' no' : ''}" style="grid-template-columns:repeat(${+g.h}, var(--gc));grid-template-rows:repeat(${+g.v}, var(--gc))">${cells}${placed}</div>`;
       const at = lay && lay[g.name];
       // 게임 화면 배치가 있으면 그 자리에(이름은 마우스를 올리면), 없으면 차례로 나열
-      return at ? `<div class="at-gbox at-gpos" title="${label}" style="left:calc(${at.x} * var(--gc));top:calc(${at.y} * var(--gc))">${grid}</div>`
-        : `<div class="at-gbox"><span class="at-muted">${label}</span>${grid}</div>`;
+      return at ? `<div class="at-gbox at-gpos" title="${tip}" style="left:calc(${at.x} * var(--gc));top:calc(${at.y} * var(--gc))">${grid}</div>`
+        : `<div class="at-gbox" title="${tip}"><span class="at-muted">${label}</span>${grid}</div>`;
     }).join('');
-    const sel = ui.gsel && items.find(x => x._id === ui.gsel);
+    const sel = picked;
+    const limits = lims.length ? `<ul class="at-glims" aria-label="${esc(tr(T('칸 제한', 'Grid limits')))}">${lims.map((l, i) => `<li><i class="lim${i % 4 + 1}" aria-hidden="true"></i>${esc(fmt(tr(l.n > 1 ? T('{w}만 · {n}곳', '{w} only · {n}') : T('{w}만', '{w} only')), { w: l.w, n: l.n }))}</li>`).join('')}</ul>` : '';
     const tools = sel ? `<div class="at-gtools"><b>${esc(bname(sel._tpl))}</b>${btn('grot', esc(tr(T('돌리기 (R)', 'Rotate (R)'))))}${btn('gdel', esc(tr(T('지우기', 'Remove'))))}${btn('gsel|' + sel._id, esc(tr(T('고르기 풀기', 'Deselect'))), 'link')}<span class="at-muted">${esc(tr(T('빈칸을 누르면 그리로 옮깁니다', 'Click an empty cell to move it there')))}</span></div>`
       : `<p class="at-hint">${esc(tr(T('빈칸을 누르면 거기에 넣을 물건을 고릅니다. 물건을 누르면 돌리기·옮기기·지우기.', 'Click an empty cell to put an item there. Click an item to rotate, move or remove it.')))}</p>`;
     return `<div class="at-sub-h at-gh">${esc(tr(T('안에 든 것 (봇에게 이 자리 그대로)', 'Inside (bots get these exact spots)')))}${btn('gbig', esc(tr(gBig() ? T('칸 작게 보기', 'Smaller cells') : T('칸 크게 보기', 'Bigger cells'))), 'link', ` aria-pressed="${gBig()}"`)}</div>
-      ${lay ? `<div class="at-gscroll"><div class="at-grids${gBig() ? ' big' : ''} at-glay" style="width:calc(${lay._w} * var(--gc) + 2px);height:calc(${lay._h} * var(--gc) + 2px)">${boxes}</div></div><p class="at-hint">${esc(tr(T('게임 인벤토리와 같은 배치입니다.', 'Same layout as the in-game inventory.')))}</p>` : `<div class="at-grids${gBig() ? ' big' : ''}">${boxes}</div>`}${tools}${ui.undo.length ? `<div class="at-pickbar">${btn('gundo', esc(tr(T('되돌리기 (Ctrl+Z)', 'Undo (Ctrl+Z)'))), 'link')}</div>` : ''}`;
+      ${lay ? `<div class="at-gscroll"><div class="at-grids${gBig() ? ' big' : ''} at-glay" style="width:calc(${lay._w} * var(--gc) + 2px);height:calc(${lay._h} * var(--gc) + 2px)">${boxes}</div></div><p class="at-hint">${esc(tr(T('게임 인벤토리와 같은 배치입니다.', 'Same layout as the in-game inventory.')))}</p>` : `<div class="at-grids${gBig() ? ' big' : ''}">${boxes}</div>`}${limits}${tools}${ui.undo.length ? `<div class="at-pickbar">${btn('gundo', esc(tr(T('되돌리기 (Ctrl+Z)', 'Undo (Ctrl+Z)'))), 'link')}</div>` : ''}`;
   }
   function gridAct(a, x, y, z) {
     const s = curEdit(), v = slotVal(s, ui.slot);
@@ -1433,8 +1462,10 @@
     if (a === 'gcell') {
       const g = gi.grids.find(t => t.name === x), cx = +y, cy = +z; if (!g) return;
       if (sel) {
-        const r = rotOf(sel.location), [w, h] = dimsOf(sel._tpl, r), key = root._tpl + '|' + g.name, ok = ui.gridItems[key] && ui.gridItems[key].ids;
-        if (ok && ok.length && !ok.includes(sel._tpl)) return H.toast(tr(T('그 칸에는 넣을 수 없는 물건입니다', 'That item is not allowed in this grid')));
+        const r = rotOf(sel.location), [w, h] = dimsOf(sel._tpl, r), gl0 = ui.gridItems[root._tpl + '|' + g.name];
+        if (!gl0 || gl0.loading) { loadGridItems(root._tpl, g.name); return H.toast(tr(T('목록을 불러오는 중입니다', 'Loading the list…'))); }
+        const no = whyNot(root._tpl, g, sel._tpl);
+        if (no) return H.toast(fmt(tr(T('{i} — 넣지 못했습니다. {w}', '{i} — not placed. {w}')), { i: bname(sel._tpl), w: no }));
         const sp = nearSpot(v.items, root, g, sel._tpl, cx, cy, r, sel._id);
         if (!sp) return H.toast(tr(T('이 칸 묶음에는 들어갈 빈자리가 없습니다', 'No free space for it in this grid')));
         if (sel.slotId === g.name) fx('gi:' + sel._id, 'move', { dx: (+sel.location.x || 0) - sp.x, dy: (+sel.location.y || 0) - sp.y, w: dimsOf(sel._tpl, sp.r)[0] });
@@ -1446,6 +1477,7 @@
       const setId = s.id, slot = ui.slot;
       const ws = WEAPON_SLOTS_FOR_COMPAT.map(wk => slotVal(s, wk)).filter(wv => modeOf(wv) === 'fixed').map(wv => wv.items[0]._tpl);
       openPicker({ title: `${bname(root._tpl)} · ${fmt(tr(T('칸 {n}', 'Grid {n}')), { n: g.name })} (${cx + 1},${cy + 1})`, list: entriesFor(gl.ids), compatFor: ws,
+        only: onlyOf(g) ? onlyText(onlyOf(g)) : '', refuse: id => whyNot(root._tpl, g, id),
         onPick: id => {
           const se = edit().sets.find(t => t && t.id === setId), ve = slotVal(se, slot); if (!ve || !Array.isArray(ve.items)) return H.rerender();
           const sp = nearSpot(ve.items, ve.items[0], g, id, cx, cy, 0, null);
@@ -1460,7 +1492,7 @@
   // contents.magRows[무기 칸] = [{mag, n, ammo}]. 고치면 그 무기 줄이 만든 격자 물건(mr = 무기 칸 표시)만 지우고
   // 조끼 → 벨트(완장 칸) → 주머니 → 가방의 첫 빈자리에 다시 넣는다(격자 필터는 서버 gridsfor). 탄은 탄창 용량만큼.
   const MR_HOLDERS = ['TacticalVest', 'ArmBand', 'Pockets', 'Backpack'];
-  ui.mrMiss = {}; ui.gridsFor = {};
+  ui.mrMiss = {}; ui.mrNone = {}; ui.gridsFor = {};
   const wait = async (ok, n = 40) => { for (let i = 0; i < n && !ok(); i++) await new Promise(r => setTimeout(r, 50)); };
   async function gridsForItem(tpl, item) {
     const key = tpl + '|' + item; if (ui.gridsFor[key]) return ui.gridsFor[key];
@@ -1496,8 +1528,9 @@
     for (const h of holders) for (const row of rows) if (row.mag) allow[h.tpl + '|' + row.mag] = await gridsForItem(h.tpl, row.mag);
     s = find(); if (!s) return;
     for (const h of holders) { const v = slotVal(s, h.hk); if (v && Array.isArray(v.items)) v.items = v.items.filter(it => it.mr !== k); }
-    let miss = 0;
+    let miss = 0, none = 0;
     for (const row of rows) {
+      if (row.mag && holders.length && !holders.some(h => (allow[h.tpl + '|' + row.mag] || []).length)) { none += Math.max(0, +row.n || 0); continue; } // 탄창을 받는 칸이 아예 없음
       const cap = Math.max(0, Math.min(1000, +((ui.briefs[row.mag] || {}).cap) || 0));
       for (let i = 0; i < (+row.n || 0); i++) {
         let put = false;
@@ -1517,17 +1550,17 @@
         if (!put) miss++;
       }
     }
-    ui.mrMiss[setId + '|' + k] = miss;
+    ui.mrMiss[setId + '|' + k] = miss; ui.mrNone[setId + '|' + k] = none;
     done(setId);
   }
   function magRows(s, k, o) {
-    const c = s.contents || {}, rows = ((c.magRows || {})[k]) || [], miss = ui.mrMiss[s.id + '|' + k] || 0;
+    const c = s.contents || {}, rows = ((c.magRows || {})[k]) || [], miss = ui.mrMiss[s.id + '|' + k] || 0, none = ui.mrNone[s.id + '|' + k] || 0;
     const opt = (list, val, lab = bname) => (list || []).map(id => `<option value="${esc(id)}"${id === val ? " selected" : ""}>${esc(lab(id))}</option>`).join("");
     const lines = rows.map((r, i) => `<div class="at-mrow"><select data-at-in="mrmag|${k}|${i}" aria-label="${esc(tr(T('탄창', 'Magazine')))}">${opt(o && o.mags, r.mag)}</select>
       <input type="number" min="0" max="10" step="1" inputmode="numeric" value="${+r.n || 0}" data-at-in="mrn|${k}|${i}" aria-label="${esc(tr(T('개수', 'Count')))}">
       <select data-at-in="mrammo|${k}|${i}" aria-label="${esc(tr(T('탄', 'Ammo')))}">${opt(o && o.ammo, r.ammo, ammoLabel)}</select>${btn('mrdel|' + k + '|' + i, esc(tr(T('빼기', 'Remove'))), 'link')}</div>`).join('');
     return `<div class="at-mrows"><span class="at-muted">${esc(tr(beltOn() ? T('예비 탄창 (조끼 → 벨트 → 주머니 → 가방 빈자리에 넣음)', 'Spare magazines (rig → belt → pockets → backpack, first free spot)') : T('예비 탄창 (조끼 → 주머니 → 가방 빈자리에 넣음)', 'Spare magazines (rig → pockets → backpack, first free spot)')))}</span>${lines}
-      ${btn('mradd|' + k, esc(tr(T('탄창 줄 추가', 'Add magazine row'))), 'link')}${miss ? `<p class="at-note">${esc(fmt(tr(T('못 넣은 탄창 {n}개 — 빈자리가 모자랍니다', '{n} magazine(s) did not fit — not enough free space')), { n: miss }))}</p>` : ''}</div>`;
+      ${btn('mradd|' + k, esc(tr(T('탄창 줄 추가', 'Add magazine row'))), 'link')}${miss ? `<p class="at-note">${esc(fmt(tr(T('못 넣은 탄창 {n}개 — 빈자리가 모자랍니다', '{n} magazine(s) did not fit — not enough free space')), { n: miss }))}</p>` : ''}${none ? `<p class="at-note">${esc(fmt(tr(T('못 넣은 탄창 {n}개 — 이 세트의 조끼·가방에는 탄창을 받는 칸이 없습니다', '{n} magazine(s) not placed — nothing in this set takes magazines')), { n: none }))}</p>` : ''}</div>`;
   }
 
   function contents(s) {

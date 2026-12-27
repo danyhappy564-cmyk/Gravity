@@ -80,7 +80,7 @@ public sealed class TemplateInfo
         ("stim", "5448f3a64bdc2d60728b456a"), ("med", "543be5664bdc2dd4348b4569"), ("food", "543be6674bdc2df1348b4569"),
         ("key", "543be5e94bdc2df1348b4568"), ("money", "543be5dd4bdc2deb348b4569"), ("info", "5448ecbe4bdc2d60728b4568"),
         ("plate", "644120aa86ffbe10ee032b6f"), ("plate", "65649eb40bf0ed77b8044453"), ("mod", "5448fe124bdc2da5018b4567"),
-        ("container", "5795f317245977243854e041"), ("container", "5671435f4bdc2d96058b4569"), ("gear", "543be5f84bdc2dd4348b4569"),
+        ("container", "5795f317245977243854e041"), ("container", "5671435f4bdc2d96058b4569"), ("gear", "543be5f84bdc2dd4348b456a"),
         ("barter", "5448eb774bdc2d0a728b4567"),
     ];
 
@@ -141,6 +141,39 @@ public sealed class TemplateInfo
         if (!_t.TryGetValue(tpl, out var n) || n.Grids.FirstOrDefault(g => g.Name == name) is not { } g) return null;
         return _t.Values.Where(x => !x.IsNode && ((x.W <= g.H && x.H <= g.V) || (x.H <= g.H && x.W <= g.V)) && Fits(g, x.Id))
             .Select(x => x.Id).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private const string ItemRoot = "54009119af1c881c07000029";
+
+    /// <summary>
+    /// 이 격자가 정해진 종류만 받으면 그 종류(분류 id 먼저, 그다음 아이템 id). 아무거나 받으면 빈 배열.
+    /// 이미 더 넓은 분류가 목록에 있으면 그 아래 것은 뺀다(의약품이 있으면 구급키트는 안 적음).
+    /// </summary>
+    public string[] OnlyTypes(TplGrid g)
+    {
+        var known = g.Filter.Where(_t.ContainsKey).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (g.Filter.Length == 0 || known.Any(f => string.Equals(f, ItemRoot, StringComparison.OrdinalIgnoreCase))) return [];
+        return known.Where(f => !known.Any(o => !string.Equals(o, f, StringComparison.OrdinalIgnoreCase) && IsA(f, o)))
+            .OrderBy(f => _t[f].IsNode ? 0 : 1).ToArray();
+    }
+
+    /// <summary>종류는 맞지만 이 격자보다 큰 아이템(제한 있는 격자에서 거절 이유를 가르는 데 씀).</summary>
+    public string[] TooBig(TplGrid g) =>
+        _t.Values.Where(x => !x.IsNode && !((x.W <= g.H && x.H <= g.V) || (x.H <= g.H && x.W <= g.V)) && Fits(g, x.Id)).Select(x => x.Id).ToArray();
+
+    /// <summary>세트에서 그 칸이 받지 않는 종류인데 들어 있는 물건: (장비 칸, 물건 _id, 물건 tpl). 봇에게 입힐 때 빠진다.</summary>
+    public List<(string Slot, string Id, string Tpl)> Misplaced(Gravity.Gear.LoadoutSet set)
+    {
+        var bad = new List<(string, string, string)>();
+        foreach (var (key, slot) in set.Slots)
+            foreach (var items in slot.Alts.Select(a => a.Items).Prepend(slot.Items))
+            {
+                if (items.FirstOrDefault() is not { } root || !_t.TryGetValue(root.Tpl, out var box)) continue;
+                foreach (var it in items)
+                    if (it.ParentId == root.Id && it.Loc != null && box.Grids.FirstOrDefault(g => g.Name == it.SlotId) is { } g && _t.ContainsKey(it.Tpl) && !Fits(g, it.Tpl))
+                        bad.Add((key, it.Id, it.Tpl));
+            }
+        return bad;
     }
 
     /// <summary>이 격자에 item을 넣을 수 있는지(필터가 비면 아무거나, 뺀 분류에 속하면 안 됨).</summary>
