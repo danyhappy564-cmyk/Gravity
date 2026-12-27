@@ -284,7 +284,11 @@ public static class GameWindow
         switch (path)
         {
             case "game/state":
-                return View(state, rt.Store.Rev, block, me, GearPreview.Roles(), r => gear?.RoleFor(r).On == true, GearBelts.All(GearRuntime.Items).Any());
+            {
+                var v = View(state, rt.Store.Rev, block, me, GearPreview.Roles(), r => gear?.RoleFor(r).On == true, GearBelts.All(GearRuntime.Items).Any());
+                v["used"] = AppleTreeInfo.On; // 꺼 둔 사람에게는 게임 안 단축키가 듣지 않는다
+                return v;
+            }
             case "game/detail":
             {
                 var key = req.Query.GetValueOrDefault("key") ?? "";

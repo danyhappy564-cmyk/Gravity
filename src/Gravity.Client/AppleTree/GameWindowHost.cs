@@ -27,7 +27,7 @@ namespace Gravity.Client.AppleTree
         {
             _openLook.CustomDrawer = DrawOpen;
             config.Bind("AppleTree", "Window", "", new ConfigDescription("Opens the AppleTree window in the main menu: put your own equipment presets on bots.", null, _openLook));
-            _key = config.Bind("AppleTree", "Window key", KeyboardShortcut.Empty, new ConfigDescription("Opens and closes the AppleTree window in the main menu and hideout. Ticks you have not saved are kept while it is closed. Empty = no key.", null, _keyLook));
+            _key = config.Bind("AppleTree", "Window key", KeyboardShortcut.Empty, new ConfigDescription("Opens and closes the AppleTree window in the main menu and hideout. Ticks you have not saved are kept while it is closed. Does nothing while AppleTree is off. Empty = no key.", null, _keyLook));
             var look = config.Bind("AppleTree", "Window look", "", new ConfigDescription("Window position, view and folded groups (kept automatically).", null, new ConfigurationManagerAttributes { Browsable = false }));
             GameWindow.Look(look.Value);
             GameWindow.SaveLook = s => look.Value = s;
@@ -39,7 +39,7 @@ namespace Gravity.Client.AppleTree
             _openLook.DispName = GameWindow.En ? "AppleTree window" : "AppleTree 창";
             _keyLook.DispName = GameWindow.En ? "AppleTree window key" : "AppleTree 창 켜고 끄는 단축키";
             _openLook.Description = GameWindow.En ? "Put your own equipment presets on bots, from the main menu or hideout." : "메인 메뉴나 은신처에서 내 장비 프리셋을 봇에게 입힙니다.";
-            _keyLook.Description = GameWindow.En ? "Opens and closes the window at once. Ticks you have not saved are kept while it is closed." : "누르면 창이 바로 켜지고, 다시 누르면 바로 꺼집니다. 저장하지 않은 체크는 꺼져 있는 동안에도 남습니다.";
+            _keyLook.Description = GameWindow.En ? "Opens and closes the window at once. Ticks you have not saved are kept while it is closed. Does nothing while AppleTree is off." : "누르면 창이 바로 켜지고, 다시 누르면 바로 꺼집니다. 저장하지 않은 체크는 꺼져 있는 동안에도 남습니다. AppleTree를 꺼 두었으면 눌러도 아무 일도 일어나지 않습니다.";
         }
 
         private static void DrawOpen(ConfigEntryBase entry)

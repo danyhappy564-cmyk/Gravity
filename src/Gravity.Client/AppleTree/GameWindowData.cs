@@ -71,6 +71,8 @@ namespace Gravity.Client.AppleTree
     {
         public string Block { get; set; } = "";
         public bool Belts { get; set; }
+        /// <summary>AppleTree를 켜 두었는지. 꺼 두었으면 단축키가 듣지 않는다.</summary>
+        public bool Used { get; set; }
         public List<SetDto> Sets { get; set; } = new List<SetDto>();
         public List<MineDto> Mine { get; set; } = new List<MineDto>();
         public List<GroupDto> Groups { get; set; } = new List<GroupDto>();

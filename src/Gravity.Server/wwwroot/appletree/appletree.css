@@ -939,7 +939,7 @@ img.at-ph{filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 0 4px 
 .at .pv-tabs .at-btn{padding:8px 15px;font-size:13.5px}
 .at .pv-f{flex:none;padding:3px 12px;border:1px solid #3f5273;border-radius:8px;background:transparent;color:#a9c8f5;font-size:12.5px;font-weight:500;line-height:18px}
 .at .pv-f.go{border-color:var(--primary);background:#1d3357;color:#fff}
-.pv-scroll{overflow-x:auto}
+.pv-scroll{overflow-x:auto;container-type:inline-size}
 .pv-list table{width:100%;min-width:1120px;border-collapse:collapse;table-layout:fixed;font-size:13px}
 .pv-list col.n{width:56px}.pv-list col.s{width:138px}.pv-list col.w{width:196px}.pv-list col.a{width:114px}
 .pv-list th,.pv-list td{padding:8px 9px;border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2);text-align:center;vertical-align:middle}
@@ -965,6 +965,8 @@ img.at-ph{filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 0 4px 
 .pv-none.in{display:inline-flex;height:21px;padding:0 9px;border-radius:6px;font-size:12px;white-space:nowrap}
 .pv-none.big{margin:8px;min-height:46px}
 .pv-none.box{height:84px}
+/* 좁은 화면(노트북): 칸을 줄여 "자세히·세트로 복사"가 옆으로 밀려나지 않게 */
+@container (max-width:1119px){.pv-list table{min-width:920px;font-size:12.5px}.pv-list col.n{width:38px}.pv-list col.s{width:114px}.pv-list col.w{width:150px}.pv-list col.a{width:92px}.pv-list th,.pv-list td{padding:7px 6px}.pv-cl2 .pv-ph{width:44px;height:56px}.pv-tag{padding:3px 6px;font-size:12px}.at .pv-act .at-btn{padding:6px 2px;font-size:12.5px}.pv-strip td>div{grid-template-columns:70px 300px 52px minmax(0,1fr)}.pv-strip div>span{padding:6px 10px}}
 /* 등급 상자: 1·2, 3·4, 5·6 — 파랑 밝기만 다르게 */
 .pv-cl{display:inline-block;padding:1px 9px;border:1px solid;border-radius:6px;font-size:12px;font-weight:600;line-height:19px;white-space:nowrap}
 .pv-cl.c1{color:#8fa3c2;border-color:#33425e;background:#ffffff05}

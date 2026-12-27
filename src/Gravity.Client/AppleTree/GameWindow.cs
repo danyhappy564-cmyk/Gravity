@@ -59,6 +59,7 @@ namespace Gravity.Client.AppleTree
 
         private static string L(string ko, string en) => En ? en : ko;
         private static string L(NameDto? n) => n == null ? "" : En ? n.En : n.Ko;
+        private static float _worldAt;
         /// <summary>은신처도 게임 안에서는 "세계" 하나라서 이름으로 가려낸다(은신처에 다녀온 뒤 창이 안 열리는 일을 막음).</summary>
         public static bool InRaid
         {
@@ -67,7 +68,9 @@ namespace Gravity.Client.AppleTree
                 if (!Singleton<GameWorld>.Instantiated) return false;
                 var w = Singleton<GameWorld>.Instance;
                 if (w == null) return false;
-                if (w.Pointer != _world) { _world = w.Pointer; _hideout = w.GetIl2CppType().Name.Contains("Hideout"); }
+                // 5.0은 은신처 세계도 종류가 레이드와 같다(ClientLocalGameWorld). 맵 이름으로 가르고, 이름이 늦게 정해질 수 있어 1초마다 다시 본다.
+                var now = Time.realtimeSinceStartup;
+                if (w.Pointer != _world || (!_hideout && now > _worldAt)) { _world = w.Pointer; _worldAt = now + 1f; _hideout = string.Equals(w.LocationId, "hideout", StringComparison.OrdinalIgnoreCase); }
                 return !_hideout;
             }
         }
@@ -98,10 +101,27 @@ namespace Gravity.Client.AppleTree
             else if (_detail == null) _detailTask = WindowLink.Detail(_key);   // 체크하던 것이 있으면 그대로 이어서
         }
 
-        /// <summary>단축키: 켜져 있으면 바로 숨기고, 꺼져 있으면 바로 연다. 저장하지 않은 체크는 버리지 않고 들고 있는다.</summary>
-        public static void Toggle() { if (IsOpen) Hide(); else Open(); }
+        private static bool _used, _byKey;             // _used = 마지막으로 들은 AppleTree 켜짐, _byKey = 단축키로 열었음
+        private static Task<StateDto>? _askUsed;
 
-        private static void Hide() { IsOpen = false; _moving = false; _ask = null; _tip = null; }
+        /// <summary>단축키: 켜져 있으면 바로 숨기고, 꺼져 있으면 바로 연다. 저장하지 않은 체크는 버리지 않고 들고 있는다.
+        /// AppleTree를 꺼 둔 사람에게는 열리지 않는다: 켜져 있다고 들은 적이 없으면 서버에 먼저 묻고, 열었더라도 그사이 꺼졌으면 바로 닫는다(F12의 여는 단추는 그대로).</summary>
+        public static void Toggle()
+        {
+            if (IsOpen) { Hide(); return; }
+            if (InRaid) return;
+            if (_used) { Open(); _byKey = true; if (_stateTask == null) _askUsed = WindowLink.State(); }
+            else _askUsed ??= WindowLink.State();
+        }
+
+        private static void Heard(StateDto s)
+        {
+            if (!s.Ok) return;
+            _used = s.Used;
+            if (!_used && _byKey) Hide();
+        }
+
+        private static void Hide() { IsOpen = _byKey = false; _moving = false; _ask = null; _tip = null; }
 
         /// <summary>숨긴 채 레이드에 들어가면 사진만 비운다(체크하던 것은 남긴다).</summary>
         private static void Free()
@@ -187,12 +207,19 @@ namespace Gravity.Client.AppleTree
 
         public static void Tick()
         {
+            if (_askUsed is { IsCompleted: true })
+            {
+                var s = _askUsed.Result; _askUsed = null; bool shut = !IsOpen;
+                Heard(s);
+                if (shut && s is { Ok: true, Used: true }) { Open(); _byKey = true; }
+            }
             if (!IsOpen) { if (_pics.Count > 0 && InRaid) Free(); return; }
             if (InRaid) { Hide(); Free(); return; }
             var now = Time.realtimeSinceStartup;
             if (_stateTask is { IsCompleted: true })
             {
                 _state = _stateTask.Result; _stateTask = null;
+                Heard(_state); if (!IsOpen) return;
                 if (!_state.Ok) Log.WarnOnce("atstate", "[AppleTree] 창이 서버 답을 못 읽음 / window could not read the server: " + (_state.Error ?? _state.Code));
                 if (_state.Ok)
                 {
