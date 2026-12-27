@@ -93,6 +93,10 @@ public class GearMagPatch : AbstractPatch
             var ctx = GearRuntime.Current;
             if (ctx != null && generatedWeaponResult != null && GearExtras.SpareAmmo(ctx, generatedWeaponResult.ChosenAmmoTemplate.ToString()) is { } spare)
                 generatedWeaponResult = generatedWeaponResult with { ChosenAmmoTemplate = spare };
+            // SPT는 꽂힌 탄창이 조끼에 안 들어가면 총의 기본 탄창으로 바꿔 넣는데, 그 탄창이 이 탄을 받는지는 보지 않는다.
+            if (ctx != null && generatedWeaponResult is { WeaponTemplate: { Properties: { } gun } wt } && GearRuntime.Templates is { } all
+                && FittingDefault(wt, generatedWeaponResult.Weapon?.FirstOrDefault(i => i.SlotId == "mod_magazine")?.Template, generatedWeaponResult.ChosenAmmoTemplate, all, ctx) is { } def)
+                generatedWeaponResult = generatedWeaponResult with { WeaponTemplate = wt with { Properties = gun with { DefMagType = def } } };
             var w = ctx?.Settings.Weapons;
             if (w is not { BigMagOn: true } || magWeights?.Weights == null || generatedWeaponResult?.Weapon == null) return;
             var root = generatedWeaponResult.Weapon.FirstOrDefault();
@@ -201,7 +205,7 @@ public class GearMagPatch : AbstractPatch
         var loaded = weapon.FirstOrDefault(i => i.SlotId == "mod_magazine" && i.ParentId == root.Id.ToString());
         if (loaded == null || tpls.GetValueOrDefault(loaded.Template) is not { } loadedTpl || !Detachable(loadedTpl)) return true;
         if (GearExtras.SpareMags(items, inventory.Equipment?.ToString(), IsMag).Count > 0) return true;
-        foreach (var mag in SpareMagCandidates(result.WeaponTemplate, loadedTpl, tpls, c))
+        foreach (var mag in SpareMagCandidates(result.WeaponTemplate, loadedTpl, tpls, c, result.ChosenAmmoTemplate))
         {
             var withAmmo = magHelper.CreateMagazineWithAmmo(mag.Id, result.ChosenAmmoTemplate, mag);
             var r = helper.AddItemWithChildrenToEquipmentSlot(botId, MagSlots, withAmmo[0].Id, mag.Id, withAmmo, inventory);
@@ -218,13 +222,28 @@ public class GearMagPatch : AbstractPatch
     /// <summary>예비 탄창 상한 자르기(<see cref="GearExtras.TrimSpareMags"/>)와 같은 탄창 판정.</summary>
     internal static bool IsMag(string id) => GearRuntime.Items.Info.GetValueOrDefault(id) is { Section: "parts", Slot: "magazine" };
 
-    /// <summary>넣어 볼 탄창 순서: 꽂힌 탄창, 총 기본 탄창, 총에 맞는 나머지 탄창(칸 넓이 작은 순). 꽂힌 탄창 말고는 이 봇에 막힌 아이템을 뺀다.</summary>
-    private static List<TemplateItem> SpareMagCandidates(TemplateItem weapon, TemplateItem loaded, IReadOnlyDictionary<MongoId, TemplateItem> tpls, GearContext c)
+    /// <summary>총의 기본 탄창이 이 탄을 못 받으면 대신 쓸 탄창(그 총에 맞고 탄을 받는 것 중 가장 작은 것, 없으면 꽂힌 탄창). 문제없으면 null.
+    /// 아이템 자료는 고치지 않고 이 봇에게 넘기는 사본만 바꾼다.</summary>
+    internal static MongoId? FittingDefault(TemplateItem weapon, MongoId? loaded, MongoId ammo, IReadOnlyDictionary<MongoId, TemplateItem> tpls, GearContext c)
     {
-        var o = new List<TemplateItem> { loaded };
+        if (weapon.Properties?.DefMagType is not { } def || tpls.GetValueOrDefault(def) is not { } d || TakesAmmo(d, ammo)) return null;
+        // 탄창 없이 만들어진 총도 SPT가 기본 탄창을 예비로 넣으므로 같이 본다(그때는 loaded가 없음).
+        var l = loaded is { } id ? tpls.GetValueOrDefault(id) : null;
+        return SpareMagCandidates(weapon, l, tpls, c, ammo).FirstOrDefault(m => m.Id != l?.Id)?.Id ?? loaded;
+    }
+
+    /// <summary>탄창이 이 탄을 받는지. 총을 복제해 구경만 바꾼 모드 총은 기본 탄창이 원래 구경 그대로일 수 있다(WTT-Armory X95 9mm의 5.56 탄창).</summary>
+    internal static bool TakesAmmo(TemplateItem mag, MongoId ammo) =>
+        mag.Properties?.Cartridges?.FirstOrDefault()?.Properties?.Filters?.FirstOrDefault()?.Filter is not { Count: > 0 } takes || takes.Contains(ammo);
+
+    /// <summary>넣어 볼 탄창 순서: 꽂힌 탄창, 총 기본 탄창, 총에 맞는 나머지 탄창(칸 넓이 작은 순). 꽂힌 탄창 말고는 이 봇에 막힌 아이템을 뺀다.</summary>
+    private static List<TemplateItem> SpareMagCandidates(TemplateItem weapon, TemplateItem? loaded, IReadOnlyDictionary<MongoId, TemplateItem> tpls, GearContext c, MongoId ammo)
+    {
+        var o = new List<TemplateItem>();
+        if (loaded != null) o.Add(loaded);
         void Add(MongoId id)
         {
-            if (tpls.GetValueOrDefault(id) is { } t && Detachable(t) && !o.Contains(t) && !c.Blocked(id.ToString())) o.Add(t);
+            if (tpls.GetValueOrDefault(id) is { } t && Detachable(t) && TakesAmmo(t, ammo) && !o.Contains(t) && !c.Blocked(id.ToString())) o.Add(t);
         }
         if (weapon.Properties?.DefMagType is { } def) Add(def);
         var fits = new List<MongoId>();

@@ -462,6 +462,9 @@ public static class GearApply
         // c11-tn-4 Type97 탄창 칸: 모드 아이템을 켜면 SPT가 탄창 후보를 크기로 거르다(GetFilteredMagazinePoolByCapacity) 없는 ID를 읽어
         // NullReference → 그 봇 생성이 통째로 실패했다. 다 빠져 비면 SPT가 DB 호환 목록에서 대신 고른다(GearItemDbModPatch).
         known ??= GearRuntime.Templates is { } all ? all.ContainsKey : null;
+        // 회전식 탄창의 약실(camora_*)은 비우지 않는다: 비면 SPT가 약실을 안 만들고 고른 탄도 못 넣어 봇이 빈 총을 든다.
+        // 다른 봇 표에서 빌린 후보에 이 티어 탄 표의 탄이 하나도 없으면 다 빠졌다(T7 PMC의 9mm 라이노).
+        required |= slotName.StartsWith("camora", StringComparison.OrdinalIgnoreCase);
         int unknown = known == null ? 0 : set.RemoveWhere(m => !known(m));
         if (unknown > 0) NoteUnknown(parentId, slotName, unknown);
         // 1.1.5(1차 하네스 A-slot): 총의 약실이 받는 탄과 하나도 겹치지 않는 탄창은 뺀다(다른 후보가 남을 때만).
@@ -484,7 +487,9 @@ public static class GearApply
         if (unknown > 0) res = (res.Removed + unknown, res.Restored);
         // 2.0.0 외부 제보 #209(모드 아이템을 켜면 개머리판 없는 총): 다른 모드 총의 전용 개머리판이 이번 판에 안 뽑혔거나 그 모드의 부착물을 꺼 두면
         // 칸이 통째로 비었다. '개머리판 항상'이 켜져 있으면 뽑기에서 빠진 것과 그 총과 같은 모드의 개머리판을 되살린다(블랙리스트·모드 아이템 끔은 그대로 막음).
-        if (set.Count == 0 && !required && c.Settings.ForceStock && slotName.StartsWith("mod_stock", StringComparison.OrdinalIgnoreCase))
+        // 탄창도 같다(늘): 총은 뽑혔는데 전용 탄창이 안 뽑히면 탄창 없는 총이 나왔다(모드 총을 많이 쓰는 구성에서 PMC 6,000명 중 107자루).
+        if (set.Count == 0 && !required && ((c.Settings.ForceStock && slotName.StartsWith("mod_stock", StringComparison.OrdinalIgnoreCase))
+            || slotName.Equals("mod_magazine", StringComparison.OrdinalIgnoreCase)))
         {
             var table = c.Settings.TableFor(c.Pick.RoleId, c.Pick.Tier);
             var gun = parentId == null ? null : c.Info(parentId);
@@ -639,6 +644,19 @@ public static class GearApply
                     break;
                 }
         return res;
+    }
+
+    /// <summary>탄창 후보가 비었거나 모두 총에 단 부품과 같이 못 다는 것이면, 그 칸이 받는 것 가운데 달 수 있는 탄창으로 바꾼다. 하나라도 달 수 있거나 대신할 것이 없으면 그대로.</summary>
+    /// <param name="others">그 칸이 받는, 이 봇에 막히지 않은 탄창 전부(후보가 비었거나 다 막혔을 때만 부른다).</param>
+    /// <param name="prefer">차례로 좁히는 조건(고른 탄이 들어감 등). 좁혀서 남는 것이 없는 조건은 건너뛴다.</param>
+    internal static bool SwapClashingMags(HashSet<MongoId> set, Func<MongoId, bool> clash, Func<IEnumerable<MongoId>> others, params Func<MongoId, bool>[] prefer)
+    {
+        if (set.Count > 0 && !set.All(clash)) return false;
+        var alt = others().Where(m => !clash(m)).ToList();
+        if (alt.Count == 0) return false;
+        foreach (var p in prefer) if (alt.Where(p).ToList() is { Count: > 0 } some) alt = some;
+        set.Clear(); set.UnionWith(alt);
+        return true;
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GearItems, System.Collections.Concurrent.ConcurrentDictionary<(string Gun, string Part), bool>> GunDeadCache = new();

@@ -406,13 +406,28 @@ public class GearModPoolPatch : AbstractPatch
                 if (route.Relaxed || way.Count > 0) GearApply.FilterModSet(way, slot, c, c.Required(parent, slot), parent);
                 if (route.Keep(request.ParentTemplate.Id, slot, way)) { __result = way; if (route.Relaxed) return; }
             }
-            if (__result == null || __result.Count == 0) return;
+            var have = request.Weapon?.Select(i => i.Template).ToList() ?? [];
+            bool gunMag = slot.Equals("mod_magazine", StringComparison.OrdinalIgnoreCase) && have.Count > 0 && have[0] == request.ParentTemplate.Id;
+            if (__result == null || (__result.Count == 0 && !gunMag)) return;
             var set = new HashSet<MongoId>(__result);
             var req = c.Required(parent, slot);
             GearApply.FilterModSet(set, slot, c, req, parent);
             if (request.Weapon?.FirstOrDefault()?.Template.ToString() is { } gun && GearRuntime.Templates is { } tp)
                 GearApply.DropGunDeadEnds(set, gun, c.Items, (a, b) => GearApply.Clash(tp, a, b),
                     () => GearApply.DbSlotCandidates(parent, slot).Where(m => tp.ContainsKey(m) && !c.Blocked(m.ToString())));
+            // 총에 이미 단 부품(M700 Archangel 개머리판)이 탄창 후보를 모두 막으면 SPT는 탄창을 비워 둔다 → 그 총에 맞는 다른 탄창으로.
+            // 아래 DropOddWeaponParts가 못 다는 것을 모두 지워 빈 목록이 되므로 반드시 그 앞에서 한다.
+            // 후보가 앞에서 이미 비었을 때, 후보가 모두 고른 탄을 못 받을 때도 같다. M60·RPD처럼 약실 정보가 없는 총은 구경 검사(DropWrongCaliberMags)를
+            // 건너뛰어 7.62 총에 5.56 탄창이 끼워졌다 → 여기서 고른 탄으로 직접 본다. 표에서 0%가 아닌 것을 먼저 쓴다.
+            if (gunMag && GearRuntime.Templates is { } all)
+            {
+                var table = c.Settings.TableFor(c.Pick.RoleId, c.Pick.Tier);
+                bool Takes(MongoId m) => request.AmmoTpl is not { } ammo || !all.TryGetValue(m, out var mt) || GearMagPatch.TakesAmmo(mt, ammo);
+                GearApply.SwapClashingMags(set, m => !Takes(m) || request.ConflictingItemTpls?.Contains(m) == true || have.Any(h => GearApply.Clash(all, h.ToString(), m.ToString())),
+                    () => GearApply.DbSlotCandidates(parent, slot).Where(m => all.ContainsKey(m) && !c.Blocked(m.ToString())),
+                    m => c.Info(m.ToString()) is not { } i || GearPools.Weight(table, i, m.ToString()) is not <= 0);
+                if (set.Any(Takes)) set.RemoveWhere(m => !Takes(m));
+            }
             GearApply.DropOddWeaponParts(set, req, request.Weapon?.Select(i => i.Template.ToString()) ?? [],
                 request.ConflictingItemTpls?.Select(m => m.ToString()) ?? [], GearApply.IsDotSight);
             __result = set;
