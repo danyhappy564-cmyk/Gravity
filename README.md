@@ -12,7 +12,6 @@
 
 <p align="center">
   <a href="https://danyhappy564-cmyk.github.io/Gravity/"><img alt="소개 사이트 열기" src="https://img.shields.io/badge/%EC%86%8C%EA%B0%9C%20%EC%82%AC%EC%9D%B4%ED%8A%B8-%EC%97%B4%EA%B8%B0-3d7be0?style=for-the-badge"></a>
-  <a href="https://github.com/danyhappy564-cmyk/Gravity/releases/latest"><img alt="최신 버전 받기" src="https://img.shields.io/badge/%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84-%EB%B0%9B%EA%B8%B0-2ea043?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 ## 변경 이력
@@ -25,7 +24,9 @@
 
 모드가 마음에 드셨다면 후원으로 응원해 주세요: https://litt.ly/realfeels (해외 결제 아님 · 국내)
 
-SPT **5.0**용 서버·클라이언트 모드입니다(SPT 4.1은 [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0)을 받으십시오. 소스는 [`4.1` 브랜치](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). 레이드에 **누가, 언제, 어디서, 무엇을 들고** 나오는지를 한 곳에서 정합니다. 설정은 게임 서버가 켜져 있을 때 브라우저로 여는 웹 화면에서 합니다.
+**지금은 받을 수 있는 파일이 없습니다.** 장비 프리셋 하나를 빼고 새 판을 준비하고 있습니다.
+
+SPT **5.0**용 서버·클라이언트 모드입니다(SPT 4.1용 소스는 [`4.1` 브랜치](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). 레이드에 **누가, 언제, 어디서, 무엇을 들고** 나오는지를 한 곳에서 정합니다. 설정은 게임 서버가 켜져 있을 때 브라우저로 여는 웹 화면에서 합니다.
 
 ## 무엇을 하나
 
