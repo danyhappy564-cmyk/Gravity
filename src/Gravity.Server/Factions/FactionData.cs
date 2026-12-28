@@ -144,8 +144,9 @@ public sealed class FactionData
     /// 서버 시작 때: 다른 모드 설정 파일과 SPT 원본 파일을 읽는다. 못 읽은 것은 비워 둔다(그 기능만 0.3처럼 동작).
     /// </summary>
     /// <param name="deserialize">JSON 문자열 → SPT 항목 목록(SPT JsonUtil). 게이트 항목을 SPT 모양 그대로 되살리는 데만 쓴다.</param>
+    /// <param name="shippedBase">맵 id → 다른 모드가 손대기 전의 base.json 글(SeasonBackport.ShippedBase). 없으면 SPT 원본 파일.</param>
     public static FactionData Load(string modsDir, string? sptDataDir, IEnumerable<string> maps,
-        Func<string, List<BossLocationSpawn>?> deserialize, Action<string> warn)
+        Func<string, List<BossLocationSpawn>?> deserialize, Action<string> warn, Func<string, string?>? shippedBase = null)
     {
         string? Read(params string[] parts)
         {
@@ -182,7 +183,7 @@ public sealed class FactionData
             {
                 var bag = new Dictionary<string, int>();
                 AddPmcSigs(bag, pmcJson?["customPmcWaves"]?[map]);
-                var baseText = Read(sptDataDir, "database", "locations", map, "base.json");
+                var baseText = shippedBase != null ? Try($"SPT {map} base.json", () => shippedBase(map)) : Read(sptDataDir, "database", "locations", map, "base.json");
                 var bossNode = baseText != null ? Try($"SPT {map} base.json", () => JsonNode.Parse(baseText)?["BossLocationSpawn"]) : null;
                 AddPmcSigs(bag, bossNode);
                 if (pmcJson != null || bossNode != null) sptPmc[map] = bag;

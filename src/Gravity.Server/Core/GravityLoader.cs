@@ -21,12 +21,12 @@ public class GravityLoader(
     TemplateTable templates, BotTable bots, GlobalTable globals, SPTarkov.Server.Core.Models.Spt.Tables.TradersTable traders, SPTarkov.Server.Core.Services.Locales.LocaleService locales,
     SPTarkov.Server.Core.Utils.Cloners.ICloner cloner, SPTarkov.Server.Core.Services.Bot.BotInventoryContainerService containers,
     SPTarkov.Server.Core.Helpers.Bot.BotGeneratorHelper botHelper, SPTarkov.Server.Core.Helpers.Bot.BotWeaponGeneratorHelper weaponHelper, IServiceProvider services,
-    SPTarkov.Server.Core.Helpers.Profile.ProfileHelper profiles) : IOnLoad
+    SPTarkov.Server.Core.Helpers.Profile.ProfileHelper profiles, IReadOnlyList<SPTarkov.Server.Core.Models.Spt.Mod.SptMod> mods) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         try { L.Use(locales.GetDesiredServerLocale()); } catch { /* 윈도우 언어 그대로 */ }
-        GravityBoot.Ensure(modHelper);
+        GravityBoot.Ensure(modHelper, mods);
         Gravity.Gear.GearSample.Services = services;
         var paths = GravityBoot.Paths!;
         GravityWebPaths.Paths = paths;
@@ -90,15 +90,11 @@ public class GravityLoader(
                     $"weekly boss {wk.Role} · {wk.Map} — Gravity weekly boss {(store.Current.WeeklyBoss ? "on (100%)" : "off (Gravity chance, skull hidden)")}"));
         }
         GravityRuntime.Instance.Factions = Gravity.Factions.FactionData.Load(GravityBoot.ModsDir!, sptData, ConfigModel.KnownMaps,
-            t => json.Deserialize<List<SPTarkov.Server.Core.Models.Eft.Common.BossLocationSpawn>>(t), m => logger.Warning($"{GravityInfo.Tag} {m}"));
+            t => json.Deserialize<List<SPTarkov.Server.Core.Models.Eft.Common.BossLocationSpawn>>(t), m => logger.Warning($"{GravityInfo.Tag} {m}"),
+            id => SeasonBackport.ShippedBase(sptData, id));
         var fd = GravityRuntime.Instance.Factions;
         var active = catalog.DiscoverVariants(detect,
-            id =>
-            {
-                if (sptData == null) return null;
-                var f = Path.Combine(sptData, "database", "locations", id, "base.json");
-                return File.Exists(f) ? File.ReadAllText(f) : null;
-            },
+            id => SeasonBackport.ShippedBase(sptData, id),
             raw => json.Deserialize<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(raw));
         GravityRuntime.Instance.ActiveVariants = active;
         // 2.0.0 Classic Maps: 원본이 걸린 채 시작하므로 위 비교로는 안 잡힌다 → 그 모드에 물어 판을 고를 수 있는 맵을 더한다(등록은 PostLoad, 여기는 그 다음).
@@ -119,10 +115,8 @@ public class GravityLoader(
         {
             catalog.ApplySvmRaidTime(svmAdd, id =>
             {
-                if (sptData == null) return null;
-                var f = Path.Combine(sptData, "database", "locations", id, "base.json");
-                if (!File.Exists(f)) return null;
-                var b = json.Deserialize<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(File.ReadAllText(f));
+                if (SeasonBackport.ShippedBase(sptData, id) is not { } text) return null;
+                var b = json.Deserialize<SPTarkov.Server.Core.Models.Eft.Common.LocationBase>(text);
                 return b?.EscapeTimeLimit is { } e ? (int)Math.Round(e) : null;
             });
             logger.Info($"{GravityInfo.Tag} " + L.T($"SVM 추가 레이드 시간 +{svmAdd}분 반영", $"SVM extra raid time +{svmAdd} min applied"));
@@ -261,6 +255,12 @@ public class GravityLoader(
             DiagLog.Warn(m => logger.Warning(m))($"{GravityInfo.Tag} {L.T("Questing Bots의 PMC/플레이어 스캐브 스폰을 끄지 않으면 봇이 두 배로 나올 수 있습니다", "Turn off Questing Bots' PMC/player-scav spawning or bots may spawn twice")}");
         }
         if (detect.PackNStrap) found.Add(detect.GearLocked ? "PackNStrap" : L.T("PackNStrap(봇 벨트 연동)", "PackNStrap (bot belts)"));
+        if (SeasonBackport.Installed)
+        {
+            found.Add(L.T("Season Backport(End of the Line·포보디르)", "Season Backport (End of the Line, Povadyr)"));
+            if (SeasonBackport.ShippedBase(sptData, SeasonBackport.MapId) == null)
+                logger.Warning($"{GravityInfo.Tag} {L.T("Season Backport의 맵 자료를 못 읽음: 일부 맵이 다른 배치로 잘못 보일 수 있습니다", "Could not read Season Backport's map files; some maps may be shown as changed by another mod")}");
+        }
         if (detect.VariantMaps.Count > 0) found.Add(L.T("변형 맵 ", "map variants ") + string.Join(", ", detect.VariantMaps.Select(kv => $"{kv.Key}({string.Join("·", kv.Value)})")));
         if (found.Count > 0) { logger.Info($"{GravityInfo.Tag} {L.T("감지", "Detected")}: {string.Join(", ", found)}"); DiagLog.Remember("INFO", L.T("감지: ", "Detected: ") + string.Join(", ", found)); }
         if (detect.Ruaf || detect.BlackDiv)

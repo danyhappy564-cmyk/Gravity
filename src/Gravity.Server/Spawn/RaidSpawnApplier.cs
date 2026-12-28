@@ -9,12 +9,17 @@ namespace Gravity.Spawn;
 public static class RaidSpawnApplier
 {
     // SPT 보스 역할 → 웹 보스 id
-    public static readonly IReadOnlyDictionary<string, string> BossRoleToId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> BaseBossRoles = new(StringComparer.OrdinalIgnoreCase)
     {
         ["bossBully"] = "reshala", ["bossKojaniy"] = "shturman", ["bossTagilla"] = "tagilla", ["bossGluhar"] = "glukhar",
         ["bossSanitar"] = "sanitar", ["bossKilla"] = "killa", ["bossBoar"] = "kaban", ["bossKolontay"] = "kollontay",
         ["bossZryachiy"] = "zryachiy", ["bossKnight"] = "goons", ["bossPartisan"] = "partisan"
     };
+    private static readonly Dictionary<string, string> SeasonBossRoles = new(BaseBossRoles, StringComparer.OrdinalIgnoreCase) { [SeasonBackport.BossRole] = SeasonBackport.BossId };
+    public static IReadOnlyDictionary<string, string> BossRoleToId => SeasonBackport.Installed ? SeasonBossRoles : BaseBossRoles;
+
+    /// <summary>자기 맵에서만 나오는 보스(등대 섬의 즈랴치, End of the Line의 포보디르): 다른 맵에 넣지 않고, 원래 항목을 갈아 끼우지 않고, 보스 공통 확률을 따르지 않는다.</summary>
+    private static bool OwnMapOnly(string id) => id is "zryachiy" or SeasonBackport.BossId;
 
     private static readonly string[] Modes = ["regular", "pve"];
 
@@ -68,7 +73,7 @@ public static class RaidSpawnApplier
                 BossName = side, BossEscortType = side, BossChance = 100,
                 BossDifficulty = g.Difficulty, BossEscortDifficulty = g.Difficulty,
                 // 대원마다 난이도: 대원은 전부 Supports 항목이 맡으므로 기본 호위 수는 0(게임은 둘을 더해 EscortCount를 만든다).
-                BossEscortAmount = supports == null ? (g.Size - 1).ToString() : "0", BossZone = PmcZoneFor(info.PmcZones, ms, i),
+                BossEscortAmount = supports == null ? (g.Size - 1).ToString() : "0", BossZone = PmcZoneFor(info.PmcZones, ms, i, !hasClient && info.Id == SeasonBackport.MapId),
                 IsBossPlayer = false, IsRandomTimeSpawn = false, Time = Math.Max(1, g.TimeSec),
                 // TriggerName이 비어 있으면 게임은 TriggerId를 보지 않는다(타이머 웨이브): Gravity 분대 표식으로 쓴다(4차 재검토 2번)
                 TriggerId = Gravity.Shared.WaveMark.For(info.Id, plan.Seed, i), TriggerName = "", Delay = 0, ForceSpawn = false,
@@ -150,7 +155,7 @@ public static class RaidSpawnApplier
     {
         if (!b.On || (b.Maps.TryGetValue(mapId, out var on) && !on)) return 0;
         if (b.MapChance != null && b.MapChance.TryGetValue(mapId, out var mc)) return mc;
-        return cfg.BossCommonOn && id != "zryachiy" ? cfg.BossCommonChance : b.Chance;
+        return cfg.BossCommonOn && !OwnMapOnly(id) ? cfg.BossCommonChance : b.Chance;
     }
 
     /// <param name="progress">1.1.0 보스 점증·점감 상태. 실제 레이드 시작 때만 넘긴다(그 판 출현을 미리 굴려 기록). null = 원래 확률 그대로(미리 보기).</param>
@@ -195,7 +200,7 @@ public static class RaidSpawnApplier
             if (e.BossName is { } role && BossRoleToId.TryGetValue(role, out var id) && cfg.Bosses.TryGetValue(id, out var b))
             {
                 // 1.1.0 바닐라 보스 지우기: 원래 항목은 빼고, 아래 '원래 항목이 없는 보스' 단계에서 Gravity 항목을 새로 넣는다(즈랴치는 섬 전용이라 제외).
-                if (b.NoVanilla && b.On && id != "zryachiy" && templates != null && templates.ContainsKey(role)) { replaced.Add(id); continue; }
+                if (b.NoVanilla && b.On && !OwnMapOnly(id) && templates != null && templates.ContainsKey(role)) { replaced.Add(id); continue; }
                 // 1.1.0 SVM 보스 확률 담당: 보스를 켠 맵이면 맵에 들어 있는 확률(SVM이 먼저 바꾼 값)을 그대로.
                 var chance = cfg.SvmBossKeep && b.On && (!b.Maps.TryGetValue(mapId, out var mon) || mon) ? e.BossChance ?? 0 : BossChanceFor(cfg, id, b, mapId);
                 var isWeekly = weeklyHere && role == weekly!.Role;
@@ -206,7 +211,13 @@ public static class RaidSpawnApplier
                 var n = Detail(e with { BossChance = chance }, b);
                 if (isWeekly && !cfg.WeeklyBoss) n = n with { ShowOnTarkovMap = false, ShowOnTarkovMapPvE = false };
                 result.Add(n);
-                if (b.Extra && chance > 0) extra.Add(n with { SptId = "gravity" });
+                if (b.Extra && chance > 0 && id != SeasonBackport.BossId) extra.Add(n with { SptId = "gravity" });
+                continue;
+            }
+            // 포보디르 경비: 시작 때 서 있는 부하 무리만. 사건으로 나오는 무리는 트리거 카드(ApplyTriggers)가 정한다.
+            if (e.BossName == SeasonBackport.GuardRole && string.IsNullOrEmpty(e.TriggerName) && cfg.Bosses.TryGetValue(SeasonBackport.BossId, out var pov) && !pov.Guards)
+            {
+                result.Add(e with { BossChance = 0 });
                 continue;
             }
             if (e.BossName is { } sr && specialByRole.TryGetValue(sr, out var sp))
@@ -239,7 +250,7 @@ public static class RaidSpawnApplier
         if (templates != null)
             foreach (var (role, id) in BossRoleToId)
             {
-                if (id == "zryachiy" || keep.Contains(role) || (goonsAway && role == "bossKnight") || !cfg.Bosses.TryGetValue(id, out var b) || !b.On) continue;
+                if (OwnMapOnly(id) || keep.Contains(role) || (goonsAway && role == "bossKnight") || !cfg.Bosses.TryGetValue(id, out var b) || !b.On) continue;
                 if ((!b.Maps.TryGetValue(mapId, out var on) || !on) && !replaced.Contains(id)) continue;
                 if (result.Any(x => string.Equals(x.BossName, role, StringComparison.OrdinalIgnoreCase))) continue;
                 if (!templates.TryGetValue(role, out var tpl)) continue;
@@ -295,6 +306,10 @@ public static class RaidSpawnApplier
 
         BossLocationSpawn Detail(BossLocationSpawn e, BossSettings b)
         {
+            // 포보디르는 부하 수만 바꾼다. 난이도는 보통밖에 없고, 시각·구역은 보스전 무대에 맞춰져 있으며, 환영은 보스전의 일부다.
+            if (e.BossName == SeasonBackport.BossRole)
+                return !b.Followers ? Escorts.ResizeExcept(e, 0, SeasonBackport.PhantomRole)
+                    : b.EscMax > 0 ? Escorts.ResizeExcept(e, rnd.Next(b.EscMin, b.EscMax + 1), SeasonBackport.PhantomRole) : e;
             var n = e;
             // 글루하르·카반·콜론타이는 호위가 Supports 목록이라 호위 수 칸만 바꾸면 아무 일도 없다(Escorts). 나이트의 목록은 빅 파이프·버드아이(구성원)라 아래에서 따로.
             bool listed = Escorts.Has(n), knight = string.Equals(e.BossName, "bossKnight", StringComparison.OrdinalIgnoreCase);
@@ -571,9 +586,11 @@ public static class RaidSpawnApplier
     ///   — 이름을 직접 넣으면 같은 구역을 3초마다 영원히 재시도하므로 그보다 낫다(11-09 공장 시험). 그런 맵의 PMC는 0.2 클라 플러그인 몫.
     /// - 일부만 켰으면 켠 구역 이름 하나씩을 분대 순서대로 돌려 준다(all은 BotPmc 지점이 있는 구역 목록, MapCatalog).
     /// </summary>
-    internal static string PmcZoneFor(string[] all, MapSettings ms, int groupIndex)
+    /// <param name="named">구역을 다 켰어도 이름을 적는다: End of the Line은 매복 자리도 게임이 PMC 구역으로 보므로, 그 자리를 거르는 클라 플러그인이 없으면 비워 둘 수 없다.</param>
+    internal static string PmcZoneFor(string[] all, MapSettings ms, int groupIndex, bool named = false)
     {
         var on = all.Where(z => !ms.Zones.TryGetValue(z, out var v) || v).ToArray();
+        if (named && all.Length > 0) return (on.Length > 0 ? on : all) is var use ? use[groupIndex % use.Length] : "";
         if (on.Length == 0 || on.Length == all.Length) return "";
         return on[groupIndex % on.Length];
     }

@@ -203,7 +203,8 @@ public static class EventControl
 /// <summary>SPT가 시즌 이벤트를 적용하기(GameCallbacks) 직전에 한 번.</summary>
 [Injectable(TypePriority = OnLoadOrder.GameCallbacks - 1)]
 public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper modHelper, SeasonalEventConfig seasonal,
-    SPTarkov.Server.Core.Services.Locales.LocaleService locales, SPTarkov.Server.Core.Services.Server.SeasonalEventService seasonalService) : IOnLoad
+    SPTarkov.Server.Core.Services.Locales.LocaleService locales, SPTarkov.Server.Core.Services.Server.SeasonalEventService seasonalService,
+    IReadOnlyList<SPTarkov.Server.Core.Models.Spt.Mod.SptMod> mods) : IOnLoad
 {
     private static SPTarkov.Server.Core.Services.Server.SeasonalEventService? _service;
     /// <summary>#165 웹: 지금 서버에서 켜진 이벤트(소문자 이름). SPT가 서버 시작 때 한 번 정하므로 켜는 방식을 바꾸면 서버를 다시 켜야 바뀐다.</summary>
@@ -226,7 +227,7 @@ public class GravityEventLoader(ISptLogger<GravityEventLoader> logger, ModHelper
         _service = seasonalService;
         try
         {
-            GravityBoot.Ensure(modHelper);
+            GravityBoot.Ensure(modHelper, mods);
             var det = GravityBoot.Detect!;
             // 2.0.0(#166) 타임라인 이벤트 보기용 원래 값(이벤트 설정을 고치기 전에)
             try { EventBotsMeta.Capture(seasonal); } catch (Exception ex) { logger.Warning($"{GravityInfo.Tag} event bots meta: {ex.Message}"); }

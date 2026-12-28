@@ -185,6 +185,8 @@ public sealed record BossSettings(bool On, double Chance, IReadOnlyDictionary<st
     public bool BirdEye { get; init; } = true;
     /// <summary>1.1.0: 게임 기본 보스 항목을 지우고 Gravity 항목(이 맵 보스 구역 전체, 트리거 없음)만 쓴다.</summary>
     public bool NoVanilla { get; init; }
+    /// <summary>SeasonBackport 포보디르만: 시작 때 서 있는 경비 무리(부하만 있는 줄)를 내보내는지. 사건으로 나오는 무리는 트리거 카드가 정한다.</summary>
+    public bool Guards { get; init; } = true;
 }
 
 /// <summary>특수 봇 무리(레이더·로그·컬티스트·블러드하운드). Chance는 맵별(없는 맵은 바닐라 확률 유지), Min·Max는 무리 전체 인원.</summary>
@@ -279,8 +281,9 @@ public sealed record GravityConfig(
 
     public MapSettings MapFor(string id) => Maps.TryGetValue(id, out var m) ? m : ConfigModel.DefaultMap(id);
 
-    /// <summary>Gravity가 이 맵 스캐브를 내는지: 랩 (연구소)은 allowScavLab일 때만, 1.1.4 maps.&lt;맵&gt;.scavVanilla면 안 냄(바닐라 웨이브·자동 스폰 그대로).</summary>
-    public bool GravityScavs(string id) => (id != "laboratory" || Spawn.AllowScavLab) && !MapFor(id).ScavVanilla;
+    /// <summary>Gravity가 이 맵 스캐브를 내는지: 랩 (연구소)은 allowScavLab일 때만, 1.1.4 maps.&lt;맵&gt;.scavVanilla면 안 냄(바닐라 웨이브·자동 스폰 그대로).
+    /// End of the Line은 스캐브가 나올 자리가 없어 늘 안 낸다.</summary>
+    public bool GravityScavs(string id) => id != SeasonBackport.MapId && (id != "laboratory" || Spawn.AllowScavLab) && !MapFor(id).ScavVanilla;
 
     /// <summary>켜진 카드만 맵 값으로 합친다. 다른 카드는 항상 최신 공통 값을 따른다.</summary>
     public SpawnSettings SpawnFor(string id)
@@ -325,11 +328,14 @@ public sealed record GravityConfig(
 
 public static partial class ConfigModel
 {
-    public static readonly string[] KnownMaps =
+    private static readonly string[] BaseMaps =
     [
         "bigmap", "woods", "factory4_day", "factory4_night", "rezervbase", "shoreline", "interchange",
         "laboratory", "lighthouse", "tarkovstreets", "sandbox", "sandbox_high", "labyrinth"
     ];
+    private static readonly string[] SeasonMaps = [.. BaseMaps, SeasonBackport.MapId];
+    /// <summary>Gravity가 다루는 맵: 기본 13개 + SeasonBackport가 깔렸으면 그 모드의 맵.</summary>
+    public static string[] KnownMaps => SeasonBackport.Installed ? SeasonMaps : BaseMaps;
 
     // 웹 보스 id → 기본 확률(목업 BOSSES와 같은 값)
     /// <summary>특수 봇 무리 id → 우두머리 역할(BossLocationSpawn.BossName). 저격 스캐브·감염자는 0.4.</summary>
@@ -338,19 +344,21 @@ public static partial class ConfigModel
         ["raiders"] = "pmcBot", ["rogues"] = "exUsec", ["cultists"] = "sectantPriest", ["bloodhounds"] = "arenaFighterEvent"
     };
 
-    public static readonly IReadOnlyDictionary<string, double> BossDefaultChance = new Dictionary<string, double>
+    private static readonly Dictionary<string, double> BaseBosses = new()
     {
         ["reshala"] = 38, ["shturman"] = 35, ["tagilla"] = 35, ["glukhar"] = 35, ["sanitar"] = 35, ["killa"] = 38,
         ["kaban"] = 35, ["kollontay"] = 30, ["zryachiy"] = 100, ["goons"] = 30, ["partisan"] = 25
     };
+    private static readonly Dictionary<string, double> SeasonBosses = new(BaseBosses) { [SeasonBackport.BossId] = 100 };
+    public static IReadOnlyDictionary<string, double> BossDefaultChance => SeasonBackport.Installed ? SeasonBosses : BaseBosses;
 
     public static int DefaultCap(string map) =>
-        map == "labyrinth" ? 10 : map.StartsWith("factory") ? 14 : map == "tarkovstreets" ? 30 : 24;
+        map == "labyrinth" ? 10 : map.StartsWith("factory") ? 14 : map == "tarkovstreets" ? 30 : map == SeasonBackport.MapId ? 25 : 24;
 
     // 공장·미궁은 좁아서 큰 맵 거리(120·80m)로는 지점이 남지 않는다(11-09 미궁 판: 스캐브 지점 9개 전부 80m 안).
     public static bool Small(string map) => map.StartsWith("factory") || map == "labyrinth";
     // 랩 (연구소)은 중간 크기라 120m면 시작 분대가 지점을 못 찾아 만료된다(11-09 0.3 판: 7분에 만료 2) → 80m.
-    public static double DefaultPmcDist(string map) => Small(map) ? 40 : map == "laboratory" ? 80 : 120;
+    public static double DefaultPmcDist(string map) => Small(map) ? 40 : map is "laboratory" or SeasonBackport.MapId ? 80 : 120;
     public static double DefaultScavDist(string map) => Small(map) ? 30 : 80;
 
     public static MapSettings DefaultMap(string id) => new(
@@ -440,7 +448,8 @@ public static partial class ConfigModel
                 r.Bool(p + "followers", true), eMin, (int)Math.Max(eMin, r.Num(p + "escMax", 0, 0, 10)),
                 tFrom, Math.Max(tFrom, r.Num(p + "tTo", 0, 0, 600)),
                 r.Str(p + "diff", "", "easy", "normal", "hard", "impossible", "random", "dist"), r.Bool(p + "extra", false), zones, mapChance)
-            { NoVanilla = r.Bool(p + "noVanilla", false), BigPipe = r.Bool(p + "members.bigpipe", true), BirdEye = r.Bool(p + "members.birdeye", true) };
+            { NoVanilla = r.Bool(p + "noVanilla", false), BigPipe = r.Bool(p + "members.bigpipe", true), BirdEye = r.Bool(p + "members.birdeye", true),
+                Guards = r.Bool(p + "guards", true) };
         }
 
         var specials = new Dictionary<string, SpecialSettings>();

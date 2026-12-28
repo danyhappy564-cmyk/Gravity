@@ -33,7 +33,7 @@ public sealed record WeaponExtras(
     /// <summary>웹 기본 맵별 무기 성향과 같은 값: 탁 트인 맵 65, 실내 맵 15, 나머지 40.</summary>
     public static double DefaultRange(string map) =>
         map is "woods" or "lighthouse" or "shoreline" ? 65
-        : map.StartsWith("factory", StringComparison.Ordinal) || map is "laboratory" or "labyrinth" ? 15 : 40;
+        : map.StartsWith("factory", StringComparison.Ordinal) || map is "laboratory" or "labyrinth" or Gravity.Core.SeasonBackport.MapId ? 15 : 40;
 
     /// <summary>
     /// 맵 기본값 대비 원거리(지정사수·저격) / 근거리(기관단총·산탄총) 무게 배율. 기본값 그대로면 (1, 1).

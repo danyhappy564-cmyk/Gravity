@@ -207,6 +207,12 @@ public sealed class MapCatalog
             var pmcPointZones = (b.SpawnPointParams ?? [])
                 .Where(p => p.Categories?.Contains("BotPmc") == true && !string.IsNullOrEmpty(p.BotZoneName))
                 .Select(p => p.BotZoneName!).Distinct().OrderBy(z => z, StringComparer.Ordinal).ToArray();
+            // End of the Line은 보스 부하가 숨어 기다리는 자리도 BotPmc 지점이다 → 보스·경비 항목이 쓰는 구역은 PMC 구역에서 뺀다.
+            if (id == SeasonBackport.MapId)
+            {
+                var ambush = Split((b.BossLocationSpawn ?? []).Where(e => !IsPmc(e)).Select(e => e.BossZone));
+                pmcPointZones = pmcPointZones.Except(ambush, StringComparer.Ordinal).ToArray();
+            }
             var pmcZones = pmcPointZones.Length > 0 ? pmcPointZones : Split(pmcEntries.Select(e => e.BossZone));
             if (pmcZones.Length == 0) pmcZones = Split([b.OpenZones]);
             var scavZones = ScavZonesOf(b, Split(assault.Select(w => w.SpawnPoints)));
@@ -283,7 +289,8 @@ public sealed class MapCatalog
     {
         ["bigmap"] = (16, 22), ["woods"] = (14, 20), ["factory4_day"] = (6, 10), ["factory4_night"] = (6, 10),
         ["rezervbase"] = (13, 20), ["shoreline"] = (16, 22), ["interchange"] = (15, 22), ["laboratory"] = (10, 0),
-        ["lighthouse"] = (13, 20), ["tarkovstreets"] = (18, 24), ["sandbox"] = (8, 12), ["sandbox_high"] = (10, 12), ["labyrinth"] = (4, 6)
+        ["lighthouse"] = (13, 20), ["tarkovstreets"] = (18, 24), ["sandbox"] = (8, 12), ["sandbox_high"] = (10, 12), ["labyrinth"] = (4, 6),
+        [SeasonBackport.MapId] = (8, 0)
     };
 
     internal static bool IsPmc(BossLocationSpawn e) => e.BossName is "pmcUSEC" or "pmcBEAR";

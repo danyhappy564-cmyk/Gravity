@@ -38,6 +38,15 @@ public static class Escorts
         return e with { BossEscortAmount = "0", Supports = pool.Select((s, i) => s with { BossEscortAmount = amount[i].ToString() }).Where(s => s.BossEscortAmount != "0").ToList() };
     }
 
+    /// <summary>호위를 n명으로 하되 fixedRole은 원래 인원 그대로 둔다(포보디르 환영은 호위가 아니라 보스전의 일부).</summary>
+    public static BossLocationSpawn ResizeExcept(BossLocationSpawn e, int n, string fixedRole)
+    {
+        var stay = (e.Supports ?? []).Where(s => s.BossEscortType == fixedRole).ToList();
+        if (stay.Count == 0) return Resize(e, n);
+        var r = Resize(e with { Supports = e.Supports!.Where(s => s.BossEscortType != fixedRole).ToList() }, n);
+        return r with { Supports = [.. r.Supports ?? [], .. stay] };
+    }
+
     /// <summary>딸린 봇 목록에서 drop에 맞는 종류를 뺀다. 목록이 없거나 해당 종류가 없으면 그대로.</summary>
     public static BossLocationSpawn Strip(BossLocationSpawn e, Func<string, bool> drop)
     {

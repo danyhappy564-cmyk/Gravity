@@ -275,7 +275,7 @@ public static partial class ConfigModel
     /// <summary>블랙리스트 tiers에 받는 가장 큰 수(장비 티어는 늘 7개).</summary>
     private const int BlTierMax = 7;
 
-    public static readonly string[] GearRoleIds =
+    private static readonly string[] BaseGearRoles =
     [
         "usec", "bear", "scav", "marksman", "pscav",
         "boss_reshala", "boss_shturman", "boss_tagilla", "boss_glukhar", "boss_sanitar", "boss_killa", "boss_kaban",
@@ -283,6 +283,8 @@ public static partial class ConfigModel
         "f_reshala", "f_glukhar", "f_sanitar", "f_shturman", "f_kaban", "f_kollontay", "f_zryachiy",
         "cult_priest", "cult_warrior", "cult_predvestnik", "cult_prizrak", "cult_oni", "raider", "rogue", "bloodhound", "ruaf", "untar", "blackdiv", "wedge"
     ];
+    private static readonly string[] SeasonGearRoles = [.. BaseGearRoles, .. SeasonBackport.GearIds];
+    public static string[] GearRoleIds => SeasonBackport.Installed ? SeasonGearRoles : BaseGearRoles;
 
     /// <summary>roles.&lt;id&gt;.spread.t1..t7(0~100). 칸이 없거나 합이 0이면 null.</summary>
     private static double[]? ReadSpread(Reader r, string p)

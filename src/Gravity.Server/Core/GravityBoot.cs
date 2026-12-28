@@ -1,5 +1,6 @@
 using System.Reflection;
 using SPTarkov.Server.Core.Helpers.Server;
+using SPTarkov.Server.Core.Models.Spt.Mod;
 
 namespace Gravity.Core;
 
@@ -15,11 +16,12 @@ public static class GravityBoot
     public static DetectResult? Detect { get; private set; }
     public static string? ModsDir { get; private set; }
 
-    public static void Ensure(ModHelper modHelper)
+    public static void Ensure(ModHelper modHelper, IReadOnlyList<SptMod> mods)
     {
         lock (Gate)
         {
             if (Store != null) return;
+            SeasonBackport.Detect(mods); // 맵·보스 목록이 달라지므로 설정을 읽기 전에
             var paths = new GravityPaths(modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly()));
             var store = new GravityConfigStore(paths.ConfigFile, paths.BackupDir);
             Load = store.Load();
