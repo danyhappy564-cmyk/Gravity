@@ -524,12 +524,17 @@ namespace Gravity.Client
         internal static bool CapOnlyApplied;
         internal static readonly CapOnlyHold CapOnlyHeld = new CapOnlyHold(Cast.Same);
 
+        /// <summary>2.0.7 Gravity가 관리하던 레이드가 끝났고 다음 레이드는 아직 만들지 않았다.
+        /// 이때 늦게 도착한 분대를 게임이 내보내려 하면 이미 치운 맵을 건드려 오류가 난다(PmcTrySpawnPatch가 막음).</summary>
+        internal static bool Ended { get; private set; }
+
         /// <summary>레이드를 만들 때 서버 설정 받기를 시작한다(기다리지 않음).</summary>
         internal static void BeginFetch(string mapId)
         {
             lock (Gate)
             {
                 _current = null;
+                Ended = false;
                 CapOnly = 0;
                 CapOnlyApplied = false;
                 CapOnlyHeld.Reset();
@@ -578,6 +583,7 @@ namespace Gravity.Client
                     _pending = null;
                     Log.Warn($"{_pendingMap} 레이드 시작까지 서버 설정이 오지 않음: 이 레이드는 바닐라로 진행");
                 }
+                Ended = false;
                 CapOnlyHeld.Started(Time.time);
                 if (_current != null)
                 {
@@ -599,6 +605,7 @@ namespace Gravity.Client
                 TryResolve();
                 c = _current;
                 _current = null;
+                Ended = c != null;
                 CapOnly = 0;
                 _pending = null;
             }

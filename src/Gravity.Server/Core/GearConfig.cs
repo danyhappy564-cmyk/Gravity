@@ -23,6 +23,10 @@ public sealed record LvRules(string Pick, int Below, int Above, int FixMin, int 
 public sealed record RoleGear(bool On, string Mode, int Tier, int Offset, double FrontPlate, double SidePlate,
     double WDurMin, double WDurMax, double ADurMin, double ADurMax, bool Loot, double Poverty, double[]? Spread = null)
 {
+    /// <summary>2.0.7 제보(100%인데 판이 빔): 봇별 화면에서 직접 정한 판 확률이면 참 → 장비 프리셋이 티어 표에 넣은 판 확률보다 우선한다.
+    /// 기본값과 다르거나 100%면 직접 정한 것으로 본다(화면에 100%로 보이면 언제나 100%). 티어 표의 판 확률은 화면에서 고칠 수 없다.</summary>
+    public bool FrontSet { get; init; }
+    public bool SideSet { get; init; }
     // 1.1.0 웹 봇별 장비 화면에만 있던 칸. 기본값 = SPT 결과(설정 판 110 전 저장본도 이 값으로 읽는다).
     /// <summary>앞판이 없으면 뒤판도 빼기(SPT SkipBackPlateIfFrontPlateMissing). SPT는 PMC만 켬.</summary>
     public bool SkipBack { get; init; }
@@ -330,12 +334,15 @@ public static partial class ConfigModel
             var d = GearDefaults.Role(id);
             var p = $"roles.{id}.";
             double wd = r.Num(p + "wDurMin", d.WDurMin, 1, 100), ad = r.Num(p + "aDurMin", d.ADurMin, 1, 100);
+            double front = r.Num(p + "frontPlate", d.FrontPlate, 0, 100), side = r.Num(p + "sidePlate", d.SidePlate, 0, 100);
+            if (legacyChance && d.On && front == 90) front = d.FrontPlate;
             roles[id] = new RoleGear(r.Bool(p + "on", d.On), r.Str(p + "mode", d.Mode, "follow", "fixed", "offset", "spread", "range"),
                 (int)r.Num(p + "tier", d.Tier, 1, 7), (int)r.Num(p + "offset", 0, -3, 3),
-                r.Num(p + "frontPlate", d.FrontPlate, 0, 100) is var fp && legacyChance && d.On && fp == 90 ? d.FrontPlate : fp, r.Num(p + "sidePlate", d.SidePlate, 0, 100),
+                front, side,
                 wd, Math.Max(wd, r.Num(p + "wDurMax", d.WDurMax, 1, 100)), ad, Math.Max(ad, r.Num(p + "aDurMax", d.ADurMax, 1, 100)),
                 r.Bool(p + "loot", true), r.Num(p + "poverty", d.Poverty, 0, 100), ReadSpread(r, p))
             {
+                FrontSet = front >= 100 || front != d.FrontPlate, SideSet = side >= 100 || side != d.SidePlate,
                 SkipBack = v110 ? r.Bool(p + "skipBack", true) : d.On, LimitClass = v110 ? r.Bool(p + "limitClass", true) : d.On,
                 Keys = !v110 || r.Bool(p + "keys", id == "scav"), Quest = !v110 || r.Bool(p + "quest", d.On),
                 Meds = r.Bool(p + "meds", true), BestAmmo = r.Bool(p + "bestAmmo", false), Reroll = v110 ? r.Num(p + "reroll", d.On ? 20 : 0, 0, 100) : 0,

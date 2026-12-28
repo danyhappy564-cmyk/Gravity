@@ -89,6 +89,24 @@ public static class GearCompatibility
         return added;
     }
 
+    /// <summary>부품 표는 있는데 앞·뒤·옆 방탄판 칸이 빠진 방탄복·리그에, 그 옷이 받는 판 칸을 더한다. 끼울지는 판 확률이 정한다. 더한 칸 수를 돌려준다.</summary>
+    public static int AddPlateSlots(Dictionary<MongoId,Dictionary<string,HashSet<MongoId>>> mods, IEnumerable<string> armors, GearItems items)
+    {
+        int added=0;
+        foreach(var id in armors.Distinct())
+        {
+            if(!mods.TryGetValue(id,out var slots)||slots==null||!items.CompatibleMods.TryGetValue(id,out var compat))continue;
+            foreach(var(slot,ids) in compat)
+            {
+                if(!slot.EndsWith("_plate",StringComparison.OrdinalIgnoreCase)||ids.Length==0)continue;
+                var key=slots.Keys.FirstOrDefault(k=>string.Equals(k,slot,StringComparison.OrdinalIgnoreCase));
+                if(key!=null&&slots[key] is {Count:>0})continue;
+                slots[key??slot]=ids.Select(x=>(MongoId)x).ToHashSet();added++;
+            }
+        }
+        return added;
+    }
+
     private static IReadOnlyDictionary<string,string[]> WithRequired(IReadOnlyDictionary<string,string[]> donor,
         IReadOnlyDictionary<string,string[]>? compat, IReadOnlySet<string>? required)
     {

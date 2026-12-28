@@ -393,6 +393,10 @@ public static class GearApply
         if (c.Settings.ForceStock && inv?.Mods != null && inv.Equipment != null)
             GearCompatibility.AddStockSlots(inv.Mods, inv.Equipment.Where(kv => kv.Key is EquipmentSlots.FirstPrimaryWeapon or EquipmentSlots.SecondPrimaryWeapon && kv.Value != null)
                 .SelectMany(kv => kv.Value.Keys).Select(m => m.ToString()), c.Items);
+        // 2.0.7: SPT 봇 표에는 옆판 자리가 있는 방탄복인데 표에 그 칸이 없는 것이 많다(레이더·로그 Gen4 HMK·THOR CRV 등) → 확률이 100%여도 비었다. 칸을 더한다.
+        if (inv?.Mods != null && inv.Equipment != null)
+            GearCompatibility.AddPlateSlots(inv.Mods, inv.Equipment.Where(kv => kv.Key is EquipmentSlots.ArmorVest or EquipmentSlots.TacticalVest && kv.Value != null)
+                .SelectMany(kv => kv.Value.Keys).Select(m => m.ToString()), c.Items);
         // 1.1.5(1차 하네스 F-plate): 봇 원래 표의 판 칸에 이 티어 등급 범위 판이 하나도 없으면(SPT 레이더 Kirasa-N 앞판 = AR500 LP 3급뿐 등),
         // 그 방탄복이 실제로 받는 판 중 범위 안 것을 더한다. 안 그러면 거르기가 '가장 가까운 등급'으로 대체해 T5 레이더가 3급 판을 단다.
         if (inv?.Mods != null)
@@ -1031,8 +1035,10 @@ public static class GearApply
             em["left_side_plate"] = em["right_side_plate"] = role.SidePlate;
             foreach (var k in new[] { "mod_equipment_000", "mod_equipment_001", "mod_equipment_002" }) em[k] = caps.HelmetAcc;
             (dayNvg, nightNvg) = NvgChances(bot, g, table);
+            // 2.0.7: 판 확률은 봇별 화면에서 직접 정한 값이 이긴다. 손대지 않은 값일 때만 프리셋이 티어 표에 넣은 확률을 쓴다.
+            bool Own(string k) => k.Contains("side_plate",StringComparison.OrdinalIgnoreCase) ? role.SideSet : k.Contains("plate",StringComparison.OrdinalIgnoreCase) && role.FrontSet;
             foreach(var(k,v) in table.PartChances)
-                if(k.Contains("plate",StringComparison.OrdinalIgnoreCase) || k is "mod_equipment" or "mod_equipment_000" or "mod_equipment_001" or "mod_equipment_002")em[k]=v;
+                if(k.Contains("plate",StringComparison.OrdinalIgnoreCase) && !Own(k) || k is "mod_equipment" or "mod_equipment_000" or "mod_equipment_001" or "mod_equipment_002")em[k]=v;
             // 1.1.7 #108: 낮 = 표 → 낮 칸 → SPT 값, 밤 = 밤 칸(표보다 우선).
             // 레이드 중 낮밤 전환(클라 1.1.7+가 연결됐을 때만): 큰 쪽으로 만들고 클라가 나오는 순간 지금 쪽에 맞게 뺀다.
             follow = g.FollowClock && GearRuntime.ClientNvg;

@@ -75,6 +75,12 @@ namespace Gravity.Client.Patches
             try
             {
                 var c = RaidContext.Current;
+                // 2.0.7: 레이드가 끝난 뒤 도착한 분대는 내지 않는다(맵을 치운 뒤라 게임이 오류를 냄). true = 처리 끝, 대기열에도 넣지 않음.
+                if (c == null && RaidContext.Ended)
+                {
+                    __result = true;
+                    return false;
+                }
                 // PMC 분대와 근처 보충 웨이브(역할 무관)만: 근처 스캐브 무리도 구역 판정·상한 예약 정리를 같이 받는다(재검토 1번).
                 if (c == null || wave == null || creationData == null || !c.Tracks(wave)) return true;
                 if (wave.BossType.IsPmcBot()) PmcZones.EnsureZones(c, __instance);
