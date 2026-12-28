@@ -25,7 +25,7 @@
 
 모드가 마음에 드셨다면 후원으로 응원해 주세요: https://litt.ly/realfeels (해외 결제 아님 · 국내)
 
-SPT **5.0**용 서버·클라이언트 모드입니다(SPT 4.1용 파일은 지금 받을 수 없습니다. 소스는 [`4.1` 브랜치](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). 레이드에 **누가, 언제, 어디서, 무엇을 들고** 나오는지를 한 곳에서 정합니다. 설정은 게임 서버가 켜져 있을 때 브라우저로 여는 웹 화면에서 합니다.
+SPT **5.0**용 서버·클라이언트 모드입니다(SPT 4.1은 [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0)을 받으십시오. 소스는 [`4.1` 브랜치](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). 레이드에 **누가, 언제, 어디서, 무엇을 들고** 나오는지를 한 곳에서 정합니다. 설정은 게임 서버가 켜져 있을 때 브라우저로 여는 웹 화면에서 합니다.
 
 ## 무엇을 하나
 
