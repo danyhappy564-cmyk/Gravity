@@ -12,7 +12,6 @@
 
 <p align="center">
   <a href="https://danyhappy564-cmyk.github.io/Gravity/?lang=en"><img alt="Open the project site" src="https://img.shields.io/badge/Project%20site-Open-3d7be0?style=for-the-badge"></a>
-  <a href="https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0"><img alt="Download 1.3.0 (SPT 4.1)" src="https://img.shields.io/badge/Latest-Download-2ea043?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 ## Changelog
@@ -24,6 +23,8 @@ The full changelog (100 entries) is in the [`changelog/`](changelog/) folder, 10
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
 If you like the mod, you can support it here: https://buymeacoffee.com/real_feels
+
+**There is no download right now.** Earlier builds were taken down when one loadout preset was removed.
 
 A server + client mod for SPT **4.1**. This branch holds the last SPT 4.1 version (1.3.0); the SPT 5.0 version is on the [`main` branch](https://github.com/danyhappy564-cmyk/Gravity). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
@@ -52,7 +53,7 @@ A server + client mod for SPT **4.1**. This branch holds the last SPT 4.1 versio
 - **Language packs**: translate the web UI yourself under System › Translate (item names come from SPT's own locale data).
 - Bots keep the original wear restrictions even when another mod removed them (helmet, headset, eyewear, face cover, body armor overlaps, including helmet ear covers and visors).
 - **Clothing** (Mod items → Clothing tab): PMCs and scavs wear clothes only from checked mods (matching their side; chosen per mod). Until you save it once, bot outfits are left untouched.
-- Loadout presets: **Gravity auto** and **Realistic Live-like** (see Credits) are built in; you can save your own.
+- Loadout presets: **Gravity auto** is built in; you can save your own.
 
 **AppleTree (1.3.0)**
 
@@ -72,13 +73,13 @@ If you open the page from another PC or a Fika/LAN address (anything other than 
 
 Keep both server and client on **1.3.x**. Mixing with 1.2.x or older is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
 
-**1.3.0 (final release for SPT 4.1):** **AppleTree** is built in (off by default). Make **gear sets** down to the attachments, magazines and clothes, then give them to bots by type and tier. There is nothing extra to download: turn it on under *Advanced settings › AppleTree*. Bots no longer carry stationary weapons (AGS-30 and the like) or items the game marks DO NOT USE, and no longer get parts that do not fit or conflict. Boss escort and Rogue counts now reach the raid, a big PMC squad stuck at the bot cap no longer holds up the smaller refill squads behind it, the Realistic Live-like preset's per-bot tables are saved again, and Factory's late starting PMCs are fixed. **A dead bot's slot stays empty for 45 seconds**, so waiting PMCs no longer appear the moment you get a kill (adjust it on the distance card, 0 turns it off), and guns from other mods now follow the gear tier range. New options: **Best-penetration ammo only** per role, **Separate squad sizes for starting PMCs**, modded armor inheriting vanilla tiers (off by default) and a night vision slot. Right after updating, meds and loose rounds go to the container that suits them first, consumables follow the gear tier range, and mod helmets no longer get patches (turn them on with *Mod items › Put patches on mod helmets*). The minor version went up: update server and client together to 1.3.0.
+**1.3.0 (final release for SPT 4.1):** **AppleTree** is built in (off by default). Make **gear sets** down to the attachments, magazines and clothes, then give them to bots by type and tier. There is nothing extra to download: turn it on under *Advanced settings › AppleTree*. Bots no longer carry stationary weapons (AGS-30 and the like) or items the game marks DO NOT USE, and no longer get parts that do not fit or conflict. Boss escort and Rogue counts now reach the raid, a big PMC squad stuck at the bot cap no longer holds up the smaller refill squads behind it, and Factory's late starting PMCs are fixed. **A dead bot's slot stays empty for 45 seconds**, so waiting PMCs no longer appear the moment you get a kill (adjust it on the distance card, 0 turns it off), and guns from other mods now follow the gear tier range. New options: **Best-penetration ammo only** per role, **Separate squad sizes for starting PMCs**, modded armor inheriting vanilla tiers (off by default) and a night vision slot. Right after updating, meds and loose rounds go to the container that suits them first, consumables follow the gear tier range, and mod helmets no longer get patches (turn them on with *Mod items › Put patches on mod helmets*). The minor version went up: update server and client together to 1.3.0.
 
 **1.2.1:** PMCs held in the game queue by the map cap **no longer block scav refills**. They no longer count as pending scavs, and PMC squads or members that wait more than **3 minutes** at the cap are dropped to free their slots (30 seconds for members whose leader is dead). PMCs with map-wide placement no longer spawn at sniper spots, and a lone near-refill scav spawns as a regular scav (groups of two or more stay group scavs, as in vanilla). Weapon build › Mags · ammo gains **At least 1 spare mag** (off by default) and **Large mag size** (default 60 rounds, 31–100). Item tiers split carbines and assault rifles the way traders do (SAG AK-545, ADAR, TX-15, VPO-136 and VPO-209 are carbines; AS VAL is an assault rifle; only display and filters change), and you can pick several blacklist entries at once to set their scope and tiers or remove them. Mod names on the Clothing tab are no longer cut off. Also fixed PMCs failing to generate when mod items are on and another mod's weapon points to magazines or parts that do not exist in the game (missing items are now skipped). The spawn fixes and the spare-mag switch come from rootdarkarchon's pull requests (#6, #7). 1.2.1 mixes with 1.2.0.
 
 **1.2.0:** The web page gains an **Easy menu** (Get started, Overview, Raid, Loadouts, Save · backup) and a **5-step first-visit tour**; the 17 full pages stay under *Advanced settings*. Each **blacklist entry can block only the tiers you pick** (GitHub #12), and you can **blacklist straight from** the item tier and per-bot tables. **Lever-called groups** can be split between Raiders and Rogues (plus Black Division when that mod is installed). Also **favorites** (a star next to each page title), a one-row tier summary, a map comparison table and a short logo intro. The minor version went up, so update server and client together to 1.2.0.
 
-**1.1.9:** Item tiers can **filter armor by class** (several at once) and sort by class, low or high first. On the Attachments tab, **pick a gun to see only the attachments that fit it** (including through mounts and handguards), split by gun slot or limited to direct fits. Per-bot gear › Durability gains **Weapon max durability** (the red value in Inspect) so looted guns can no longer be repaired back to new (the 100% default behaves as before). **Automatic tiers are reworked** (suggested by preset maker fxh3d): items sold by traders stay inside their trader-level band (LL1 T1–T2, LL2 T2–T4, LL3 T3–T5, LL4 T4–T6) and are ordered by price only within it; ammo is ordered by penetration within its caliber; items with no price data (0 or placeholders like 999999) go to the middle tier. Gear tiers gain an **Attachment tier shift** (−3 to +3, default 0). The built-in loadout preset is now just **Realistic Live-like**, and its 318 preset-check issues are fixed by tiering 143 base parts (now 0). Hand-set tiers stay; items you never tiered may now give bots different gear.
+**1.1.9:** Item tiers can **filter armor by class** (several at once) and sort by class, low or high first. On the Attachments tab, **pick a gun to see only the attachments that fit it** (including through mounts and handguards), split by gun slot or limited to direct fits. Per-bot gear › Durability gains **Weapon max durability** (the red value in Inspect) so looted guns can no longer be repaired back to new (the 100% default behaves as before). **Automatic tiers are reworked** (suggested by preset maker fxh3d): items sold by traders stay inside their trader-level band (LL1 T1–T2, LL2 T2–T4, LL3 T3–T5, LL4 T4–T6) and are ordered by price only within it; ammo is ordered by penetration within its caliber; items with no price data (0 or placeholders like 999999) go to the middle tier. Gear tiers gain an **Attachment tier shift** (−3 to +3, default 0). Hand-set tiers stay; items you never tiered may now give bots different gear.
 
 **1.1.8:** The item-tier check now looks at **where an attachment mounts**. Move a sight to a lower tier while its only mount sits higher, and changing the tier asks whether to move the mount too (moving the mount up warns as well); Preset check lists it. A gun's optional slots (muzzle, grip…) that have nothing at that tier, so an above-tier part gets fitted, are shown for reference. Fixed the ask window being skipped on setups with many mod items.
 
@@ -118,7 +119,7 @@ The **Roll 10 raids** tool uses saved server settings. Entries requiring an even
 
 ## Credits
 
-The **Realistic Live-like** preset (named "Realistic and Extended PMC Loadouts" up to 1.0.4) is borrowed with permission from **mip01**’s **APBS Realistic and Extended PMC Loadouts Preset** (Realistic Live-like from 1.0.4; 7 tiers and 33 tables). Thank you, mip01, for the great preset. Full credits are in [CREDITS.md](CREDITS.md).
+Credits are in [CREDITS.md](CREDITS.md).
 
 ## License
 
