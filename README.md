@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://danyhappy564-cmyk.github.io/Gravity/"><img alt="소개 사이트 열기" src="https://img.shields.io/badge/%EC%86%8C%EA%B0%9C%20%EC%82%AC%EC%9D%B4%ED%8A%B8-%EC%97%B4%EA%B8%B0-3d7be0?style=for-the-badge"></a>
+  <a href="https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0"><img alt="1.3.0 받기 (SPT 4.1)" src="https://img.shields.io/badge/%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84-%EB%B0%9B%EA%B8%B0-2ea043?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 ## 변경 이력
@@ -23,8 +24,6 @@
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-후원하기-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
 모드가 마음에 드셨다면 후원으로 응원해 주세요: https://buymeacoffee.com/real_feels
-
-**지금은 받을 수 있는 파일이 없습니다.** 장비 프리셋 하나를 빼면서 이전 배포 파일을 내렸습니다.
 
 SPT **4.1**용 서버·클라이언트 모드입니다. 이 브랜치는 SPT 4.1용 마지막 판(1.3.0)이며, SPT 5.0판은 [`main` 브랜치](https://github.com/danyhappy564-cmyk/Gravity)에 있습니다. 레이드에 **누가, 언제, 어디서, 무엇을 들고** 나오는지를 한 곳에서 정합니다. 설정은 게임 서버가 켜져 있을 때 브라우저로 여는 웹 화면에서 합니다.
 
