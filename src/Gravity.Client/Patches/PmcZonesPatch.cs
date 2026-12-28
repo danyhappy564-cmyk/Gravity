@@ -46,6 +46,7 @@ namespace Gravity.Client.Patches
             int id = 0, players = 0, bots = 0, noCore = 0, linked = 0, spread = 0, navBad = 0;
             bool wantSpread = c.S.WavePoints == "spread" || c.S.PmcAnywhere;
             PathChecked = 0;
+            var eol = EolPointZones.IsMap(c.S.MapId) ? EolZones(all) : null; // 구역이 겹친 맵은 자료에 적힌 구역으로
             foreach (var p in all)
             {
                 if (p == null) continue;
@@ -54,6 +55,8 @@ namespace Gravity.Client.Patches
                 bool pmc = cat.ContainBotPmcCategory();
                 bool scav = wantSpread && cat.ContainBotCategory();
                 if (!player && !pmc && !scav) continue;
+                string? own = null;
+                if (eol != null && (own = eol.For(p.BotZoneName, V(p.Position), player)) == null) continue;
                 if (PointNav.IsBad(p)) { navBad++; continue; }
                 if (holder != null && cores is { Count: > 0 } && holder.GetCorePoint(p.CorePointId) == null)
                 {
@@ -62,7 +65,7 @@ namespace Gravity.Client.Patches
                     p.CorePointId = near.Id;
                     linked++;
                 }
-                var zone = bc.GetClosestZone(p.Position, out _);
+                var zone = own != null ? ZoneNamed(spawner, own) : bc.GetClosestZone(p.Position, out _);
                 if (zone == null) continue;
                 id++;
                 c.PointById[id] = p;
@@ -84,7 +87,18 @@ namespace Gravity.Client.Patches
             }
             Log.Info($"{c.S.MapId} PMC 후보 지점 {id}개(플레이어 {players}, 봇 PMC {bots}), 구역 {c.ZonePoints.Count}개" + (linked > 0 ? $", AI 이동망 시작점 이어 줌 {linked}개(경로 확인 {PathChecked})" : "") + (noCore > 0 ? $", 가까운 시작점 없어 제외 {noCore}개" : "") + (navBad > 0 ? $", 길 검사로 제외 {navBad}개" : "")
                 + (wantSpread ? $", 맵 전체 배치 후보 {spread}개(구역 {c.SpreadPoints.Count}개, 저격 구역 제외)" : ""));
+            if (eol != null) Log.Verbose($"{c.S.MapId} 구역별 PMC 자리: " + string.Join(", ", c.ZonePoints.Select(kv => $"{kv.Key.NameZone} {kv.Value.Count}")));
             return true;
+        }
+
+        private static EolPointZones EolZones(List<ISpawnPoint> all) =>
+            new EolPointZones(all.Where(p => p != null && p.Categories.ContainBotPmcCategory()).Select(p => ((string?)p.BotZoneName, V(p.Position))));
+
+        private static BotZone? ZoneNamed(BotSpawner spawner, string name)
+        {
+            foreach (var z in spawner._allBotZones)
+                if (z != null && z.NameZone == name) return z;
+            return null;
         }
 
         private const float MaxCoreDist = 40f;
