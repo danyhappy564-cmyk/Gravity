@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://danyhappy564-cmyk.github.io/Gravity/?lang=en"><img alt="Open the project site" src="https://img.shields.io/badge/Project%20site-Open-3d7be0?style=for-the-badge"></a>
+  <a href="https://github.com/danyhappy564-cmyk/Gravity/releases/latest"><img alt="Download latest" src="https://img.shields.io/badge/Latest-Download-2ea043?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 ## Changelog
@@ -23,8 +24,6 @@ The full changelog (132 entries) is in the [`changelog/`](changelog/) folder, 10
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/real_feels)
 
 If you like the mod, you can support it here: https://buymeacoffee.com/real_feels
-
-**There is no download right now.** Earlier builds were taken down when one loadout preset was removed.
 
 A server + client mod for SPT **5.0** (for SPT 4.1, get 1.2.x). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
