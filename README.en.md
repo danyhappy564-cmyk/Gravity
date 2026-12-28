@@ -17,7 +17,7 @@
 
 ## Changelog
 
-The full changelog (168 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-017.md`](changelog/CHANGELOG-017.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (170 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-017.md`](changelog/CHANGELOG-017.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.7
 
@@ -25,7 +25,7 @@ The full changelog (168 entries) is in the [`changelog/`](changelog/) folder, 10
 
 If you like the mod, you can support it here: https://ko-fi.com/real_feels
 
-A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0); its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
+A server + client mod for SPT **5.0** (there is currently no download for SPT 4.1; its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
 ## What it does
 
@@ -79,7 +79,7 @@ If you open the page from another PC or a Fika/LAN address (anything other than 
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
 
-**2.0.7:** New **Who fights whom** page (Advanced › Raid). Decide whether each of 14 bot sides is an enemy, neutral or a friend to the others, fixed or as a percentage. The default is the game's own relations.
+**2.0.7:** New **Who fights whom** page (Advanced › Raid). Decide whether each of 14 bot sides is an enemy, neutral or a friend to the others, fixed or as a percentage. The default is the game's own relations. A plate chance of 100% now fills every plate slot the armor has. The built-in Realistic Live-like loadout preset is gone (loadout settings you already applied stay as they are).
 
 - Fixed **PMCs walking past Black Division, Wedge and the Russian soldiers**. Most maps leave these relations blank.
 - If the installed **SAIN** sets relations itself, Gravity's relations switch off automatically.

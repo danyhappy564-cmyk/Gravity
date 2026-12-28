@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Gravity.Gear;
 
-/// <summary>R_F의 APBS ItemImportHelper.cs:44~45,1580~1599 폴더 ID 스캔을 이식·확장한다.</summary>
+/// <summary>모드 폴더에서 아이템 ID를 찾아 어느 모드의 것인지 알아낸다. R_F가 자기 포크에 직접 쓴 폴더 ID 스캔(2026-09-28)을 옮겨 넓힌 것이다.</summary>
 public static class GearItemSource
 {
     private static readonly Regex IdInText = new("[\"']([0-9a-fA-F]{24})[\"']", RegexOptions.Compiled);
