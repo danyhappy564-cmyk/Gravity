@@ -174,12 +174,13 @@ public static class RaidSpawnApplier
         // 2.0.0: 원래 항목이 없는 보스·특수 봇을 새로 넣을 구역 = 이 맵 보스형 항목(PMC·Gravity가 넣은 항목 빼고)의 구역 중 Boss 지점이 있는 곳.
         // SPT 5.0 자료는 바닐라 PMC 항목에도 구역이 있어(인터체인지 ZoneBearCamp·세관 ZoneWade·해안선 ZoneRailWays 등, Boss 지점 없음)
         // 다 모으면 보스가 PMC 출발 구역에서 오류 기록과 함께 나온다. 등대 Zone_Helicopter처럼 게임에 없는 이름도 여기서 빠진다.
-        // 즈랴치 항목 구역(등대 섬, 게임은 저격 구역)도 뺀다 — 5.0 등대는 보스 구역이 셋뿐이라 섬이 1/3로 뽑혔다(12-09 인게임).
+        // 포보디르 무대도 뺀다. 즈랴치 항목 구역(등대 섬, 게임은 저격 구역)도 뺀다 — 5.0 등대는 보스 구역이 셋뿐이라 섬이 1/3로 뽑혔다(12-09 인게임).
         // 스폰 지점 자료가 없거나 남는 게 없으면 예전 목록(맵 모든 항목 구역).
         var bossPoints = MapCatalog.BossPointZones(loc);
         var auto = bossPoints == null ? valid.ToArray()
             : MapCatalog.Split(loc.BossLocationSpawn.Where(e => !MapCatalog.IsPmc(e) && e.SptId != "gravity"
-                    && e.BossName?.Contains("Zryachiy", StringComparison.OrdinalIgnoreCase) != true).Select(e => e.BossZone))
+                    && e.BossName?.Contains("Zryachiy", StringComparison.OrdinalIgnoreCase) != true
+                    && e.BossName != SeasonBackport.BossRole).Select(e => e.BossZone))
                 .Where(bossPoints.Contains).ToArray();
         if (auto.Length == 0) auto = MapCatalog.BossCapable(loc, valid.ToArray());
         var specialByRole = (cfg.Specials ?? new Dictionary<string, SpecialSettings>())

@@ -29,8 +29,17 @@ public static class GameWindow
         ("Body", "상의", "Top"), ("Feet", "하의", "Pants"), ("ArmBand", "완장", "Armband"), ("Belt", "벨트", "Belt"),
     ];
 
-    /// <summary>봇 묶음과 이름 — 웹 index.html의 ROLE_GROUPS와 같아야 한다(시험이 대조).</summary>
-    internal static readonly (string Ko, string En, (string Id, string Ko, string En)[] Bots)[] Groups =
+    /// <summary>봇 묶음과 이름 — 웹 index.html의 ROLE_GROUPS와 같아야 한다(시험이 대조). Season Backport의 새 봇은 그 모드가 있을 때만(웹 SEASON.bots와 같은 이름).</summary>
+    internal static (string Ko, string En, (string Id, string Ko, string En)[] Bots)[] Groups => !SeasonBackport.Installed ? Known :
+    [
+        .. Known.Select(g => g.En switch
+        {
+            "BOSSES" => (g.Ko, g.En, [.. g.Bots, (SeasonBackport.GearIds[0], "포보디르", "Povadyr")]),
+            "FOLLOWERS" => (g.Ko, g.En, [.. g.Bots, (SeasonBackport.GearIds[1], "포보디르 부하", "Povadyr guards"), (SeasonBackport.GearIds[2], "포보디르 환영", "Povadyr phantoms")]),
+            _ => g,
+        }),
+    ];
+    private static readonly (string Ko, string En, (string Id, string Ko, string En)[] Bots)[] Known =
     [
         ("PMC", "PMC", [("usec", "USEC", "USEC"), ("bear", "BEAR", "BEAR")]),
         ("스캐브", "SCAVS", [("scav", "일반 스캐브", "Scav"), ("marksman", "저격 스캐브", "Sniper scav"), ("pscav", "플레이어 스캐브", "Player scav")]),

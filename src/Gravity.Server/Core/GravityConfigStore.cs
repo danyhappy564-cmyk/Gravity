@@ -48,6 +48,8 @@ public sealed class GravityConfigStore(string configFile, string backupDir)
     public SaveResult Save(JsonNode state)
     {
         if (state is not JsonObject) return new SaveResult(false, "state는 JSON 객체여야 합니다", []);
+        state = state.DeepClone();
+        lock (_lock) SeasonBackport.KeepHidden(RawState as JsonObject, (JsonObject)state);
         var clamped = new List<string>();
         var cfg = ConfigModel.FromState(state, clamped);
         lock (_lock)

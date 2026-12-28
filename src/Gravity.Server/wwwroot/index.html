@@ -1252,15 +1252,16 @@ const u=k=>tr(UI[k]);
 var BLSRV=null,BLNAMES={},blTimer=0,blAsked={};
 let serverMeta=null,serverErr='',serverWarn='',lastRaid=null; // 시험 렌더(아래 Object.keys(P))가 서버 연결 코드보다 먼저 돌아서 위쪽에 둔다
 const SVM={on:true,preset:'260907',raidAdd:60,disableEvents:true,forceXmas:false,forceHallo:false,bots:false,pmc:false,aiOverride:false};
+const mapOf=([id,ko,en,base,det,src,pmc,scav])=>({id,name:T(ko,en),base,pmc,scav,get det(){return this.base+(SVM.on?SVM.raidAdd:0);},get src(){return SVM.on&&SVM.raidAdd?'SVM +'+SVM.raidAdd:'';}});
 const MAPS=[
  ['bigmap','세관','Customs',40,120,'SVM',16,22],['woods','삼림','Woods',40,40,'',14,20],['factory4_day','공장 · 낮','Factory · Day',20,20,'',6,10],
  ['factory4_night','공장 · 밤','Factory · Night',25,25,'',6,10],['rezervbase','리저브','Reserve',40,60,'SVM',13,20],['shoreline','해안선','Shoreline',45,45,'',16,22],
  ['interchange','인터체인지','Interchange',40,40,'',15,22],['laboratory','랩 (연구소)','The Lab',35,35,'',10,0],['lighthouse','등대','Lighthouse',40,40,'',13,20],
  ['tarkovstreets','타르코프 시내','Streets of Tarkov',50,50,'',18,24],['sandbox','그라운드 제로','Ground Zero',35,35,'',8,12],
  ['sandbox_high','그라운드 제로 21+','Ground Zero 21+',35,35,'',10,12],['labyrinth','미궁','The Labyrinth',15,15,'',4,6]
-].map(([id,ko,en,base,det,src,pmc,scav])=>({id,name:T(ko,en),base,pmc,scav,get det(){return this.base+(SVM.on?SVM.raidAdd:0);},get src(){return SVM.on&&SVM.raidAdd?'SVM +'+SVM.raidAdd:'';}}));
+].map(mapOf);
 const mapById=id=>MAPS.find(m=>m.id===id);
-const mname=id=>tr(mapById(id).name);
+const mname=id=>{const m=mapById(id);return m?tr(m.name):id;}; // 빠진 모드의 맵 값이 '바뀐 값' 목록에 있어도 멈추지 않게
 const Z=(id,ko,en,kind,w=100,lair=false)=>({id,name:T(ko,en),kind,w,lair});
 /** 구역 켜짐: 설정 칸이 있으면 그 값, 없으면 보스 소굴만 끔(서버 ClientSettingsBuilder.ExcludedZones와 같은 규칙, 2.0.0). */
 const zoneOn=(z,zz)=>zz?zz.on!==false:!z.lair;
@@ -1280,7 +1281,7 @@ const ZONES={
  sandbox_high:[Z('hq','테라그룹 본사','TerraGroup HQ','both',120),Z('parking','주차장','Parking','scav'),Z('square','광장','Square','both'),Z('bank','은행','Bank','pmc'),Z('build','공사장','Construction','scav')],
  labyrinth:[Z('gate','입구','Entrance','both'),Z('north','북쪽 회랑','North Hall','both'),Z('south','남쪽 회랑','South Hall','both'),Z('ritual','의식의 방','Ritual Room','pmc',70),Z('cells','감방','Cells','scav')]
 };
-const zname=(map,z)=>z==='default'?tr(T('기본 자리','Default spot')):tr((ZONES[map].find(x=>x.id===z)||{name:z}).name);
+const zname=(map,z)=>z==='default'?tr(T('기본 자리','Default spot')):tr(((ZONES[map]||[]).find(x=>x.id===z)||{name:z}).name);
 const B=(id,ko,en,maps,chance,esc,time,zones={})=>({id,name:T(ko,en),maps,chance,esc,time,zones});
 // 1.0.6 주간 보스 안내: 서버가 meta.weekly로 SPT가 고른 이번 주 보스를 알려 준다.
 const WEEKLY_ROLE={bossBully:'reshala',bossKojaniy:'shturman',bossTagilla:'tagilla',bossGluhar:'glukhar',bossSanitar:'sanitar',bossKilla:'killa',bossKolontay:'kollontay',bossKnight:'goons'};
@@ -1361,6 +1362,22 @@ const ROLE_GROUPS=[
 const LEVELED=['usec','bear','scav','marksman','pscav'];
 const ROLES=ROLE_GROUPS.flatMap(([,l])=>l.map(([id,ko,en])=>({id,name:T(ko,en)})));
 const roleName=id=>tr((ROLES.find(r=>r.id===id)||{name:id}).name);
+/** Season Backport 모드의 새 맵(End of the Line)과 새 보스(포보디르). 서버 맵 자료에 그 맵이 있을 때만 목록에 더하고 없으면 뺀다(applyMeta → seasonLists).
+    서버 Core/SeasonBackport.cs와 같은 id·이름. 봇 이름은 게임 안 AppleTree 창(AppleTree/GameWindow.cs)과도 같다. */
+const SEASON={on:false,want:null,map:'end_of_line',boss:'povadyr',bots:{BOSSES:[['boss_povadyr','포보디르','Povadyr']],FOLLOWERS:[['f_povadyr','포보디르 부하','Povadyr guards'],['f_povadyr_phantom','포보디르 환영','Povadyr phantoms']]}};
+/** 자기 맵에만 나오고 보스 공통 확률을 따르지 않는 보스(서버 RaidSpawnApplier.OwnMapOnly). */
+const ownMapBoss=id=>id==='zryachiy'||id===SEASON.boss;
+function seasonLists(on){
+  if(on===SEASON.on)return;SEASON.on=on;
+  const {map,boss,bots}=SEASON,cut=(list,f)=>list.splice(0,list.length,...list.filter(f));
+  cut(MAPS,m=>m.id!==map);delete ZONES[map];delete BOSSZ[map];cut(BOSSES,b=>b.id!==boss);
+  ROLE_GROUPS.forEach(([n,l])=>{const add=bots[n.en]||[];cut(l,x=>!add.some(y=>y[0]===x[0]));if(on)l.push(...add);});
+  if(on){MAPS.push(mapOf([map,'End of the Line','End of the Line',40,40,'',8,0]));ZONES[map]=[];BOSSES.push(B(boss,'포보디르','Povadyr',[map],100,[0,0],[0,0]));}
+  cut(ROLES,()=>false);ROLES.push(...ROLE_GROUPS.flatMap(([,l])=>l.map(([id,ko,en])=>({id,name:T(ko,en)}))));
+  PRESETS.forEach(p=>{const style={endless:{style:'infinite'},startonly:{style:'start',scavStyle:'start'}}[p.id]||{};
+    for(const k in style){const f='maps.'+map+'.'+k;if(on)p.patch[f]=style[k];else delete p.patch[f];}});
+  if(!on){if(bossSel===boss)bossSel='reshala';if(mapSel===map)mapSel='bigmap';if(flowMap===map)flowMap='bigmap';if(devMap===map)devMap='bigmap';if(spawnTab===map)spawnTab='all';cut(batch,id=>id!==map);if(/povadyr/.test(roleSel))roleSel='usec';}
+}
 const EVENTS=[['halloween',T('할로윈','Halloween'),''],['christmas',T('크리스마스','Christmas'),'']];
 
 /* ================= tier item catalog ================= */
@@ -1444,9 +1461,9 @@ function makeDefaults(){
   MAPS.forEach(m=>{const z={};ZONES[m.id].forEach(x=>z[x.id]={on:!x.lair,w:x.w});
     maps[m.id]={ovr:{flow:false,scav:false,near:false,dist:false,hotspot:false,limits:false},override:false,style:['labyrinth'].includes(m.id)?'infinite':'waves',scavStyle:'waves',inf:{delay:45,batch:2,pmcShare:50,jitter:30},start:{scav:true},
       startPmcPct:35,interval:6,waveMin:2,waveMax:4,early:1.2,mid:1,late:.6,original:true,variant:true,
-      cap:m.id==='labyrinth'?10:m.id.startsWith('factory')?14:m.id==='tarkovstreets'?30:24,capOn:false,capAuto:false,pmcDist:m.id.startsWith('factory')||m.id==='labyrinth'?40:m.id==='laboratory'?80:120,scavDist:m.id.startsWith('factory')||m.id==='labyrinth'?30:80,scavVanilla:false,zones:z,zonesAlt:{}};});
+      cap:m.id==='labyrinth'?10:m.id.startsWith('factory')?14:m.id==='tarkovstreets'?30:m.id===SEASON.map?25:24,capOn:false,capAuto:false,pmcDist:m.id.startsWith('factory')||m.id==='labyrinth'?40:m.id==='laboratory'||m.id===SEASON.map?80:120,scavDist:m.id.startsWith('factory')||m.id==='labyrinth'?30:80,scavVanilla:false,zones:z,zonesAlt:{}};});
   const bosses={};BOSSES.forEach(b=>{const mm={},zz={};MAPS.forEach(m=>{mm[m.id]=b.maps.includes(m.id);zz[m.id]=b.zones[m.id]?[...b.zones[m.id]]:['default'];});
-    bosses[b.id]={on:true,chance:b.chance,escMin:b.esc[0],escMax:b.esc[1],tFrom:b.time[0],tTo:b.time[1],noVanilla:false,followers:true,extra:false,diff:'dist',maps:mm,zones:zz,mapChance:{},...(b.id==='goons'?{members:{bigpipe:true,birdeye:true}}:{})};});
+    bosses[b.id]={on:true,chance:b.chance,escMin:b.esc[0],escMax:b.esc[1],tFrom:b.time[0],tTo:b.time[1],noVanilla:false,followers:true,extra:false,diff:'dist',maps:mm,zones:zz,mapChance:{},...(b.id==='goons'?{members:{bigpipe:true,birdeye:true}}:{}),...(b.id===SEASON.boss?{diff:'normal',guards:true}:{})};});
   const specials={};SPECIALS.forEach(([id,,ch,size])=>{const c={};MAPS.forEach(m=>c[m.id]=ch[m.id]||0);specials[id]={on:true,chance:c,min:size[0],max:size[1],...(id==='cultists'?{warMin:Math.max(0,size[0]-1),warMax:Math.max(0,size[1]-1)}:{}),tFrom:0,tTo:0,xFrom:0,xTo:0};
     // 레이더·로그(ABPS식): 원래 스폰(레버·탈출구 이벤트 포함)은 그대로 두고, 맵 확률·인원은 따로 넣는 "추가 스폰"에만(기본 0% = 원래 스폰만)
     if(SPEC_EXTRA.includes(id))Object.assign(specials[id],{vanilla:true,vanillaMax:0,keep:{},extra:Object.fromEntries(MAPS.map(m=>[m.id,0])),extraMin:size[0],extraMax:size[1],extraCount:1,extraCurve:{early:1,mid:1,late:1}});});
@@ -1472,7 +1489,7 @@ function makeDefaults(){
     events:{halloween:{mode:'auto',zTagilla:'default',zTagillaChance:25,zFactory:25,zLab:25,nightCult:40,summon:true,gear:true,ztagT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},ritual:{peace:'table',cult:'table',revenge:'table'},zmap:{factory:{botCap:0,zas:{mode:'default',style:'waves',every:60,groups:9,start:2,chance:100,min:6,max:7,from:2,to:14,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpm:{mode:'default',style:'waves',every:60,groups:8,start:1,chance:100,min:6,max:6,from:4,to:14,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpc:{mode:'default',style:'waves',every:60,groups:4,start:4,chance:50,min:1,max:4,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}},lab:{botCap:0,zas:{mode:'default',style:'waves',every:60,groups:10,start:2,chance:100,min:6,max:6,from:2,to:19,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpm:{mode:'default',style:'waves',every:60,groups:13,start:2,chance:100,min:6,max:6,from:4,to:20,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpc:{mode:'default',style:'waves',every:60,groups:5,start:5,chance:50,min:1,max:4,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}}}},christmas:{mode:'auto',santa:25,gifts:true,snow:true,gear:true,santaT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}},newyears:{mode:'auto',fireworks:true},aprilfools:{mode:'off',gnomes:true},scourge:{mode:'auto'},detect:true},
     gear:{poolVer:2,chanceVer:2,pmcLootFir:false,itemTier:{},thermalAdd:[],thermalRemove:[],tierMode:'level',tierRange:'near',mixPct:15,fixedTier:4,startTier:1,lv:lvDefaults(),splitAmmo:true,thermalsT7:true,seasonal:true,clothingLevel:true,clothingRange:'near',modClothUnlockTier:4,modClothCheap:false,partsShift:0,bagLoot:'auto',inheritTier:false,noQuest:true,pns:{on:true,pmcOnly:true,unlootable:true},tiers},
     roles,
-    weapons:{range:Object.fromEntries(MAPS.map(m=>[m.id,['woods','lighthouse','shoreline'].includes(m.id)?65:m.id.startsWith('factory')||m.id==='laboratory'||m.id==='labyrinth'?15:40])),
+    weapons:{range:Object.fromEntries(MAPS.map(m=>[m.id,['woods','lighthouse','shoreline'].includes(m.id)?65:m.id.startsWith('factory')||m.id==='laboratory'||m.id==='labyrinth'||m.id===SEASON.map?15:40])),
       ver:2,looseAmmo:{on:true,chance:40,limit:2,stack:'eft',min:50,max:100},bigMag:{on:false,count:1,rounds:60},spareMag:{on:false},stock:true,dust:true,scope:true,muzzle:{force:false},partTiers:true,modLimit:false,scopeLimit:2,tacLimit:1,day:{on:false,nvg:10},night:{nvg:60,thermal:8,lightOn:false,light:40,followClock:true}},
     mods:{autoFill:true,helmetPatches:false,on:false,disabledBy:{weapons:[],equipment:[],attachments:[],other:[]},subset:true,weapons:15,attachments:100,equipment:25,other:10,clothingCount:4,mult:100,pmcOnly:true,allowed},
     client:{preload:6,perFrame:1,perf:'balanced',pmcAnywhere:false},
@@ -1524,7 +1541,7 @@ function labelFor(p){
     if(k[2]==='inf')return `${mn} · ${tr(T('무한 보충','Endless'))} · ${k[3]}`;
     if(k[2]==='scavGen')return `${mn} · ${tr(T('웨이브 생성기','Wave generator'))} · ${tr(({first:T('첫 웨이브','First wave'),interval:T('웨이브 간격','Wave interval'),min:T('웨이브당 최소','Min per wave'),max:T('웨이브당 최대','Max per wave')})[k[3]]||k[3])}`;
     return `${mn} · ${tr(MAPF[k[2]]||k[2])}`;}
-  if(k[0]==='bosses'){const b=BOSSES.find(b=>b.id===k[1]);const bn=tr(b.name);
+  if(k[0]==='bosses'){const b=BOSSES.find(b=>b.id===k[1]);const bn=b?tr(b.name):k[1];
     if(k[2]==='maps')return `${bn} · ${mname(k[3])}`;if(k[2]==='zones')return `${bn} · ${mname(k[3])} · ${tr(T('스폰 구역','zones'))}`;return `${bn} · ${tr(BOSSF[k[2]]||k[2])}`;}
   if(k[0]==='spawn'&&k[1]==='groupCap'&&k[2]==='rules')return `${tr(T('그룹 제한','Group limit'))} ${+k[3]+1} · ${({size:tr(T('인원','size')),cmp:tr(T('기준','match')),count:tr(T('최대 개수','max count'))})[k[4]]||k[4]}`;
   if(k[0]==='gear'&&k[1]==='lv'){if(k[2]==='deltas'||k[2]==='scavDeltas')return `${tr(T('봇 레벨','Bot level'))} · ${k[2]==='scavDeltas'?tr(T('스캐브','Scavs')):'PMC'} · T${+k[3]+1} ${k[4]==='b'?tr(T('아래로','below')):tr(T('위로','above'))}`;if(k[2]==='weights')return `${tr(T('섞기 표','Mix table'))} · T${+k[3]+1} → T${+k[4]+1}`;return `${tr(T('봇 레벨','Bot level'))} · ${k[2]}`;}
@@ -1620,7 +1637,7 @@ function cardFor(p){const f=p.startsWith('spawn.')?p.slice(6):p;return Object.ke
 function mapFieldCard(p){const k=p.split('.');if(k[0]!=='maps')return '';if(MAPFIELDS.includes(k[2]))return 'flow';return cardFor(k.slice(2).join('.'));}
 function cardOn(mid,id){const o=state.maps[mid];return o?.ovr?.[id]??(id==='flow'&&!!o?.override);}
 function localPath(mid,p){return `maps.${mid}.`+(p.startsWith('spawn.')?p.slice(6):p);}
-function sharedValue(mid,p){let v=get(p);if(v===undefined&&p==='spawn.pmcDist')v=mid?(mid.startsWith('factory')||mid==='labyrinth'?40:mid==='laboratory'?80:120):120;
+function sharedValue(mid,p){let v=get(p);if(v===undefined&&p==='spawn.pmcDist')v=mid?(mid.startsWith('factory')||mid==='labyrinth'?40:mid==='laboratory'||mid===SEASON.map?80:120):120;
   if(v===undefined&&p==='spawn.scavDist')v=mid&&(mid.startsWith('factory')||mid==='labyrinth')?30:80;return v;}
 function fieldValue(mid,p){const card=cardFor(p);if(mid&&cardOn(mid,card)){const v=get(localPath(mid,p));if(v!==undefined){const base=sharedValue(mid,p);return base&&typeof base==='object'?mergeInto(clone(base),v):v;}const f=p.startsWith('spawn.intensity.')?p.slice(16):'';if(f&&get(`maps.${mid}.${f}`)!==undefined)return get(`maps.${mid}.${f}`);}return sharedValue(mid,p);}
 function putPath(obj,path,value){const parts=path.split('.'),last=parts.pop();let o=obj;for(const k of parts){if(!o[k]||typeof o[k]!=='object')o[k]={};o=o[k];}o[last]=value;}
@@ -1650,14 +1667,14 @@ function plan(m,c=cfgFor(m)){
   return{start,waves:ts.map(({f,t})=>{const k=intensityAt(c,t,raid)*(1+bl*(2*f-1));return{t,min:Math.max(0,Math.round(c.waveMin*k)),max:Math.max(0,Math.round(c.waveMax*k))};}),raid,end,inf:false};
 }
 /** 보스 등장 확률. mid를 주면 그 맵의 맵별 값(bosses.<id>.mapChance.<mid>)이 공통·기본보다 우선(서버 RaidSpawnApplier.BossChanceFor와 같은 규칙). */
-const bossChance=(b,mid)=>{const bb=state.bosses[b.id],mc=bb.mapChance;if(mid&&mc&&typeof mc[mid]==='number')return mc[mid];return state.bossCommon.on&&b.id!=='zryachiy'?state.bossCommon.chance:bb.chance;};
+const bossChance=(b,mid)=>{const bb=state.bosses[b.id],mc=bb.mapChance;if(mid&&mc&&typeof mc[mid]==='number')return mc[mid];return state.bossCommon.on&&!ownMapBoss(b.id)?state.bossCommon.chance:bb.chance;};
 const bossesOn=m=>BOSSES.filter(b=>state.bosses[b.id].on&&state.bosses[b.id].maps[m.id]&&bossChance(b,m.id)>0);
 // 맵별 등장 목록(1.0, 사용자 11-10): 이 맵에 나오는 보스·특수 봇·팩션. "원본" = 서버 맵 자료(roster)에 있는 것(서버가 없으면 웹 기본표).
 // 켜고 끄기는 보스 맵 칸·특수 봇 맵 확률(레이더·로그는 원래 스폰 유지 keep)·팩션 맵 칸과 같은 값이다. 전체가 꺼진 것은 흐리게(그 페이지에서 켬).
 function mapRoster(m){const meta=serverMeta&&(serverMeta.maps||[]).find(x=>x.id===m.id),rs=meta&&meta.roster?Object.keys(meta.roster).map(x=>x.toLowerCase()):null,has=r=>!!r&&rs.includes(String(r).toLowerCase());
   const items=[],add=[];
   BOSSES.forEach(b=>{const bb=state.bosses[b.id],van=rs?has(BOSS_ROLE[b.id]):b.maps.includes(m.id),on=!!bb.maps[m.id];
-    if(!van&&!on){if(b.id!=='zryachiy')add.push({type:'boss',id:b.id,name:b.name});return;}
+    if(!van&&!on){if(!ownMapBoss(b.id))add.push({type:'boss',id:b.id,name:b.name});return;}
     items.push({type:'boss',id:b.id,name:b.name,on:bb.on&&on,tag:van?'van':'add',off:!bb.on});});
   SPECIALS.forEach(([id,n,ch])=>{
     const sp=state.specials[id],ex=SPEC_EXTRA.includes(id),van=rs?has(SPEC_ROLE[id]):(ch[m.id]||0)>0;
@@ -1709,10 +1726,12 @@ function mapEntries(m){const meta=serverMeta&&(serverMeta.maps||[]).find(x=>x.id
 const TL_OPEN_KEY='gravity.tlOpen';let tlOpen={};try{tlOpen=JSON.parse(localStorage.getItem(TL_OPEN_KEY)||'{}')||{};}catch(e){tlOpen={};}
 function tlToggle(id){tlOpen[id]=!tlOpen[id];try{localStorage.setItem(TL_OPEN_KEY,JSON.stringify(tlOpen));}catch(e){}}
 const ROLE_NAME={pmcBot:T('레이더','Raiders'),exUsec:T('로그','Rogues'),blackDivAssault:T('블랙 디비전','Black Division'),pmcBotBlackDiv:T('블랙 디비전','Black Division'),sectantPriest:T('컬티스트','Cultists'),arenaFighterEvent:T('블러드하운드','Bloodhounds'),
+  bossPovadyr:T('포보디르','Povadyr'),followerPovadyr:T('포보디르 부하','Povadyr guards'),followerPovadyrPhantom:T('포보디르 환영','Povadyr phantoms'),
   bossPartisan:T('파르티잔','Partisan'),bossBoarSniper:T('카반 저격수','Kaban snipers'),bossKillaAgro:T('킬라(미궁)','Killa (Labyrinth)'),tagillaHelperAgro:T('타길라 부하','Tagilla helpers'),
   sectactPriestEvent:T('할로윈 의식 컬티스트','Halloween ritual cultists'),ravangeZryachiyEvent:T('복수의 즈랴치','Vengeful Zryachiy')};
 const spawnRoleName=r=>ROLE_NAME[r]?tr(ROLE_NAME[r]):r;
-function trigLabel(id){const x=/^autoId_0*(\d+)_EXFIL$/.exec(id||'');if(x)return fmt(tr(T('탈출구 스위치 {n}','Exfil switch {n}')),{n:x[1]});if(/D2_LEVER/i.test(id))return tr(T('D2 레버','D2 lever'));
+function trigLabel(id){const st=/^PovadyrState(\d+)$/.exec(id||''),am=/^AmbushCrate(\d+)$/.exec(id||'');if(st)return fmt(tr(T('보스전 {n}단계','Boss fight stage {n}')),{n:st[1]});if(am)return fmt(tr(T('상자 매복 {n}','Crate ambush {n}')),{n:am[1]});
+  const x=/^autoId_0*(\d+)_EXFIL$/.exec(id||'');if(x)return fmt(tr(T('탈출구 스위치 {n}','Exfil switch {n}')),{n:x[1]});if(/D2_LEVER/i.test(id))return tr(T('D2 레버','D2 lever'));
   const ev={raider_simple_patroling:T('순찰 트리거','Patrol trigger'),PARTISAN_TRIGGER:T('파르티잔 등장','Partisan event'),BossBoarBorn:T('카반 등장 때','When Kaban spawns'),EVENT_FOR_KILLA:T('킬라 이벤트','Killa event'),AGRO_HELPERS_EVENT:T('타길라 부하 이벤트','Tagilla helper event'),MASS_HELPERS_EVENT:T('타길라 부하 대거','Mass helper event'),
     ZryachiyPeaceKill:T('즈랴치 처치 뒤','After Zryachiy dies'),SummonComplete:T('의식 성공 뒤','After the ritual')}[id];return ev?tr(ev):id;}
 function trigRule(mid,trig,role){const r=((state.triggers||{})[mid]||{})[trig];return (r&&r[role])||{};}
@@ -2056,7 +2075,7 @@ function timelineBase(m,big=false){
   if(Y.boss){const pos=[];bs.forEach((b,i)=>{const bb=state.bosses[b.id],ch=bossChance(b,m.id),t0=bb.tFrom,t1=Math.max(bb.tTo,bb.tFrom);let yy=Y.boss-(bs.length-1)*10+i*20;
     if(t1>t0)s+=`<line x1="${x(t0)}" x2="${x(t1)}" y1="${yy}" y2="${yy}" stroke="#e8b04b" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>`;
     const lx=x(t0)+12+pos.filter(v=>Math.abs(v-x(t0))<4).length*0;pos.push(x(t0));
-    s+=`<text x="${x(t0)}" y="${yy+6}" fill="#e8b04b" font-size="17" text-anchor="middle" opacity="${ch?1:.35}"${ed?` data-drag="boss|${b.id}" class="tlc tld"`:''}>★</text><text x="${lx}" y="${yy+5}" fill="#f0d08a" font-size="12.5" stroke="#101722" stroke-width="5" stroke-linejoin="round" paint-order="stroke" opacity="${ch?1:.45}"${pp('boss|'+b.id)}>${tr(b.name)} ${ch}%</text>`;});}
+    s+=`<text x="${x(t0)}" y="${yy+6}" fill="#e8b04b" font-size="17" text-anchor="middle" opacity="${ch?1:.35}"${ed?b.id===SEASON.boss?pp('boss|'+b.id):` data-drag="boss|${b.id}" class="tlc tld"`:''}>★</text><text x="${lx}" y="${yy+5}" fill="#f0d08a" font-size="12.5" stroke="#101722" stroke-width="5" stroke-linejoin="round" paint-order="stroke" opacity="${ch?1:.45}"${pp('boss|'+b.id)}>${tr(b.name)} ${ch}%</text>`;});}
   if(Y.scourge){const g=scg.mode==='gravity',evA=!g&&(state.events.scourge.mode==='auto'||evOwn()==='spt'),op=+scg.chance>0?(evA?.5:1):.35,n=1+(+scg.escort||0),win=g&&scg.style==='window',t0=win?p.raid*scg.tMin/100:0,t1=win?p.raid*Math.max(scg.tMin,scg.tMax)/100:0;
     const lab=tr(g?T(`스커지 (Gravity) ${scg.chance}% · ${n}명`,`Scourge (Gravity) ${scg.chance}% · ${n} bots`):T(`스커지 (이벤트) ${scg.chance}% · ${n}명`,`Scourge (event) ${scg.chance}% · ${n} bots`))+(evA?' · '+tr(T('10/16~10/20만','Oct 16–20 only')):'');
     s+=(win?`<line x1="${x(t0)}" x2="${x(t1)}" y1="${Y.scourge}" y2="${Y.scourge}" stroke="#e0786a" stroke-width="6" stroke-opacity="${(.85*op).toFixed(2)}" stroke-linecap="round"${pp('fac|scourge')}/>`:`<text x="${x(0)}" y="${Y.scourge+6}" fill="#e0786a" font-size="17" text-anchor="middle" opacity="${op}">★</text>`)
@@ -2157,7 +2176,7 @@ function popSpecs(kind,arg,m){if(kind==='evbot')return evPopSpecs(arg,m);const c
     const [p,o]=F('startPmcPct');return {title:tr(T('시작 PMC','Starting PMCs')),rows:[[T('시작 때 나오는 PMC 비율','Starting PMC share'),p,c.startPmcPct,0,100,1,UI.pct,o]]};}
   if(kind==='inf')return {title:tr(T('무한 보충','Endless refill')),rows:[[T('빈자리 채우는 간격','Refill delay'),`maps.${mid}.inf.delay`,c.inf.delay,10,300,5,UI.sec,''],[T('한 번에 채우는 최대 인원','Max per refill'),`maps.${mid}.inf.batch`,c.inf.batch,1,6,1,UI.ppl,'']]};
   if(kind==='scav')return {title:tr(T('스캐브','Scavs')),rows:[...(c.scav.startMode==='count'?[[T('시작 스캐브 최소 인원','Starting scavs · min'),F('scav.startMin')[0],c.scav.startMin,0,40,1,UI.ppl,F('scav.startMin')[1]],[T('시작 스캐브 최대 인원','Starting scavs · max'),F('scav.startMax')[0],c.scav.startMax,0,40,1,UI.ppl,F('scav.startMax')[1]]]:[[T('시작 스캐브 비율','Starting scav share'),F('scav.startPct')[0],c.scav.startPct,0,100,1,UI.pct,F('scav.startPct')[1]]]),[T('스캐브 시작 지연','Scav start delay'),F('scav.delay')[0],c.scav.delay,0,60,1,UI.min_,F('scav.delay')[1]],[T('보충 확인 간격','Refill check interval'),F('scav.refill')[0],c.scav.refill,30,600,10,UI.sec,F('scav.refill')[1]],[T('남은 레이드가 이 비율 이하면 스캐브 중단','Stop scavs below this % left'),F('hardStop.scavPct')[0],c.hardStop.scavPct,0,60,1,UI.pct,F('hardStop.scavPct')[1]],[T('동시에 살아 있는 스캐브 최대 (몇 마리까지)','Most scavs alive at once'),F('scav.softCap')[0],c.scav.softCap,0,60,1,UI.ppl,F('scav.softCap')[1]],[T('플레이어 한 명당 스캐브 최대','Scavs per player'),F('scav.perPlayer')[0],c.scav.perPlayer,0,100,1,UI.ppl,F('scav.perPlayer')[1]],[T('대기 봇이 이 수를 넘으면 보충 대기','Wait if more bots than this are pending'),F('scav.pending')[0],c.scav.pending,0,20,1,UI.ppl,F('scav.pending')[1]]],note:fmt(tr(T('예상 스캐브: {n}명 (레이드 전체). 맵 동시 봇 상한도 같이 지킵니다.','Expected scavs: {n} for the raid. The map bot cap still applies.')),{n:(()=>{try{const e=estimate(m);return e?e.smin+'–'+e.smax:'?';}catch(_){return '?';}})()})};
-  if(kind==='boss'){const b=BOSSES.find(x=>x.id===arg),bb=state.bosses[arg],common=state.bossCommon.on&&arg!=='zryachiy';const own=bb.mapChance&&typeof bb.mapChance[mid]==='number';return {title:tr(b.name),note:common&&!own?tr(T('지금은 "보스 공통 확률"이 켜져 있어 확률을 바꾸면 모든 보스에 적용됩니다.','Shared boss chance is on — the chance applies to every boss.')):own?tr(T('이 맵에 따로 정한 확률입니다. 보스 기본·공통 확률보다 우선합니다. 비우려면 보스 페이지의 맵별 확률 칸을 지웁니다.','This map has its own chance, which overrides the boss default/shared chance. Clear it in the per-map box on the Bosses page.')):'',rows:[(bb.mapChance&&typeof bb.mapChance[mid]==='number'?[T('이 맵 확률','Chance on this map'),`bosses.${arg}.mapChance.${mid}`,bb.mapChance[mid],0,100,1,UI.pct,'']:[common?T('보스 공통 확률','Shared boss chance'):T('나올 확률','Spawn chance'),common?'bossCommon.chance':`bosses.${arg}.chance`,bossChance(b),0,100,1,UI.pct,'']),[T('나오는 시각 (처음)','Spawn time (from)'),`bosses.${arg}.tFrom`,bb.tFrom,0,raid,1,UI.min_,''],[T('나오는 시각 (끝)','Spawn time (to)'),`bosses.${arg}.tTo`,bb.tTo,0,raid,1,UI.min_,'']]};}
+  if(kind==='boss'){const b=BOSSES.find(x=>x.id===arg),bb=state.bosses[arg],common=state.bossCommon.on&&!ownMapBoss(arg);const own=bb.mapChance&&typeof bb.mapChance[mid]==='number';return {title:tr(b.name),note:common&&!own?tr(T('지금은 "보스 공통 확률"이 켜져 있어 확률을 바꾸면 모든 보스에 적용됩니다.','Shared boss chance is on — the chance applies to every boss.')):own?tr(T('이 맵에 따로 정한 확률입니다. 보스 기본·공통 확률보다 우선합니다. 비우려면 보스 페이지의 맵별 확률 칸을 지웁니다.','This map has its own chance, which overrides the boss default/shared chance. Clear it in the per-map box on the Bosses page.')):'',rows:[(bb.mapChance&&typeof bb.mapChance[mid]==='number'?[T('이 맵 확률','Chance on this map'),`bosses.${arg}.mapChance.${mid}`,bb.mapChance[mid],0,100,1,UI.pct,'']:[common?T('보스 공통 확률','Shared boss chance'):T('나올 확률','Spawn chance'),common?'bossCommon.chance':`bosses.${arg}.chance`,bossChance(b),0,100,1,UI.pct,'']),...(arg===SEASON.boss?[]:[[T('나오는 시각 (처음)','Spawn time (from)'),`bosses.${arg}.tFrom`,bb.tFrom,0,raid,1,UI.min_,''],[T('나오는 시각 (끝)','Spawn time (to)'),`bosses.${arg}.tTo`,bb.tTo,0,raid,1,UI.min_,'']])]};}
   if(kind==='spec'){const def=SPECIALS.find(x=>x[0]===arg),ex=SPEC_EXTRA.includes(arg),sp=state.specials[arg],P0='specials.'+arg+'.',mn=mname(mid);
     const rows=ex?[
       [T('원래 스폰 시각 · 처음 (끝이 0이면 원래 시각)','Original spawn · from (0 end = original time)'),P0+'tFrom',sp.tFrom||0,0,raid,1,UI.min_,''],
@@ -2398,7 +2417,8 @@ function restoreNavigation(){
   const raw=location.hash.replace(/^#\/?/,'')||readLocal('gravity.page','quick'),[id,tab]=raw.split('/');
   const savedTab=readLocal('gravity.spawnTab','all');
   if(mapById(savedTab))mapSel=savedTab;
-  selectPage(id,tab??(id==='spawn'?savedTab:undefined));
+  const go=tab??(id==='spawn'?savedTab:undefined);selectPage(id,go);
+  SEASON.want=!SEASON.on&&(go===SEASON.map||/povadyr/.test(go||''))?[id,go,page]:null;
   // 애드온 화면(#appletree 등)은 스크립트가 늦게 붙어 지금은 메뉴에 없다 → 기억해 두었다가 addTab 때 그 화면으로(사용자가 그사이 옮기지 않았을 때만)
   addonWait=page!==id&&/^[a-z0-9-]{1,32}$/.test(id||'')?[id,tab,page]:null;
 }
@@ -2745,13 +2765,14 @@ function shortDescRules(){
 function shortBlock(full,short,inBtn){if(inBtn)return `<span class="dshort" title="${full.replace(/"/g,'&quot;')}">${short}</span>`;return `<span class="dshort">${short}</span><span class="dfull" hidden>${full}</span> <button type="button" class="dmore" data-more aria-expanded="false">${tr(T('자세히','More'))}</button>`;}
 const inButton=(h,i)=>h.lastIndexOf('<button',i)>h.lastIndexOf('</button>',i);
 /** 화면 HTML에서 긴 설명(태그 사이 글 전체가 원문과 같은 것)을 한 줄 + 자세히로 바꾼다. 속성 안(풍선 등)은 건드리지 않는다. */
+const mapCount=s=>MAPS.length===13?s:s.replace(/13(?=개 맵| maps)/g,MAPS.length);
 function shortenDescs(html){
   for(const r of shortDescRules()){
     if(!r.re&&!html.includes('>'+r.o+'<'))continue;
     const re=r.re||r.lit||(r.lit=new RegExp('>'+r.o.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'<','g'));
     html=html.replace(re,(m,...g)=>{const src=g[g.length-1],off=g[g.length-2],v={};r.names.forEach((n,i)=>v[n]=g[i]);return '>'+shortBlock(m.slice(1,-1),r.re?fmt(r.sh,v):r.sh,inButton(src,off))+'<';});
   }
-  return html;
+  return mapCount(html);
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-more]');if(!b)return;e.preventDefault();e.stopPropagation();
   const open=b.getAttribute('aria-expanded')!=='true',full=b.previousElementSibling,short=full&&full.previousElementSibling;
@@ -2963,7 +2984,8 @@ function hasVariantMap(id){const mm=serverMeta&&(serverMeta.maps||[]).find(m=>m.
 // zones = 서버 시작 때 걸려 있던 배치, zonesAlt = 다른 배치(서버 ConfigForLayout과 같은 규칙). 원본이 걸려 있던 맵(originalFirst)은 원본 탭이 먼저.
 function originalFirst(id){const mm=serverMeta&&(serverMeta.maps||[]).find(m=>m.id===id);return !!(mm&&mm.originalFirst);}
 function zoneLayout(id){return zoneLayouts[id]||(originalFirst(id)?'original':'variant');}
-function zoneView(id){const original=hasVariantMap(id)&&zoneLayout(id)==='original'&&originalZones[id],alt=hasVariantMap(id)&&(originalFirst(id)?!original:!!original);return {key:alt?'zonesAlt':'zones',zones:original?originalZones[id]:(ZONES[id]||[])};}
+function zoneView(id){const original=hasVariantMap(id)&&zoneLayout(id)==='original'&&originalZones[id],alt=hasVariantMap(id)&&(originalFirst(id)?!original:!!original);return {key:alt?'zonesAlt':'zones',zones:(original?originalZones[id]:(ZONES[id]||[])).filter(z=>id!==SEASON.map||z.kind==='pmc')};}
+const seasonZoneNote=id=>id===SEASON.map?notice(T('PMC 출발 구역 여섯 곳입니다. 매복 상자와 보스전 자리는 포보디르 보스전에 쓰여 PMC가 나오지 않으며 켤 수 없습니다.','These are the six PMC start zones. Crate ambush spots and the boss arena are used by the Povadyr fight; PMCs never spawn there and they cannot be turned on.'),'flat'):'';
 function zoneLayoutTabs(id){if(!hasVariantMap(id))return '';return `<div class="tabs">${(originalFirst(id)?['original','variant']:['variant','original']).map(v=>[v,v==='variant'?T('변형 배치','Variant layout'):T('원본 배치','Original layout')]).map(([v,l])=>`<button data-zone-layout="${v}" class="${zoneLayout(id)===v?'on':''}" ${v==='original'&&!originalZones[id]?'disabled':''}>${tr(l)}</button>`).join('')}</div>`+(!originalZones[id]?notice(T('SPT 원본 구역을 읽지 못했습니다. 서버의 SPT_Data 경로를 확인해야 원본 배치를 편집할 수 있습니다.','SPT original zones are unavailable. Check the server SPT_Data path to edit the original layout.'),'warn'):'');}
 
 let itemResults=[],itemQuery='',itemFetchSequence=0,itemError='',itemTimer;
@@ -3018,7 +3040,7 @@ const spawnMap={desc:T('맵마다 웨이브/무한 보충, 레이드 시간, 스
         +slider(pre+'inf.pmcShare',T('보충 중 PMC 비율','PMC share of refills'),T('나머지는 스캐브.','Rest are scavs.')):'')
      +(o.style==='start'?notice(T('시작 PMC 비율이 60% 미만이면 60%로 올려 계산합니다. 스캐브 방식은 따로 정합니다.','Starting PMC share is raised to at least 60%. Scav style is set independently.'),'flat'):'')
      +seg(pre+'scavStyle',MAPF.scavStyle,'',SCAV_STYLES)
-     +`<div class="ctl"><div class="ctl-h"><span>${tr(T('레이드 시간','Raid time'))}</span><span class="val">${m.det}${u('min_')}${m.src?' · '+m.src:''}</span></div><p class="muted small">${tr(T('실제 레이드 시간을 읽은 값입니다. Gravity는 이 시간을 바꾸지 않습니다.','Read from the real raid length. Gravity does not change it.'))}</p></div>`,{icon:'∞'}),zones:()=>card(T('스폰 구역','Spawn zones'),zoneLayoutTabs(m.id)+(cfgFor(m).placement==='vanilla'?notice(T('스폰 위치 방식이 "바닐라 지점"이라 가중치는 지금 쓰이지 않습니다.','Placement is "Vanilla" — weights unused.'),'flat'):'')+(()=>{const kinds=view.zones.reduce((a,z)=>{const on=zoneOn(z,zoneSettings[z.id]);if(z.kind==='pmc'||z.kind==='both'){a.p++;if(on)a.pOn++;}if(z.kind==='scav'||z.kind==='both'){a.s++;if(on)a.sOn++;}if(z.kind==='extra')a.x++;return a;},{p:0,pOn:0,s:0,sOn:0,x:0});const all=(kinds.p&&!kinds.pOn)||(kinds.s&&!kinds.sOn),some=kinds.pOn<kinds.p||kinds.sOn<kinds.s;return (kinds.x?notice(T('"스캐브 보충만" 구역은 바닐라 스캐브 웨이브에 없는 자리로, Gravity 스캐브 보충만 씁니다. "보스 소굴"은 보스·경비가 지키는 자리라 처음에는 꺼 둡니다.','"Scav refill only" zones are not in the vanilla scav waves; only Gravity scav refills use them. "Boss lair" zones are guarded boss spots, so they start off.'),'flat'):'')+(all?notice(T('한 종류(PMC 또는 스캐브)의 구역을 전부 끄면 봇이 나올 자리가 없어지므로 Gravity는 그 종류를 "전부 켬"으로 처리합니다.','If every zone of one kind (PMC or scav) is off, there is nowhere to spawn, so Gravity treats that kind as all on.'),'warn'):some?notice(T('끈 구역에서는 나오지 않습니다. 남은 구역의 지점이 막히면 PMC는 잠시 기다렸다가(최대 3분) 버려지니, 너무 적게 남기지 마십시오. 구역 끄기는 게임 플러그인이 있어야 적용됩니다.','Off zones are never used. If the remaining spawn points are blocked, PMCs wait (up to 3 min) and are then dropped, so keep enough zones on. Zone exclusion needs the game plugin.'),'flat'):'');})()+`<div style="margin-top:6px">${zones}</div>`,{desc:T('100% = 이 구역의 보통 비중(합계가 아님)','100% = this zone’s normal weight (not a total).'),right:`<button class="mini-btn" data-act="zonesReset">${tr(T('기본값','Defaults'))}</button>`}),layout:()=>card(T('원본 / 변형 맵 · 거리','Original / variant · distance'),sw(pre+'original',MAPF.original,T('게임 기본 맵 데이터에 Gravity를 적용합니다.','Apply to stock map data.'))+(()=>{const vmods=variantMods(m.id),lay=serverMeta&&serverMeta.layout&&serverMeta.layout[m.id];return `<p class="muted small" style="margin:4px 0 8px">${vmods.length?tr(T('이 맵의 변형 모드','Variant mods for this map'))+': <b>'+esc(vmods.join(' · '))+'</b>'+(lay?' · '+tr(T('지난 판','last raid'))+' '+tr(lay==='variant'?T('변형','variant'):T('원본','original')):''):tr(T('이 맵에는 감지된 변형 모드가 없습니다(늘 원본).','No variant mod detected for this map (always original).'))}</p>`;})()+sw(pre+'variant',MAPF.variant,T('Classic Maps 등에서 고른 다른 판에도 적용합니다.','Also when another mod swapped the map.'))
+     +`<div class="ctl"><div class="ctl-h"><span>${tr(T('레이드 시간','Raid time'))}</span><span class="val">${m.det}${u('min_')}${m.src?' · '+m.src:''}</span></div><p class="muted small">${tr(T('실제 레이드 시간을 읽은 값입니다. Gravity는 이 시간을 바꾸지 않습니다.','Read from the real raid length. Gravity does not change it.'))}</p></div>`,{icon:'∞'}),zones:()=>card(T('스폰 구역','Spawn zones'),seasonZoneNote(m.id)+zoneLayoutTabs(m.id)+(cfgFor(m).placement==='vanilla'?notice(T('스폰 위치 방식이 "바닐라 지점"이라 가중치는 지금 쓰이지 않습니다.','Placement is "Vanilla" — weights unused.'),'flat'):'')+(()=>{const kinds=view.zones.reduce((a,z)=>{const on=zoneOn(z,zoneSettings[z.id]);if(z.kind==='pmc'||z.kind==='both'){a.p++;if(on)a.pOn++;}if(z.kind==='scav'||z.kind==='both'){a.s++;if(on)a.sOn++;}if(z.kind==='extra')a.x++;return a;},{p:0,pOn:0,s:0,sOn:0,x:0});const all=(kinds.p&&!kinds.pOn)||(kinds.s&&!kinds.sOn),some=kinds.pOn<kinds.p||kinds.sOn<kinds.s;return (kinds.x?notice(T('"스캐브 보충만" 구역은 바닐라 스캐브 웨이브에 없는 자리로, Gravity 스캐브 보충만 씁니다. "보스 소굴"은 보스·경비가 지키는 자리라 처음에는 꺼 둡니다.','"Scav refill only" zones are not in the vanilla scav waves; only Gravity scav refills use them. "Boss lair" zones are guarded boss spots, so they start off.'),'flat'):'')+(all?notice(T('한 종류(PMC 또는 스캐브)의 구역을 전부 끄면 봇이 나올 자리가 없어지므로 Gravity는 그 종류를 "전부 켬"으로 처리합니다.','If every zone of one kind (PMC or scav) is off, there is nowhere to spawn, so Gravity treats that kind as all on.'),'warn'):some?notice(T('끈 구역에서는 나오지 않습니다. 남은 구역의 지점이 막히면 PMC는 잠시 기다렸다가(최대 3분) 버려지니, 너무 적게 남기지 마십시오. 구역 끄기는 게임 플러그인이 있어야 적용됩니다.','Off zones are never used. If the remaining spawn points are blocked, PMCs wait (up to 3 min) and are then dropped, so keep enough zones on. Zone exclusion needs the game plugin.'),'flat'):'');})()+`<div style="margin-top:6px">${zones}</div>`,{desc:T('100% = 이 구역의 보통 비중(합계가 아님)','100% = this zone’s normal weight (not a total).'),right:`<button class="mini-btn" data-act="zonesReset">${tr(T('기본값','Defaults'))}</button>`}),layout:()=>card(T('원본 / 변형 맵 · 거리','Original / variant · distance'),sw(pre+'original',MAPF.original,T('게임 기본 맵 데이터에 Gravity를 적용합니다.','Apply to stock map data.'))+(()=>{const vmods=variantMods(m.id),lay=serverMeta&&serverMeta.layout&&serverMeta.layout[m.id];return `<p class="muted small" style="margin:4px 0 8px">${vmods.length?tr(T('이 맵의 변형 모드','Variant mods for this map'))+': <b>'+esc(vmods.join(' · '))+'</b>'+(lay?' · '+tr(T('지난 판','last raid'))+' '+tr(lay==='variant'?T('변형','variant'):T('원본','original')):''):tr(T('이 맵에는 감지된 변형 모드가 없습니다(늘 원본).','No variant mod detected for this map (always original).'))}</p>`;})()+sw(pre+'variant',MAPF.variant,T('Classic Maps 등에서 고른 다른 판에도 적용합니다.','Also when another mod swapped the map.'))
      +(!o.original&&!o.variant?notice(T('둘 다 끄면 이 맵은 SPT 기본 스폰을 씁니다.','Both off — SPT default spawns.'),'warn'):''),{icon:'⇄'})};
   if(section)return (mapSections[section]?.()||'')+(section==='style'&&!variantMods(m.id).length?card(T('이 맵 적용','Enable on this map'),sw(pre+'original',T('이 맵에 Gravity 스폰 적용','Use Gravity spawns on this map'),T('끄면 이 맵은 게임 기본 스폰을 사용합니다.','Off uses the game’s default spawns on this map.'))):'');
   return `<div class="stack">${tabs}<!--spawn-map-tabs-->
@@ -3067,7 +3089,7 @@ P.near={desc:T('플레이어 동선 주변에 봇을 계속 던져 넣는 선택
 
 P.bosses={desc:T('보스마다 나오는 맵, 태어나는 구역, 확률, 호위, 시각, 난이도를 정합니다.','Per boss: maps, spawn zones, chance, escorts, timing and difficulty.'),render(inPreview=false,previewMid=''){
   const relevant=previewMid?previewEntities(mapById(previewMid),'boss').map(x=>x.id):null;if(relevant&&!relevant.includes(bossSel)){if(!relevant.length)return notice(T('이 맵에 해당하는 보스가 없습니다.','No relevant bosses on this map.'));bossSel=relevant[0];}
-  const b=BOSSES.find(x=>x.id===bossSel),bb=state.bosses[b.id],p='bosses.'+b.id+'.',c=state.bossCommon,lock=c.on&&b.id!=='zryachiy';
+  const b=BOSSES.find(x=>x.id===bossSel),bb=state.bosses[b.id],p='bosses.'+b.id+'.',c=state.bossCommon,lock=c.on&&!ownMapBoss(b.id),fight=b.id===SEASON.boss; // fight: 보스전 순서가 정해진 보스 — 난이도·시각·구역은 서버도 바꾸지 않는다
   // 1.1.0 세관 클래식: 클래식 판의 레쇼트·굿즈·컬티스트는 그 모드의 config/bosses.json이 맡는다(서버 BossKeepRoles).
   const ccOwn=!!(serverMeta&&serverMeta.detect&&((serverMeta.detect.variantMaps||{}).bigmap||[]).includes('ClassicMaps'))&&['reshala','goons','cultists'].includes(b.id);
   const ccNote=ccOwn?notice(T('Classic Maps가 깔려 있습니다. 세관을 클래식으로 고른 판에서는 이 보스를 그 모드의 config/customs-bosses.json이 정하고(기본 0%), Gravity 값은 원래 세관 판에만 적용됩니다.','Classic Maps is installed. On raids where Customs Classic is picked, this boss follows that mod’s config/customs-bosses.json (0% by default); Gravity values apply to vanilla Customs only.'),'flat'):'';
@@ -3076,21 +3098,26 @@ P.bosses={desc:T('보스마다 나오는 맵, 태어나는 구역, 확률, 호�
   const zoneBoxes=selMaps.map(m=>`<div class="zbox"><h4>${tr(m.name)}${pill(bb.zones[m.id].length+' '+tr(T('구역','zones')))}</h4><div class="tog">${['default',...(BOSSZ[m.id]||ZONES[m.id].map(z=>z.id))].map(z=>`<button class="gold ${bb.zones[m.id].includes(z)?'on':''}" data-zone="${b.id}|${m.id}|${z}">${BOSSZ[m.id]&&z!=='default'?zoneLabel(z):zname(m.id,z)}</button>`).join('')}</div></div>`).join('')||notice(T('나오는 맵을 하나 이상 고르세요.','Pick at least one map.'),'warn');
   const detail=card(T(b.name.ko,b.name.en),sw(p+'on',BOSSF.on,'')
      +slider(p+'chance',T('등장 확률','Spawn chance'),lock?T('공통 확률이 켜져 있어 잠겨 있습니다.','Locked by shared chance.'):'',{dis:lock||!bb.on,val:lock?c.chance:bb.chance})
-     +seg(p+'diff',BOSSF.diff,T('공통 분포는 보스 페이지 위쪽 보스 공통 카드의 난이도 분포로 판마다 고릅니다.','Shared mix picks each raid from the difficulty mix on the All bosses card.'),[['dist',T('공통 분포','Shared mix')],['easy',T('쉬움','Easy')],['normal',T('보통','Normal')],['hard',T('어려움','Hard')],['impossible',T('불가능','Imposs.')]],{adv:true})
-     +`<div class="sub">${tr(T('나오는 맵','Maps'))}</div><div class="tog">${MAPS.filter(m=>!previewMid||m.id===previewMid).map(m=>flipBtn(p+'maps.'+m.id,tr(m.name))).join('')}</div>`
-     +bossMapChanceBox(b,bb,lock?c.chance:bb.chance,previewMid)
-     +`<div class="sub">${tr(T('태어나는 구역 (여러 개면 그중 무작위)','Spawn zones (random among selected)'))}</div>${zoneBoxes}`
+     +(fight?`<p class="small muted">${tr(T('난이도·등장 시각·구역은 보스전에 맞춰져 있어 바꿀 수 없습니다. 이 보스는 End of the Line에만 나오고 보스 공통 확률을 따르지 않습니다.','Difficulty, spawn time and zones are tied to the boss fight and cannot be changed. This boss appears only on End of the Line and ignores the shared boss chance.'))}</p>`:seg(p+'diff',BOSSF.diff,T('공통 분포는 보스 페이지 위쪽 보스 공통 카드의 난이도 분포로 판마다 고릅니다.','Shared mix picks each raid from the difficulty mix on the All bosses card.'),[['dist',T('공통 분포','Shared mix')],['easy',T('쉬움','Easy')],['normal',T('보통','Normal')],['hard',T('어려움','Hard')],['impossible',T('불가능','Imposs.')]],{adv:true}))
+     +`<div class="sub">${tr(T('나오는 맵','Maps'))}</div><div class="tog">${MAPS.filter(m=>(!previewMid||m.id===previewMid)&&(!fight||m.id===SEASON.map)).map(m=>flipBtn(p+'maps.'+m.id,tr(m.name))).join('')}</div>`
+     +(fight?'':bossMapChanceBox(b,bb,lock?c.chance:bb.chance,previewMid)
+     +`<div class="sub">${tr(T('태어나는 구역 (여러 개면 그중 무작위)','Spawn zones (random among selected)'))}</div>${zoneBoxes}`)
+     +(fight?`<div class="sub">${tr(T('부하','Guards'))}</div>`
+       +sw(p+'guards',T('포보디르 경비','Povadyr guards'),T('레이드 시작부터 보스 앞을 지키는 부하 무리입니다. 끄면 보스전과 매복 상자에서 나오는 부하만 남습니다.','The guards standing in front of the boss from raid start. Off leaves only the guards that come during the fight and crate ambushes.'),{dis:!bb.on})
+       +sw(p+'followers',T('보스와 같이 오는 부하','Guards with the boss'),'',{dis:!bb.on})
+       +range(p+'escMin',p+'escMax',T('같이 오는 부하 수','How many'),T('0–0 = 게임 원래 수(2명). 범위면 그 사이 무작위.','0–0 = the game’s own number (2). A range = random within.'),{min:0,max:8,unit:UI.ppl,dis:!bb.followers})
+       +`<p class="small muted">${tr(T('환영 5명은 보스전의 일부라 수를 바꾸지 않습니다.','The 5 phantoms are part of the fight, so their number stays fixed.'))}</p>`:'')
      +(b.id==='goons'?`<div class="sub">${tr(T('구성원 · 같이 오는 로그 · 시각','Members · rogues · timing'))}</div>`
        +`<p class="small muted">${tr(T('나이트·빅 파이프·버드아이는 호위가 아니라 각자 이름·능력이 있는 구성원입니다. 둘은 따로 켜고 끕니다(봇별 장비도 군즈 묶음에서 따로).','Knight, Big Pipe and Birdeye are members with their own names and abilities, not escorts. Toggle them separately (Per-bot gear has a Goons group too).'))}</p>`
        +sw(p+'members.bigpipe',T('빅 파이프 같이 나오기','Big Pipe comes along'),'',{dis:!bb.on})+sw(p+'members.birdeye',T('버드아이 같이 나오기','Birdeye comes along'),'',{dis:!bb.on})
        +sw(p+'followers',T('같이 오는 로그 켜기','Rogues come along'),T('나이트 3인방과 같은 무리로 로그(exUsec)를 더 넣습니다. 아래 로그 수를 정해야 나오고, 빅 파이프·버드아이와 별개입니다.','Adds rogues (exUsec) to the Goons squad. Set the number below; separate from Big Pipe and Birdeye.'))
        +range(p+'escMin',p+'escMax',T('같이 오는 로그 수','Rogues with them'),T('0–0 = 없음(게임 원래: 나이트 3인방만 나옵니다). 범위면 그 사이 무작위.','0–0 = none (game default: only the three Goons). A range = random within.'),{min:0,max:8,unit:UI.ppl,dis:!bb.followers})
-     :`<div class="sub">${tr(T('호위 · 시각','Escorts · timing'))}</div>`
+     :fight?'':`<div class="sub">${tr(T('호위 · 시각','Escorts · timing'))}</div>`
      +sw(p+'followers',BOSSF.followers,'')
      +range(p+'escMin',p+'escMax',T('호위 수','Escorts'),T('0–0 = 게임 원래 수. 범위면 그 사이 무작위. 호위 종류가 여럿인 보스(글루하·카반·콜론타이)는 원래 비율대로 나눕니다.','0–0 = the game’s own number. A range = random within. Bosses with several guard types (Glukhar, Kaban, Kollontay) keep their original mix.'),{min:0,max:8,unit:UI.ppl,dis:!bb.followers}))
-     +range(p+'tFrom',p+'tTo',T('등장 시각 (분)','Appears at (min)'),T('0–0 = 레이드 시작 때. 범위면 그 사이 무작위.','0–0 = at start. A range = random within.'),{min:0,max:120,unit:UI.min_})
+     +(fight?'':range(p+'tFrom',p+'tTo',T('등장 시각 (분)','Appears at (min)'),T('0–0 = 레이드 시작 때. 범위면 그 사이 무작위.','0–0 = at start. A range = random within.'),{min:0,max:120,unit:UI.min_})
      +sw(p+'extra',BOSSF.extra,T('맵 기본 자리 외에 추가로 한 번 더 굴립니다.','Roll once more besides the default spawn.'),{adv:true})
-     +sw(p+'noVanilla',BOSSF.noVanilla,T('게임 기본 보스 항목(원래 구역·트리거)을 지우고, Gravity가 이 맵 보스 구역 전체에서 새로 넣은 항목만 씁니다. 확률·호위·시각은 위 값을 따릅니다.','Removes the game’s own boss entry (original zones/triggers) and uses only a Gravity entry over all boss zones of the map, with the chance, escorts and time above.'),{adv:true}),{icon:'★',right:pill(bb.on?u('on'):u('off'),bb.on?'good':'')});
+     +sw(p+'noVanilla',BOSSF.noVanilla,T('게임 기본 보스 항목(원래 구역·트리거)을 지우고, Gravity가 이 맵 보스 구역 전체에서 새로 넣은 항목만 씁니다. 확률·호위·시각은 위 값을 따릅니다.','Removes the game’s own boss entry (original zones/triggers) and uses only a Gravity entry over all boss zones of the map, with the chance, escorts and time above.'),{adv:true})),{icon:'★',right:pill(bb.on?u('on'):u('off'),bb.on?'good':'')});
   if(inPreview)return `<div class="stack">${ccNote}${previewMid?notice(T('켜기·확률·호위·시각·난이도는 이 보스가 나오는 모든 맵에 적용됩니다. 나오는 맵·구역 선택·맵별 확률만 현재 맵 설정입니다.','Enable, chance, escorts, time and difficulty apply on every map of this boss. Only the map toggle, zones and per-map chance are local.')):''}${list}${detail}<button class="btn preview-common-only" data-spawn-tab="all">${tr(T('보스 공통 확률 · 난이도 · 주간 설정','Shared boss chance, difficulty & weekly settings'))}</button></div>`;
   const bossTop=(()=>{const fold=FOLD;FOLD='bosses';try{return `
    ${card(T('공통 확률','Shared chance'),sw('bossCommon.on',T('모든 보스에 같은 확률','One chance for all'),T('즈랴치처럼 항상 나오는 보스는 제외.','Excludes always-on bosses.'))+slider('bossCommon.chance',T('공통 확률','Shared chance'),'',{dis:!c.on}),{icon:'★'})}
@@ -3709,7 +3736,7 @@ const GravityHost={
   addTab(t){if(!t||!/^[a-z0-9-]{1,32}$/.test(t.id||'')||typeof t.render!=='function')return false;const grp=NAV[2][1],i=grp.findIndex(x=>x[0]===t.id),item=[t.id,t.icon||'◆',t.title||T(t.id,t.id)];if(i>=0)grp[i]=item;else grp.push(item);
     P[t.id]={desc:t.desc||T('',''),render:()=>t.render(),after:t.after};try{if(addonWait&&addonWait[0]===t.id&&page===addonWait[2]){const w=addonWait;addonWait=null;selectPage(w[0],w[1]);persistNavigation();rerender();}else if(typeof page!=='undefined'&&page===t.id)rerender();else renderShell();}catch(_){}return true;},
   state:()=>state,saved:()=>saved,T,tr:o=>tr(o),esc:s=>esc(s),fmt:(s,o)=>fmt(s,o),toast:m=>toast(m),
-  touch:()=>{presetTouched('appletree');updateSavebar();},rerender:()=>rerender(),lang:()=>lang,roles:ROLES,roleGroups:ROLE_GROUPS.map(([n,l])=>({name:n,ids:l.map(x=>x[0])})),
+  touch:()=>{presetTouched('appletree');updateSavebar();},rerender:()=>rerender(),lang:()=>lang,roles:ROLES,get roleGroups(){return ROLE_GROUPS.map(([n,l])=>({name:n,ids:l.map(x=>x[0])}));},
   catalog:()=>GEAR_CATALOG,clothing:()=>GEAR_CLOTHING,itemName:id=>{const cx=GEAR_CATALOG&&catIndex()[id];return cx?itemNm(cx):itemName(id);},
   /** 애니메이션 단추(gravity.anim)·움직임 줄이기를 따른다. 애드온도 이 값으로 움직임을 켜고 끈다. */
   anim:()=>!!animOn,
@@ -5165,7 +5192,7 @@ document.addEventListener('click',e=>{
   if(d.popMode){const mid=tlPopAnchor?.mid;if(!mid)return;const card=d.popMode.includes('.scav.')?'scav':'flow';if(d.popMode.startsWith('maps.'))ensureOverride(mid,card);writeSetting(d.popMode,d.v,true);rerender();openPop(tlPopKey,null,true);return;}
   if(d.spawnStyle){const p=d.spawnStyle,v=d.v;if(!(['waves','infinite','start'].includes(v)||(v==='list'&&p.endsWith('.scavStyle')))||(p.startsWith('factions.')&&v==='infinite'))return;if(p.startsWith('factions.'))facManage(p.split('.')[1]);else if(isSpawnMap()){const mid=p.split('.')[1],card=p.endsWith('.scavStyle')?'scav':'flow';[mid,...batch].forEach(id=>ensureOverride(id,card));}writeSetting(p,v,true);const key=tlPopKey;rerender();openPop(key,null,true);return;}
   if(d.cyclestyle){const o=state.maps[d.cyclestyle],order=['waves','infinite','start'];o.style=order[(order.indexOf(o.style)+1)%3];rerender();return;}
-  if(d.allstyle){MAPS.forEach(m=>state.maps[m.id].style=d.allstyle);toast(fmt(tr(T('13개 맵을 모두 "{s}"(으)로 바꿨습니다','All 13 maps set to "{s}"')),{s:{waves:tr(T('웨이브','Waves')),infinite:tr(T('무한 보충','Endless')),start:tr(T('시작 스폰만','Start only'))}[d.allstyle]}));rerender();return;}
+  if(d.allstyle){MAPS.forEach(m=>state.maps[m.id].style=d.allstyle);toast(fmt(mapCount(tr(T('13개 맵을 모두 "{s}"(으)로 바꿨습니다','All 13 maps set to "{s}"'))),{s:{waves:tr(T('웨이브','Waves')),infinite:tr(T('무한 보충','Endless')),start:tr(T('시작 스폰만','Start only'))}[d.allstyle]}));rerender();return;}
   if(d.svm){SVM[d.svm]=!SVM[d.svm];rerender();return;}
   if(d.svmadd){const o=[0,30,60,120];SVM.raidAdd=o[(o.indexOf(SVM.raidAdd)+1)%o.length];rerender();return;}
   if(d.pick!=null){pickOpen=d.pick;pq='';rerender();if(pickOpen){const n=$('#pq');if(n)n.focus({preventScroll:true});}return;}
@@ -5425,7 +5452,7 @@ function raidReportCard(){
   const note=p?'':`<p class="muted small" style="margin-top:6px">${none}: ${tr(T('이 보고와 같은 맵의 계획이 서버에 없어 계획 칸은 비웁니다.','The server has no plan for this report’s map, so the plan column is empty.'))}</p>`;
   return card(T('계획 vs 실제','Plan vs actual'),`<p class="muted small" style="margin-bottom:8px">${esc(r.mapId)}${r.layout==='variant'?' · '+tr(T('변형 맵','variant map')):''} · ${tr(T('시드','seed'))} ${r.seed} · ${esc(fmtAt(r.at))}${dropTotal?' · '+tr(T('버린 분대 합계','dropped'))+' '+dropTotal:''}</p>${planTbl}${dropTbl}${diagTbl}${killTbl}${exTbl}${alive}${note}`,{icon:'≈',right:refresh});
 }
-const BOSS_ROLE={reshala:'bossBully',shturman:'bossKojaniy',tagilla:'bossTagilla',glukhar:'bossGluhar',sanitar:'bossSanitar',killa:'bossKilla',kaban:'bossBoar',kollontay:'bossKolontay',zryachiy:'bossZryachiy',goons:'bossKnight',partisan:'bossPartisan'};
+const BOSS_ROLE={povadyr:'bossPovadyr',reshala:'bossBully',shturman:'bossKojaniy',tagilla:'bossTagilla',glukhar:'bossGluhar',sanitar:'bossSanitar',killa:'bossKilla',kaban:'bossBoar',kollontay:'bossKolontay',zryachiy:'bossZryachiy',goons:'bossKnight',partisan:'bossPartisan'};
 const zoneLabel=z=>z.replace(/^(Bot)?Zone_?/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
 function applyInfo(id,groups){
   const count=groups.filter(g=>!g.pending).reduce((n,g)=>n+g.items.length,0),open=readLocal('gravity.applyInfo.'+id)==='1';
@@ -5512,7 +5539,7 @@ function svmReady(){const s=EVMETA&&EVMETA.svm;return !!(s&&(s.disableEvents||s.
 function evOwn(){const o=state.eventsOwner;if(o==='spt')return 'spt';if((o==='auto'||o==='svm')&&svmReady())return 'svm';return 'gravity';}
 function detectedMods(){const d=serverMeta&&serverMeta.detect;if(!d)return ['ORBIT 3.1','SAIN','SVM','ClassicMaps','RUAF','UNTAR','BlackDiv','Blackout','PPES Mods'];
   const o=serverMeta.orbit,l=[];if(d.orbit)l.push('ORBIT'+(o&&o.version?' '+o.version:''));if(d.sain)l.push('SAIN');if(d.svm)l.push('SVM');
-  [...new Set(Object.values(d.variantMaps||{}).flat())].forEach(n=>l.push(n));if(d.ruaf)l.push('RUAF');if(d.untar)l.push('UNTAR');if(d.blackDiv)l.push('BlackDiv');if(d.ppes)l.push('PPES Mods');if(d.packNStrap)l.push('PackNStrap');if(d.moreBots)l.push('MoreBotsAPI');return l;}
+  [...new Set(Object.values(d.variantMaps||{}).flat())].forEach(n=>l.push(n));if(d.ruaf)l.push('RUAF');if(d.untar)l.push('UNTAR');if(d.blackDiv)l.push('BlackDiv');if(d.ppes)l.push('PPES Mods');if(d.packNStrap)l.push('PackNStrap');if(d.moreBots)l.push('MoreBotsAPI');if(SEASON.on)l.push('Season Backport');return l;}
 // 1.0.7 ISB Special Forces: Gravity는 ISB 항목을 관리하지 않는다(ISB 업데이트를 따라가기 어려움, 사용자 11-15). 막지 않고 겹치는 곳만 안내.
 /** 1.0.7 WTT PackNStrap이 깔렸는지(api/meta detect). 벨트 확률·설정은 이때만 보인다. */
 function pnsOn(){const d=serverMeta&&serverMeta.detect;return !!(d&&d.packNStrap);}
@@ -5527,6 +5554,7 @@ function isbList(keys){return `<ul class="small muted" style="margin:6px 0 0 18p
 function isbCard(){return card(T('ISB Special Forces','ISB Special Forces'),`<p class="muted small">${tr(ISB_TXT.own)}</p>`+isbList(['cap','labs','bd','upd']),{right:pill('! '+tr(T('일부 겹침','Partly overlaps')),'warn')});}
 function variantMods(id){const d=serverMeta&&serverMeta.detect;if(!d)return ['bigmap','factory4_day','factory4_night'].includes(id)?['ClassicMaps']:[];const known=(d.variantMaps||{})[id]||[],auto=(serverMeta.automaticVariants||[]).includes(id);return [...known,...(auto?[tr(T('자동 감지된 변형 맵','Automatically detected variant'))]:[])];}
 function applyMeta(meta){
+  seasonLists((meta.maps||[]).some(m=>m.id===SEASON.map));
   serverMeta=meta;if(meta.version)UI.mock=T(meta.version,meta.version);EVMETA=meta.events||null;FACMETA=meta.factions||null;applyServerWrite(meta.write);{const hl=$('#hostLabel');if(hl&&location.host)hl.textContent=location.host+'/gravity';}
   // 1.1.3(#92): 서버에 붙으면 왼쪽 아래 '오프라인 미리보기'를 '서버 연결됨'으로(전에는 늘 오프라인 글자).
   if(!DEMO){UI.offline=T('서버 연결됨','Connected to server');document.querySelectorAll('.drawer-foot [data-k="offline"]').forEach(el=>el.textContent=u('offline'));const dot=document.querySelector('.drawer-foot .dot');if(dot)dot.classList.add('on');}
@@ -5544,6 +5572,8 @@ function applyMeta(meta){
   });
   BOSSES.forEach(b=>{const role=BOSS_ROLE[b.id];if(!role)return;
     b.maps=(meta.maps||[]).filter(mm=>mm.bosses&&mm.bosses[role]!==undefined).map(mm=>mm.id);b.zones={};});
+  // 새 맵·새 보스 화면을 열어 둔 채 새로고침하면 처음에는 목록에 없어 다른 탭이 열린다 → 자료를 받은 뒤 그 탭으로
+  if(SEASON.on&&SEASON.want){const [id,tab,was]=SEASON.want;SEASON.want=null;if(page===was&&page===id)selectPage(id,tab);}
 }
 function normalizeMapOverrides(mid,raw={}){
   const o=state.maps[mid];o.ovr||={};

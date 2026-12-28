@@ -29,6 +29,20 @@ public static class SeasonBackport
     }
 
     /// <summary>
+    /// 모드가 없을 때 저장하면 화면에 없는 새 맵·새 보스 값이 빠질 수 있다(프리셋 적용, 처음 값으로). 다시 깔았을 때 그대로 쓰도록
+    /// 전에 저장된 값을 남긴다. 화면이 보낸 칸은 건드리지 않고, 화면이 없앤 묶음(세트 등)을 되살리지도 않는다.
+    /// </summary>
+    public static void KeepHidden(JsonObject? before, JsonObject state)
+    {
+        if (Installed || before == null) return;
+        foreach (var (key, old) in before)
+        {
+            if (key is MapId or BossId || GearIds.Contains(key)) { if (!state.ContainsKey(key)) state[key] = old?.DeepClone(); }
+            else if (old is JsonObject o && state[key] is JsonObject s) KeepHidden(o, s);
+        }
+    }
+
+    /// <summary>
     /// 다른 모드가 손대기 전의 맵 자료(base.json 글): SPT 원본에 이 모드가 바꾸는 스폰 지점을 반영한 것, 새 맵은 이 모드의 파일.
     /// 그냥 SPT 원본과 비교하면 이 모드가 지점을 더하고 뺀 맵(세관·연구소 등)을 다른 배치로 바뀐 맵으로 잘못 본다.
     /// 이 모드의 파일을 못 읽으면 SPT 원본 그대로.
