@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://danyhappy564-cmyk.github.io/Gravity/?lang=en"><img alt="Open the project site" src="https://img.shields.io/badge/Project%20site-Open-3d7be0?style=for-the-badge"></a>
+  <a href="https://github.com/danyhappy564-cmyk/Gravity/releases/latest"><img alt="Download latest" src="https://img.shields.io/badge/Latest-Download-2ea043?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 ## Changelog
@@ -24,9 +25,7 @@ The full changelog (164 entries) is in the [`changelog/`](changelog/) folder, 10
 
 If you like the mod, you can support it here: https://ko-fi.com/real_feels
 
-**There is no download right now.** One loadout preset has been removed and a new version is being prepared.
-
-A server + client mod for SPT **5.0** (the SPT 4.1 source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
+A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.com/danyhappy564-cmyk/Gravity/releases/tag/v1.3.0); its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/Gravity/tree/4.1)). It decides in one place **who spawns, when, where, and with what gear**. Everything is set from a web page you open in your browser while the game server is running.
 
 ## What it does
 
