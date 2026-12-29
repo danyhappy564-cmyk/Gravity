@@ -64,6 +64,25 @@ namespace Gravity.Client
             wave != null && (S.WavePoints == "spread" || S.PmcAnywhere) && wave.BossType.IsPmcBot() && Owns(wave) && (S.PmcAnywhere || !IsStartupWave(wave))
             && !NearWaves.TryGetValue(wave, out _);
 
+        private bool? _playerPoints;
+
+        /// <summary>끄지 않은 구역에 PMC가 쓸 수 있는 플레이어 시작 지점이 하나라도 있는지(지점 표를 만든 뒤 한 번만 센다).</summary>
+        internal bool HasPlayerPoints()
+        {
+            if (_playerPoints is { } known) return known;
+            bool any = false;
+            foreach (var kv in ZonePoints)
+                if (kv.Key != null && !IsZoneDisabled(kv.Key.NameZone) && kv.Value.Exists(x => x.PlayerPoint)) { any = true; break; }
+            _playerPoints = any;
+            return any;
+        }
+
+        /// <summary>이 웨이브 분대를 플레이어 시작 지점에서만 내는지(S.WavePoints == "player"). 시작 분대·근처 보충은 아니다.
+        /// 맵에 쓸 플레이어 지점이 없으면 PMC 지점을 쓰고, "PMC 아무 데서나"가 켜져 있으면 그쪽이 이긴다.</summary>
+        internal bool WavePlayerOnly(BossLocationSpawn? wave) =>
+            wave != null && WavePointRule.PlayerOnly(S.WavePoints, S.PmcAnywhere) && wave.BossType.IsPmcBot() && Owns(wave) && !IsStartupWave(wave)
+            && !NearWaves.TryGetValue(wave, out _) && HasPlayerPoints();
+
         /// <summary>Candidate.Id → 게임 지점.</summary>
         public readonly Dictionary<int, ISpawnPoint> PointById = new Dictionary<int, ISpawnPoint>();
 

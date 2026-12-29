@@ -62,8 +62,9 @@ public sealed record SpawnSettings(
     // 보스·트리거·이벤트·다른 모드 봇은 세기만 하고 막지 않으며, 이미 생성 중인 분대의 대원도 막지 않는다. 사람은 세지 않는다.
     // 1.0.8 WavePoints(INBOX #60): "pmc" = 1.0.7과 같음(PMC 구역의 PMC·플레이어 지점, 플레이어 시작 지점 먼저),
     // "spread" = 웨이브 분대(시작 분대·근처 보충 제외)를 맵의 모든 봇 구역(저격 구역 제외)에 고르게, 플레이어 시작 지점 우선 없이.
+    // "player" = 웨이브 분대를 플레이어 시작 지점에서만(봇 PMC 지점으로 안 넘어가고 자리가 날 때까지 기다림, 플레이어 지점이 없는 맵은 "pmc"와 같음).
     // 1.0.1: StartMode "count"면 시작 PMC를 StartPmcMin~Max 사이에서 판마다 굴린다(맵별 덮어쓰기 가능, "pct"는 예전처럼 바닐라 PMC 수 × 비율).
-    // StartPlayerOnly: 시작 분대는 플레이어 시작 지점에서만(봇 PMC 지점으로 안 넘어감, 공장 같은 작은 맵은 그중 가장 먼 지점).
+    // StartPlayerOnly: 시작 분대는 플레이어 시작 지점 먼저(고른 구역에서 못 고르면 같은 구역의 봇 PMC 지점, 공장 같은 작은 맵은 그중 가장 먼 지점).
     public CapTable CapsOrDefault => Caps ?? CapTable.Default;
 }
 
@@ -777,7 +778,7 @@ public static partial class ConfigModel
             r.Bool(sp + "hotspotBoost", true), r.Bool(sp + "allowPmcLabyrinth", false),
             r.Bool(sp + "allowScavLab", false), ReadCaps(r, sp),
             r.Str(sp + "startMode", "pct", "pct", "count"), startMin, (int)Math.Max(startMin, r.Num(sp + "startPmcMax", 12, 0, 40)),
-            r.Bool(sp + "startPlayerOnly", false), r.Str(sp + "wavePoints", "pmc", "pmc", "spread"), (int)r.Num(sp + "totalCap", 0, 0, 500));
+            r.Bool(sp + "startPlayerOnly", false), r.Str(sp + "wavePoints", "pmc", "pmc", "spread", "player"), (int)r.Num(sp + "totalCap", 0, 0, 500));
         // 1.1.0: 화면에만 있던 칸. 핫스팟 부스트·시작 분대는 옛 저장본(판 110 전)의 화면 기본값이 지금 결과와 달라 판 110부터 읽는다.
         bool v110 = r.Num("settingsVer", 0, 0, 999) >= 110;
         spawn = spawn with

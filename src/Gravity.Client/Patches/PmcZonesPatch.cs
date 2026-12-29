@@ -168,12 +168,28 @@ namespace Gravity.Client.Patches
             zones.Clear();
             foreach (var kv in c.SpreadPoints)
                 if (kv.Key != null && kv.Value.Count > 0 && !c.IsZoneDisabled(kv.Key.NameZone)) zones.Add(kv.Key);
+            Shuffle(zones, c.Rng);
+            return true;
+        }
+
+        /// <summary>"플레이어 시작 지점만" 웨이브 분대: 구역 목록을 플레이어 시작 지점이 있는 구역으로 바꾸고 고르게 섞는다.
+        /// 끈 구역 빼기와 구역 비중은 뒤이어 부르는 Reorder가 한다.</summary>
+        internal static void PlayerZones(RaidContext c, BossLocationSpawn wave, List<BotZone> zones)
+        {
+            if (!EnsurePoints(c) || !c.WavePlayerOnly(wave)) return;
+            zones.Clear();
+            foreach (var kv in c.ZonePoints)
+                if (kv.Key != null && kv.Value.Exists(x => x.PlayerPoint)) zones.Add(kv.Key);
+            Shuffle(zones, c.Rng);
+        }
+
+        private static void Shuffle(List<BotZone> zones, System.Random rng)
+        {
             for (int i = zones.Count - 1; i > 0; i--)
             {
-                int j = c.Rng.Next(i + 1);
+                int j = rng.Next(i + 1);
                 (zones[i], zones[j]) = (zones[j], zones[i]);
             }
-            return true;
         }
 
         /// <summary>배치가 hotspot·mixed면 구역 목록을 웹 구역 가중치로 제자리에서 다시 섞는다.</summary>
@@ -307,7 +323,11 @@ namespace Gravity.Client.Patches
                 if (wave.BossType.IsPmcBot())
                 {
                     var c = RaidContext.Current;
-                    if (c != null && !PmcZones.Spread(c, wave, result)) PmcZones.Reorder(c, result);
+                    if (c != null && !PmcZones.Spread(c, wave, result))
+                    {
+                        PmcZones.PlayerZones(c, wave, result);
+                        PmcZones.Reorder(c, result);
+                    }
                 }
                 PmcTrySpawnPatch.SawZones(wave, result);
             }

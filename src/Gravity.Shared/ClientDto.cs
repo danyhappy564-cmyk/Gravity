@@ -88,7 +88,8 @@ namespace Gravity.Shared
     public sealed record DevPollResponse(IReadOnlyList<DevCommand> Commands);
     // 1.1.0 RespawnPmcLeft·RespawnScavLeft: 시작 봇 뒤 Gravity가 다시 넣는 PMC·스캐브 최대 인원(-1 = 제한 없음, 옛 서버도 -1).
     // 1.0.8 TotalCap: 레이드 전체 봇 누적 상한(0 = 끔, 옛 서버도 0). Gravity 스폰만 멈춘다(INBOX #61).
-    // 1.0.8 WavePoints: null·"pmc" = 1.0.7과 같음, "spread" = 웨이브 PMC 분대를 맵 전체 봇 구역(저격 제외)에 고르게(INBOX #60).
+    // 1.0.8 WavePoints: null·"pmc" = 1.0.7과 같음, "spread" = 웨이브 PMC 분대를 맵 전체 봇 구역(저격 제외)에 고르게(INBOX #60),
+    // "player" = 웨이브 PMC 분대를 플레이어 시작 지점에서만(WavePointRule).
 
     /// <summary>
     /// 종류별 상한 표(1.0, 사용자 11-10). Kinds 키: boss·special·faction·event(CapKinds). 방식(CapKinds.Separate 등):

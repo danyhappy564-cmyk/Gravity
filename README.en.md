@@ -17,9 +17,9 @@
 
 ## Changelog
 
-The full changelog (172 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-018.md`](changelog/CHANGELOG-018.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (173 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-018.md`](changelog/CHANGELOG-018.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 2.0.7
+# Gravity 2.0.9
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FFDD00?logo=kofi&logoColor=black)](https://ko-fi.com/real_feels)
 
@@ -78,6 +78,8 @@ Dresses bots in complete outfits (**sets**) you put together (off by default). B
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**2.0.9:** Wave PMC locations has a new choice, **Player spawns only**: PMCs that arrive during the raid use only the map's own player spawn points. With Season Backport installed, the new map End of the Line and the boss Povodyr are on the settings page, and bosses that spawn at raid start keep their guards.
 
 **2.0.7:** New **Who fights whom** page (Advanced › Raid). Decide whether each of 14 bot sides is an enemy, neutral or a friend to the others, fixed or as a percentage. The default is the game's own relations. A plate chance of 100% now fills every plate slot the armor has. The built-in Realistic Live-like loadout preset is gone (loadout settings you already applied stay as they are).
 
