@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using EFT;
 using EFT.Game.Spawning;
 using Gravity.Shared;
+using HarmonyLib;
 using SPT.Reflection.Patching;
 using UnityEngine;
 #if SPT5
@@ -256,12 +257,14 @@ namespace Gravity.Client.Patches
         protected override MethodBase GetTargetMethod() =>
             typeof(BotBossSpawn).GetMethod(nameof(BotBossSpawn.SpawnBossSupports), BindingFlags.Instance | BindingFlags.Public)!;
 
-        [PatchPrefix]
+        // Season Backport도 이 함수 앞에서 forceSpawn을 바꾼다: 게임이 준 값을 봐야 하므로 먼저 돈다.
+        [PatchPrefix, HarmonyPriority(Priority.First)]
         private static bool Prefix(BossLocationSpawn wave, GPoints pointsToSpawn, ref bool forceSpawn, ref GTask __result, out bool __state)
         {
             __state = false;
             var c = RaidContext.Current;
             if (c == null || wave == null || !c.WatchOf.TryGetValue(wave, out var w)) return true;
+            if (SquadLifecycle.AnsweredWithoutSpawning(Plugin.SeasonBackportPresent, wave.IsStartWave(), forceSpawn)) return true;
             if (w.Life.StartSupports())
             {
                 __state = true;

@@ -136,6 +136,12 @@ namespace Gravity.Shared
         public bool SeeLeader() { lock (_gate) { if (Terminal) return false; LeaderSeen = true; return true; } }
         public bool StartSupports() { lock (_gate) { if (Terminal || SupportsStarted) return false; SupportsStarted = true; return true; } }
         public bool Terminate() { lock (_gate) { Terminal = true; return !SupportsStarted; } }
+
+        /// <summary>
+        /// Season Backport는 시작 웨이브 보스의 대원을 보스가 활성화된 뒤의 두 번째 호출(forceSpawn:false)에서만 낸다. 보스를 기다리지 않는
+        /// 첫 호출(forceSpawn:true)에는 빈 결과로 답하므로, 그 호출을 "대원 시작"으로 세면 진짜 호출이 중복으로 막혀 부하가 한 명도 안 나온다.
+        /// </summary>
+        public static bool AnsweredWithoutSpawning(bool seasonBackport, bool startWave, bool forceSpawn) => seasonBackport && startWave && forceSpawn;
     }
 
     public static class EscortBudget
