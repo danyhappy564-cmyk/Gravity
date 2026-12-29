@@ -36,7 +36,13 @@ namespace Gravity.Client
 
         /// <summary>Season Backport(새 맵·새 보스)가 깔려 있으면 true: 시작 보스의 부하를 그 모드가 다른 순서로 낸다(BossSupportsPatch).</summary>
         public const string SeasonBackportGuid = "com.sptushonka.seasonbackport.client";
-        public static bool SeasonBackportPresent { get; private set; }
+        /// <remarks>Gravity가 먼저 켜져서 Load 때 보면 늘 없음으로 나온다(12-29). 모두 켜진 뒤 처음 물을 때(레이드) 정한다.</remarks>
+#if SPT5
+        public static bool SeasonBackportPresent => _seasonBackport ??= IL2CPPChainloader.Instance.Plugins.ContainsKey(SeasonBackportGuid);
+        private static bool? _seasonBackport;
+#else
+        public static bool SeasonBackportPresent => false; // 5.0 전용 모드
+#endif
 
         /// <summary>Fika가 깔려 있으면 true: 레이드는 LocalGame 대신 Fika HostGameController로 만들어진다.</summary>
         public static bool FikaPresent { get; private set; }
@@ -61,7 +67,6 @@ namespace Gravity.Client
             GLog.Init(base.Log);
             AbpsPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(AbpsGuid);
             FikaPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaHost.Guid);
-            SeasonBackportPresent = IL2CPPChainloader.Instance.Plugins.ContainsKey(SeasonBackportGuid);
             AddComponent<DevViewRunner>();
             // AppleTree: 탭이 부탁한 아이템 사진 그리기·조끼 격자 재기(메인 메뉴에서만, 꺼져 있으면 30초마다 묻기만)
             AddComponent<AppleTree.IconRunner>();
