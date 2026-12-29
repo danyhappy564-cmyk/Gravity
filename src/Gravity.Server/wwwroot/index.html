@@ -3106,7 +3106,7 @@ P.bosses={desc:T('보스마다 나오는 맵, 태어나는 구역, 확률, 호�
        +sw(p+'guards',T('포보디르 경비','Povadyr guards'),T('레이드 시작부터 보스 앞을 지키는 부하 무리입니다. 끄면 보스전과 매복 상자에서 나오는 부하만 남습니다.','The guards standing in front of the boss from raid start. Off leaves only the guards that come during the fight and crate ambushes.'),{dis:!bb.on})
        +sw(p+'followers',T('보스와 같이 오는 부하','Guards with the boss'),'',{dis:!bb.on})
        +range(p+'escMin',p+'escMax',T('같이 오는 부하 수','How many'),T('0–0 = 게임 원래 수(2명). 범위면 그 사이 무작위.','0–0 = the game’s own number (2). A range = random within.'),{min:0,max:8,unit:UI.ppl,dis:!bb.followers})
-       +`<p class="small muted">${tr(T('환영 5명은 보스전의 일부라 수를 바꾸지 않습니다.','The 5 phantoms are part of the fight, so their number stays fixed.'))}</p>`:'')
+       +`<p class="small muted">${tr(T('환영 5명은 보스전의 일부라 수를 바꾸지 않으며, 동시 봇 상한에도 세지 않습니다.','The 5 phantoms are part of the fight: their number stays fixed and they do not count toward the bot cap.'))}</p>`:'')
      +(b.id==='goons'?`<div class="sub">${tr(T('구성원 · 같이 오는 로그 · 시각','Members · rogues · timing'))}</div>`
        +`<p class="small muted">${tr(T('나이트·빅 파이프·버드아이는 호위가 아니라 각자 이름·능력이 있는 구성원입니다. 둘은 따로 켜고 끕니다(봇별 장비도 군즈 묶음에서 따로).','Knight, Big Pipe and Birdeye are members with their own names and abilities, not escorts. Toggle them separately (Per-bot gear has a Goons group too).'))}</p>`
        +sw(p+'members.bigpipe',T('빅 파이프 같이 나오기','Big Pipe comes along'),'',{dis:!bb.on})+sw(p+'members.birdeye',T('버드아이 같이 나오기','Birdeye comes along'),'',{dis:!bb.on})

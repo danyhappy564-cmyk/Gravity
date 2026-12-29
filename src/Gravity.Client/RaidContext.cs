@@ -193,9 +193,14 @@ namespace Gravity.Client
             return k;
         }
 
+        /// <summary>포보디르 환영(Season Backport 역할 88번): 보스전 내내 숨어서 기다리고 죽으면 다시 채워져 상한 자리 5개가 비지 않는다.
+        /// 그 때문에 PMC 웨이브가 몇 분씩 밀려 설정과 상관없이 상한에서 뺀다(사용자 12-29).</summary>
+        private static bool IsPhantom(EFT.WildSpawnType role) => (int)role == 88 && Plugin.SeasonBackportPresent;
+
         /// <summary>맵 상한에서 뺄 봇 역할인지. 상한 표(1.0)가 있으면 "따로 셈" 종류, 옛 서버면 CapExclude(관리 중이고 상한을 같이 쓰지 않는 팩션, 0.4).</summary>
         internal bool IsCapExcluded(EFT.WildSpawnType role)
         {
+            if (IsPhantom(role)) return true;
             if (S.Caps?.Roles is { Count: > 0 })
             {
                 if (!_roleExcluded.TryGetValue(role, out var ex)) _roleExcluded[role] = ex = CapKinds.ExcludedRole(S.Caps, role.ToString(), KindOf(role));
@@ -215,7 +220,7 @@ namespace Gravity.Client
 
         internal int CountCapExcluded()
         {
-            if (S.Caps == null && (S.CapExclude == null || S.CapExclude.Count == 0)) return 0;
+            if (S.Caps == null && (S.CapExclude == null || S.CapExclude.Count == 0) && !Plugin.SeasonBackportPresent) return 0;
             var gw = Comfort.Common.Singleton<EFT.GameWorld>.Instance;
             if (gw == null) return 0;
             int n = 0;
