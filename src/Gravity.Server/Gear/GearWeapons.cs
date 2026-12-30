@@ -15,13 +15,26 @@ public sealed record VanillaAmmo(IReadOnlyDictionary<string, int> ById, IReadOnl
         (ById.TryGetValue(id.ToLowerInvariant(), out var a) ? a : null, caliber != null && ByCaliber.TryGetValue(caliber, out var c) ? c : null);
 }
 
+/// <summary>다른 모드(SVM 등)가 한 칸 크기를 키운 구경 하나: 원래 발 수와 지금 발 수.</summary>
+public sealed record EnlargedAmmo(string Caliber, int From, int To)
+{
+    /// <summary>원본 탄만 본다. 같은 구경에 여럿이면 지금 값이 가장 큰 것. 많이 커진 구경부터.</summary>
+    public static IReadOnlyList<EnlargedAmmo> Find(IEnumerable<(string Id, string? Caliber, int Stack)> ammo, VanillaAmmo vanilla) =>
+        ammo.Where(a => a.Caliber is { Length: > 0 })
+            .Select(a => (a.Caliber, From: vanilla.ById.GetValueOrDefault(a.Id.ToLowerInvariant()), a.Stack))
+            .Where(a => a.From > 1 && a.Stack > a.From)
+            .GroupBy(a => a.Caliber!)
+            .Select(g => g.MaxBy(a => a.Stack)).Select(a => new EnlargedAmmo(a.Caliber!, a.From, a.Stack))
+            .OrderByDescending(a => (double)a.To / a.From).ThenBy(a => a.Caliber, StringComparer.Ordinal).ToList();
+}
+
 public sealed record WeaponExtras(
     bool LooseOn = true, double LooseChance = 40, int LooseLimit = 2,
     bool BigMagOn = false, int BigMagCount = 1,
     bool ModLimitOn = false, int ScopeLimit = 2, int TacLimit = 1,
     bool NightLightOn = false, double NightLight = 40,
     bool LooseEftStack = true, double LooseMinPct = 50, double LooseMaxPct = 100,
-    bool SpareMagOn = false, int BigMagMin = WeaponExtras.BigMagRounds)
+    bool SpareMagOn = false, int BigMagMin = WeaponExtras.BigMagRounds, bool SptLooseCap = true)
 {
     /// <summary>맵별 무기 성향(0 근거리 ~ 100 원거리). 웹에 저장된 맵만 들어 있다.</summary>
     public IReadOnlyDictionary<string, double> Range { get; init; } = new Dictionary<string, double>();
@@ -83,13 +96,29 @@ public sealed record WeaponExtras(
 
     /// <summary>
     /// 1.1.2: 낱개 탄약 한 칸 크기 기준. EFT 기본(기본값)이면 SPT 원본 items.json의 StackMaxSize — SVM 등이 탄 묶음 크기를 키워도
-    /// 따라가지 않는다(외부 제보: 주머니에 400발 넘게). 원본에 없는 모드 탄은 같은 구경 원본 탄의 가장 큰 값, 그것도 없으면 게임 값.
+    /// 따라가지 않는다(외부 제보: 주머니에 400발 넘게). 원본에 없는 모드 탄은 같은 구경 원본 탄의 가장 큰 값, 그 구경도 원본에 없으면 <see cref="UnknownCaliberStack"/>까지.
     /// 게임 값이면 지금 게임(다른 모드가 바꾼 값 포함)의 StackMaxSize 그대로.
     /// </summary>
     public int LooseStackBase(int gameStack, int? vanillaStack, int? vanillaCaliberStack)
     {
         if (!LooseEftStack || gameStack <= 0) return gameStack;
-        return vanillaStack ?? (vanillaCaliberStack is { } c ? Math.Min(gameStack, c) : gameStack);
+        return vanillaStack ?? Math.Min(gameStack, vanillaCaliberStack ?? UnknownCaliberStack);
+    }
+
+    /// <summary>원본 게임에 없는 구경의 모드 탄 한 칸 상한(모드가 한 칸에 수만 발로 적어 두기도 한다). SPT가 전리품 탄에 쓰는 상한과 같은 60발.</summary>
+    public const int UnknownCaliberStack = 60;
+
+    /// <summary>
+    /// SPT 5.0은 탄창을 못 빼는 총(산탄총·모신·리볼버)의 봇에게 낱개 탄을 직접 넣고, 묶음 크기를 "지금 게임의 한 칸 크기 × min~max"로 정한다.
+    /// SVM 등이 한 칸을 키웠으면(산탄 25 → 400) 그 비율만큼 줄여 원래 게임의 발 수가 나오게 한다. 키우지 않았으면 null(그대로).
+    /// </summary>
+    public static (double Min, double Max)? SptLooseShare(double min, double max, int gameStack, int? vanillaStack, int? vanillaCaliberStack)
+    {
+        int original = vanillaStack ?? vanillaCaliberStack ?? UnknownCaliberStack;
+        if (gameStack <= original || original <= 0) return null;
+        // SPT가 아래는 올림, 위는 내림을 하므로 소수 오차로 한 발씩 어긋나지 않게 조금 밀어 둔다.
+        double k = (double)original / gameStack, e = 1e-6 / gameStack;
+        return (Math.Max(0, min * k - e), max * k + e);
     }
 
     internal static WeaponExtras Read(ConfigModel.Reader r)
@@ -107,7 +136,8 @@ public sealed record WeaponExtras(
             r.Bool("weapons.modLimit", false), (int)r.Num("weapons.scopeLimit", 2, 1, 3), (int)r.Num("weapons.tacLimit", 1, 0, 3),
             r.Bool("weapons.night.lightOn", false), r.Num("weapons.night.light", 40, 0, 100),
             r.Str("weapons.looseAmmo.stack", "eft", "eft", "game") != "game", r.Num("weapons.looseAmmo.min", 50, 1, 100), r.Num("weapons.looseAmmo.max", 100, 1, 100),
-            r.Bool("weapons.spareMag.on", false), (int)r.Num("weapons.bigMag.rounds", BigMagRounds, 31, 100))
+            r.Bool("weapons.spareMag.on", false), (int)r.Num("weapons.bigMag.rounds", BigMagRounds, 31, 100),
+            r.Bool("weapons.looseAmmo.sptCap", true))
         { Range = range };
     }
 }

@@ -85,7 +85,7 @@ public class GearMagPatch : AbstractPatch
     public static int SpareMagAdded;
 
     [PatchPrefix]
-    public static void Prefix(ref GenerateWeaponResult generatedWeaponResult, ref GenerationData magWeights)
+    public static void Prefix(ref GenerateWeaponResult generatedWeaponResult, ref GenerationData magWeights, ref LooseAmmoGeneration? looseAmmo)
     {
         try
         {
@@ -93,6 +93,8 @@ public class GearMagPatch : AbstractPatch
             var ctx = GearRuntime.Current;
             if (ctx != null && generatedWeaponResult != null && GearExtras.SpareAmmo(ctx, generatedWeaponResult.ChosenAmmoTemplate.ToString()) is { } spare)
                 generatedWeaponResult = generatedWeaponResult with { ChosenAmmoTemplate = spare };
+            if (GearRuntime.CapSptLoose && looseAmmo != null && generatedWeaponResult != null)
+                looseAmmo = CapSptLoose(looseAmmo, generatedWeaponResult.ChosenAmmoTemplate);
             // SPT는 꽂힌 탄창이 조끼에 안 들어가면 총의 기본 탄창으로 바꿔 넣는데, 그 탄창이 이 탄을 받는지는 보지 않는다.
             if (ctx != null && generatedWeaponResult is { WeaponTemplate: { Properties: { } gun } wt } && GearRuntime.Templates is { } all
                 && FittingDefault(wt, generatedWeaponResult.Weapon?.FirstOrDefault(i => i.SlotId == "mod_magazine")?.Template, generatedWeaponResult.ChosenAmmoTemplate, all, ctx) is { } def)
@@ -138,6 +140,15 @@ public class GearMagPatch : AbstractPatch
             AddLoose(helper, botId, generatedWeaponResult.ChosenAmmoTemplate, inventory, w, stack => w.LooseStacks(Random.Shared, stack));
         }
         catch (Exception ex) { GearRuntime.LastError = ex.Message; }
+    }
+
+    /// <summary>SPT가 직접 넣는 낱개 탄의 묶음 크기를 원래 게임의 한 칸 크기에 맞춘다(장비 적용을 끈 봇 포함).</summary>
+    internal static LooseAmmoGeneration CapSptLoose(LooseAmmoGeneration loose, MongoId ammo)
+    {
+        if (GearRuntime.Templates?.GetValueOrDefault(ammo)?.Properties is not { } p) return loose;
+        var (vs, vc) = GearRuntime.VanillaAmmo.Lookup(ammo.ToString(), p.Caliber);
+        return WeaponExtras.SptLooseShare(loose.StackSize.Min, loose.StackSize.Max, p.StackMaxSize, vs, vc) is { } s
+            ? loose with { StackSize = new MinMax<double>(s.Min, s.Max) } : loose;
     }
 
     /// <summary>낱개 탄 묶음을 주머니·조끼·가방 빈자리에 넣는다. 묶음 수·크기는 stacks가 한 칸 크기를 받아 정한다.</summary>

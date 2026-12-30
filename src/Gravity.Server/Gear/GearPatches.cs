@@ -101,6 +101,13 @@ public static class GearRuntime
     }
 
     [ThreadStatic] internal static GearContext? Current;
+    /// <summary>이번 봇에게 SPT가 직접 넣는 낱개 탄을 원래 게임 크기로 맞출지(장비 적용을 끈 봇도 맞춘다. 내 스캐브·장비를 끈 맵은 아님).</summary>
+    [ThreadStatic] internal static bool CapSptLoose;
+
+    private static IReadOnlyList<EnlargedAmmo>? _enlarged;
+    /// <summary>다른 모드가 한 칸 크기를 키운 원본 구경(웹 알림용). 아이템 표는 서버가 켜진 뒤 바뀌지 않으므로 한 번만 센다.</summary>
+    public static IReadOnlyList<EnlargedAmmo> EnlargedAmmo() =>
+        _enlarged ?? (Templates is { } t ? _enlarged = Gravity.Gear.EnlargedAmmo.Find(t.Values.Select(x => (x.Id.ToString(), x.Properties?.Caliber, x.Properties?.StackMaxSize ?? 0)), VanillaAmmo) : []);
     [ThreadStatic] internal static int? PmcLevel;
     /// <summary>2.0.2: 난이도에 맞춰 레벨과 함께 미리 뽑은 PMC 티어(난이도를 '봇 티어별'로 정할 때만).</summary>
     [ThreadStatic] internal static int? PmcTier;
@@ -274,10 +281,12 @@ public class GearFilterPatch : AbstractPatch
     {
         GearRuntime.Current = null;
         GearRuntime.CurrentSet = null;
+        GearRuntime.CapSptLoose = false;
         try
         {
             var g = GearRuntime.Active();
             if (g == null || botGenerationDetails.IsPlayerScav || GearRuntime.OffMap(botGenerationDetails.Location)) return;
+            GearRuntime.CapSptLoose = g.Weapons.SptLooseCap;
             var id = GearTier.RoleId(botGenerationDetails.Role, botGenerationDetails.IsPmc, botGenerationDetails.Side);
             if (id == null) return;
             var role = g.RoleFor(id);
@@ -570,6 +579,7 @@ public class GearBotPatch : AbstractPatch
     {
         GearRuntime.Current = null;
         GearRuntime.CurrentSet = null;
+        GearRuntime.CapSptLoose = false;
         GearRuntime.PmcLevel = null;
         GearRuntime.PmcTier = null;
     }
