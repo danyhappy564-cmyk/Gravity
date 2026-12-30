@@ -20,10 +20,18 @@ public sealed record LoadoutSlot(string Mode, IReadOnlyList<LoadoutItem> Items)
     /// <summary>이 칸 기본 트리(Items)의 가중치. 후보(Alts)가 있으면 봇마다 가중치로 하나를 고른다(LoadoutSet.Resolve).</summary>
     public double W { get; init; } = 1;
     public IReadOnlyList<LoadoutAlt> Alts { get; init; } = [];
+    /// <summary>이 후보만의 탄·탄창 지정(무기 칸). null = 세트 내용물을 따름, "" = 지정 없음(세트 내용물도 쓰지 않음).</summary>
+    public string? Ammo { get; init; }
+    public string? Mag { get; init; }
 }
 
 /// <summary>칸 후보 하나: 다른 아이템 트리와 가중치.</summary>
-public sealed record LoadoutAlt(IReadOnlyList<LoadoutItem> Items, double W);
+public sealed record LoadoutAlt(IReadOnlyList<LoadoutItem> Items, double W)
+{
+    /// <summary>LoadoutSlot.Ammo와 같은 뜻 — 이 후보가 뽑히면 쓴다.</summary>
+    public string? Ammo { get; init; }
+    public string? Mag { get; init; }
+}
 
 /// <summary>
 /// 고른 내용물: 무기 칸마다 탄·탄창, 약·수류탄 목록(가중치). 비어 있으면 Gravity 규칙.
@@ -55,14 +63,14 @@ public sealed record LoadoutSet(string Id, string Name, string Side, IReadOnlyDi
         foreach (var (k, s) in Slots)
         {
             if (s.Alts.Count == 0) { slots[k] = s; continue; }
-            var opts = new List<(IReadOnlyList<LoadoutItem> Items, double W)>();
-            if (s.W > 0) opts.Add((s.Items, s.W));
-            foreach (var a in s.Alts) if (a.W > 0 && a.Items.All(i => exists(i.Tpl))) opts.Add((a.Items, a.W));
+            var opts = new List<LoadoutAlt>();
+            if (s.W > 0) opts.Add(new LoadoutAlt(s.Items, s.W) { Ammo = s.Ammo, Mag = s.Mag });
+            foreach (var a in s.Alts) if (a.W > 0 && a.Items.All(i => exists(i.Tpl))) opts.Add(a);
             if (opts.Count == 0) { slots[k] = s with { Alts = [] }; continue; }
             var roll = rnd.NextDouble() * opts.Sum(o => o.W);
-            var pick = opts[^1].Items;
-            foreach (var o in opts) { if (roll < o.W) { pick = o.Items; break; } roll -= o.W; }
-            slots[k] = new LoadoutSlot("fixed", pick);
+            var pick = opts[^1];
+            foreach (var o in opts) { if (roll < o.W) { pick = o; break; } roll -= o.W; }
+            slots[k] = new LoadoutSlot("fixed", pick.Items) { Ammo = pick.Ammo, Mag = pick.Mag };
         }
         return this with { Slots = slots };
     }
@@ -154,8 +162,8 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
                     if (io["alt"] is JsonArray aa)
                         foreach (var an in aa.Take(8))
                             if (an is JsonObject ao && ao["items"] is JsonArray ai && ParseItems(ai, $"appletree.sets.{id}.slots.{k}.alt", clamped) is { Count: > 0 } altItems)
-                                alts.Add(new LoadoutAlt(altItems, Math.Clamp(Num(ao["w"], 1), 0, 1000)));
-                    slots[k] = new LoadoutSlot("fixed", items) { W = Math.Clamp(Num(io["w"], 1), 0, 1000), Alts = alts };
+                                alts.Add(new LoadoutAlt(altItems, Math.Clamp(Num(ao["w"], 1), 0, 1000)) { Ammo = Str(ao["ammo"]), Mag = Str(ao["mag"]) });
+                    slots[k] = new LoadoutSlot("fixed", items) { W = Math.Clamp(Num(io["w"], 1), 0, 1000), Alts = alts, Ammo = Str(io["ammo"]), Mag = Str(io["mag"]) };
                 }
             }
         string? body = null, feet = null;

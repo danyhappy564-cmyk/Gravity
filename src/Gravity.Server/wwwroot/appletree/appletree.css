@@ -1187,3 +1187,41 @@ img.at-ph{filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 0 4px 
 .at-glims i{flex:none;width:10px;height:10px;border-radius:2px;background:var(--lim)}
 .at-gi.wrong{border-color:var(--red);background:#3a1a20}
 .at .at-pop-only{margin:0;padding:8px 16px;border-bottom:1px solid var(--line);color:var(--amber);font-size:13px}
+
+/* 2.0.8 작은 사진의 빼기 단추 */
+.at .at-mw{position:relative;display:inline-grid;flex:none}
+.at .at-mini-x{position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:20px;height:20px;padding:0;border:1px solid var(--line-2);border-radius:50%;background:#1b2433;color:var(--text);cursor:pointer;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
+.at .at-mini-x::after{content:"";position:absolute;inset:-3px}
+.at .at-mini-x svg{width:10px;height:10px}
+.at .at-mw:hover .at-mini-x,.at .at-mw:focus-within .at-mini-x{opacity:1}
+.at .at-mini-x:hover{background:var(--red);border-color:var(--red);color:#fff}
+.at .at-mini-x.off,.at .at-mini-x.off:hover{background:#141a24;border-color:var(--line);color:var(--dim);cursor:not-allowed}
+@media (hover:none){.at .at-mw>.at-mini{width:48px;height:48px}.at .at-mw{margin:4px 6px 0 0}.at .at-mini-x{opacity:1;width:24px;height:24px}.at .at-mini-x svg{width:12px;height:12px}}
+/* 방금 한 일 + 되돌리기 */
+.at-undo{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:890;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 24px));padding:8px 8px 8px 16px;background:#1b2433;border:1px solid var(--line-2);border-radius:10px;box-shadow:0 10px 30px #0008;font-size:13px;color:var(--text)}
+.at-undo>span{min-width:0;overflow-wrap:anywhere}
+.at-undo>button{flex:none}
+/* 후보: 사진·이름, 카드의 후보 줄 */
+/* 오른쪽 칸이 좁아(약 270px) 한 줄에 두면 이름이 한 글자로 잘린다: 사진과 이름은 윗줄, 확률은 아랫줄 */
+.at .at-alt-list .at-alt{flex-wrap:wrap;gap:6px 8px;padding:8px}
+.at .at-alt-list .at-alt .at-w{flex:1 1 90px;width:90px}
+.at .at-alt-list .at-alt>.at-pct{flex:none}
+.at .at-alt-list .at-mini{width:34px;height:34px}
+.at .at-alt-n{display:flex;align-items:center;gap:8px;flex:1 1 100%;min-width:0;max-width:none;text-decoration:none}
+.at .at-alt-t{display:flex;flex-direction:column;min-width:0;max-width:none}
+.at .at-alt-t b,.at .at-alt-t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none}
+.at .at-alt-t b{font-weight:600;text-decoration:underline dotted var(--dim);text-underline-offset:3px}
+.at .at-alt-t small{font-size:11px;color:var(--dim)}
+.at .at-alt-list .at-alt-name{flex:1 1 calc(100% - 50px);width:auto;min-width:0;padding:4px 8px;font-size:12px;font-weight:600}
+.at .at-pop-note{color:var(--muted)}
+.at .at-mg-alt .at-btn.link{font-size:12px}
+/* 세트를 끄는 동안: 받을 수 있는 칸 / 못 받는 칸 */
+.at .at-slot.at-can,.at .at-altbox.at-can{outline:2px dashed var(--primary);outline-offset:2px}
+.at .at-altbox.at-can{border-radius:8px}
+.at .at-slot.at-can.at-over,.at .at-altbox.at-can.at-over{outline-style:solid;background-color:var(--primary-soft)}
+.at .at-slot.at-cant{opacity:.45}
+/* 휴대폰 폭: 되돌리기는 아래 알림과 겹치지 않게 위로, 고르기 창의 찾기 칸은 다음 줄 전체 폭 */
+@media (max-width:760px){.at-undo{bottom:92px}
+ .at .at-pop-box>header{flex-wrap:wrap}.at .at-pop-box>header input[type=search]{order:9;flex:1 1 100%;min-width:0}}
+/* 왼쪽 세트 목록도 스크롤을 따라옴: 아래쪽 무기 칸까지 끌어다 놓을 수 있게(오른쪽 칸과 같은 방식) */
+@media (min-width:761px){.at .at-work>.at-sets{position:sticky;top:calc(var(--appbar,56px) + var(--at-sb,0px) + 12px);max-height:calc(100vh - var(--appbar,56px) - var(--at-sb,0px) - 24px);overflow:auto;overscroll-behavior:contain}}

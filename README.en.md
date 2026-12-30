@@ -17,7 +17,7 @@
 
 ## Changelog
 
-The full changelog (173 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-018.md`](changelog/CHANGELOG-018.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (175 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-018.md`](changelog/CHANGELOG-018.md)). Per-release summaries: [Releases](../../releases).
 
 # Gravity 2.0.8
 
@@ -60,10 +60,13 @@ A server + client mod for SPT **5.0** (for SPT 4.1, get [1.3.0](https://github.c
 
 Dresses bots in complete outfits (**sets**) you put together (off by default). Bots without a set are still built by Gravity.
 
-- **Sets**: choose everything from the helmet to gun parts, ammo, rig and backpack items and clothing. Import equipment and weapon builds saved in the game, and trade sets with share codes.
+- **Sets**: choose everything from the helmet to gun parts, ammo, rig and backpack items and clothing. Add up to 8 choices to a slot and each bot rolls one by chance; drag choices in from another set. Import equipment and weapon builds saved in the game, and trade sets with share codes.
+- **Removing parts**: click the X on a small part picture on the card. You have 10 seconds to undo.
 - **Placement**: choose which bots wear a set, at which tiers and how often.
 - **Bot preview**: pick a bot and its tiers, then roll. Ten bots are made the same way a raid makes them, with gear, attachments, loaded ammo, backpack items, clothing and armor class. Copy one you like to a set.
 - **In-game window**: in the main menu or hideout, pick one of your gear presets and tick the bots that wear it. Open it from F12 › Gravity › AppleTree, or set a key there to open and close it. The key does nothing while AppleTree is off.
+
+![Drag a set in as a choice](https://raw.githubusercontent.com/danyhappy564-cmyk/Gravity/main/release-notes/images/atdrag-en.gif)
 
 ![Bot preview](https://raw.githubusercontent.com/danyhappy564-cmyk/Gravity/main/release-notes/images/atpreview-en.gif)
 
@@ -79,7 +82,7 @@ If you open the page from another PC or a Fika/LAN address (anything other than 
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
 
-**2.0.8:** Wave PMC locations has a new choice, **Player spawns only**: PMCs that arrive during the raid use only the map's own player spawn points. With Season Backport installed, the new map End of the Line and the boss Povodyr are on the settings page, and bosses that spawn at raid start keep their guards.
+**2.0.8:** Wave PMC locations has a new choice, **Player spawns only**: PMCs that arrive during the raid use only the map's own player spawn points. With Season Backport installed, the new map End of the Line and the boss Povodyr are on the settings page, and bosses that spawn at raid start keep their guards. In AppleTree, remove a part with the **X** on its small picture, and **take guns or gear from another set as choices**. When the choices use different calibers, bots get spare magazines that fit the gun they rolled.
 
 **2.0.7:** New **Who fights whom** page (Advanced › Raid). Decide whether each of 14 bot sides is an enemy, neutral or a friend to the others, fixed or as a percentage. The default is the game's own relations. A plate chance of 100% now fills every plate slot the armor has. The built-in Realistic Live-like loadout preset is gone (loadout settings you already applied stay as they are).
 

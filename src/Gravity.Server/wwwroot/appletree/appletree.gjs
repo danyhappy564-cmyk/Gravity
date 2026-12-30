@@ -356,7 +356,7 @@
         if (l.root) v.alt.splice(l.alt, 1); else o.items = dropTree(o.items, l.id);
         if (!v.alt.length) { delete v.alt; delete v.w; } return true; }
       if (!l.root) { v.items = dropTree(v.items, l.id); return true; }
-      if (Array.isArray(v.alt) && v.alt.length) { const o = v.alt.shift(); v.items = o.items; v.w = wOf(o); if (!v.alt.length) { delete v.alt; delete v.w; } return true; }
+      if (Array.isArray(v.alt) && v.alt.length) { altInto(v, v.alt.shift()); if (!v.alt.length) { delete v.alt; delete v.w; } return true; }
       delete e.slots[l.k]; return true; };
     // 한 tpl을 세트에서 모두 뺀다: 뒤 후보부터, 같은 줄이면 부품 먼저(번호·뿌리가 밀리지 않게)
     const dropAll = tpl => { let m = 0; for (const l of locs(tpl).sort((x, y) => y.alt - x.alt || (+x.root) - (+y.root))) if (drop(l)) m++; return m; };
@@ -527,7 +527,7 @@
     const adds = `<div class="at-addbox"><button class="at-grp-h" data-at="adds" aria-expanded="${ui.addsOpen || !ss.length}"><i class="at-chev" aria-hidden="true"></i>${esc(tr(T('세트 추가·가져오기', 'Add or import sets')))}</button>
       ${ui.addsOpen || !ss.length ? `<div class="at-adds"${fxAttr('adds')}>${btn('new', esc(tr(T('새 세트', 'New set'))))}${btn('newgrp', esc(tr(T('새 그룹', 'New group'))))}${btn('panel|import', esc(tr(T('게임에서 가져오기', 'Import from game'))))}${btn('panel|share', esc(tr(T('나눔 코드', 'Share code'))))}</div>` : ''}</div>`;
     return `<section class="at-panel at-sets al-${ui.align}"><header>${esc(tr(T('세트', 'Sets')))}<span class="at-muted">${ss.length}</span></header>${newGrpForm()}${filters}
-      ${!ss.length ? `<p class="at-empty">${esc(tr(T('아직 세트가 없습니다. 게임에서 가져오거나 새로 만드세요.', 'No sets yet. Import from the game or make a new one.')))}</p>` : shownAny ? `<div class="at-glist">${blocks}</div><p class="at-hint at-dnd">${esc(tr(T('끌어서 순서·그룹 옮기기 · 우클릭으로 메뉴', 'Drag to reorder or move between groups · right-click for a menu')))}</p>` : `<p class="at-empty">${esc(tr(T('거르기에 맞는 세트가 없습니다', 'No set matches the filters')))}</p>`}
+      ${!ss.length ? `<p class="at-empty">${esc(tr(T('아직 세트가 없습니다. 게임에서 가져오거나 새로 만드세요.', 'No sets yet. Import from the game or make a new one.')))}</p>` : shownAny ? `<div class="at-glist">${blocks}</div><p class="at-hint at-dnd">${esc(tr(T('끌어서 순서·그룹 옮기기 · 장비 칸에 놓으면 그 칸의 후보로 추가 · 우클릭으로 메뉴', 'Drag to reorder or move between groups · drop on a gear slot to add it as a choice there · right-click for a menu')))}</p>` : `<p class="at-empty">${esc(tr(T('거르기에 맞는 세트가 없습니다', 'No set matches the filters')))}</p>`}
       ${adds}</section>`;
   }
 
@@ -537,6 +537,11 @@
   const miniPic = (items, lab, at) => { const it = items[0], ph = photo(items, 'mini');
     const inner = ph || `<span class="at-mini-n" aria-hidden="true">${esc(String(bname(it._tpl)).trim().slice(0, 2))}</span>`, t = esc((lab ? lab + ' · ' : '') + bname(it._tpl));
     return at ? `<button class="at-mini" data-at="${esc(at)}" title="${t}" aria-label="${t}">${inner}</button>` : `<span class="at-mini" title="${t}">${inner}</span>`; };
+  // 작은 사진 모서리의 빼기 단추(2.0.8). 사진 단추와 나란히 둔다(버튼 안 버튼 금지). 키보드는 사진에 초점을 두고 Delete.
+  // 탄창을 빼면 봇이 세트의 총 조립을 쓰지 못하고, 필수 자리를 비우면 총·헬멧이 제 구실을 못 하므로 그 둘은 이유만 보인다.
+  const NO_X = { mag: T('탄창은 바꾸기만 됩니다 — 탄창이 없는 총은 봇이 쓰지 못합니다', 'The magazine can only be swapped — bots cannot use a gun without one'), req: T('필수 자리라 바꾸기만 됩니다', 'Required slot — it can only be swapped') };
+  const withX = (pic, k, it, why) => { const t = esc(why ? tr(NO_X[why]) : fmt(tr(T('{n} 빼기', 'Remove {n}')), { n: bname(it._tpl) }));
+    return `<span class="at-mw">${pic}<button class="at-mini-x${why ? ' off' : ''}" tabindex="-1" data-at="${why ? 'minixno|' + why : `minix|${k}|${esc(it._id)}`}"${why ? ' aria-disabled="true"' : ''} title="${t}" aria-label="${t}">${XSVG}</button></span>`; };
   // 카드 아래 미리보기(5차 후기): 종류마다 한 줄 [이름 | 사진들], 줄 사이 구분선. 누르면 그 자리 바꾸기(부착물·판) / 그 물건 고르기(안에 든 것).
   function miniRow(cap, pics, max, pre) {
     if (!pics.length) return '';
@@ -550,7 +555,9 @@
     const items = v.items, root = items[0], kids = items.filter(it => it.parentId === root._id);
     const emptyPic = it => { const many = (it.n || 1) > 1, t = esc(fmt(tr(many ? T('빈 자리 {n}곳 · {s} — 눌러서 넣기', '{n} empty slots · {s} — click to add') : T('빈 자리 · {s} — 눌러서 넣기', 'Empty slot · {s} — click to add')), { s: slotLabel(it.slotId), n: it.n }));
       return `<button class="at-mini at-mini-empty" data-at="matt|${k}|${esc(it.parentId)}|${esc(it.slotId)}" title="${t}" aria-label="${t}"><span aria-hidden="true">+</span>${many ? `<small class="at-mini-n" aria-hidden="true">×${it.n}</small>` : ''}</button>`; };
-    const attPic = it => it.empty ? emptyPic(it) : miniPic(one(it._tpl), slotLabel(it.slotId), `matt|${k}|${it.parentId}|${it.slotId}`);
+    const noX = it => { if (WEAPON.has(k) && it.parentId === root._id && it.slotId === 'mod_magazine') return 'mag';
+      const par = items.find(x => x._id === it.parentId), info = par && ui.slotInfo[par._tpl]; return info && (info.slots || []).some(sl => sl.name === it.slotId && sl.required) ? 'req' : ''; };
+    const attPic = it => it.empty ? emptyPic(it) : withX(miniPic(one(it._tpl), slotLabel(it.slotId), `matt|${k}|${it.parentId}|${it.slotId}`), k, it, noX(it));
     // 빈 자리: 후보가 있고, 지금 세트 부품과 같이 못 다는 것만 있는 자리는 뺌(눌러도 고를 것이 없음)
     const openSlot = (it, sl) => (sl.candidates || []).length && !items.some(c => c.parentId === it._id && c.slotId === sl.name) && sl.candidates.some(c => !partClash(items, c));
     let rows = '';
@@ -583,10 +590,13 @@
           if (ch) { acc.push(ch); walk(ch, d + 1); } else if (openSlot(it, sl)) acc.push({ empty: true, parentId: it._id, slotId: sl.name }); } };
       walk(root, 0);
       rows = miniRow(T('방탄판', 'Plates'), plates.map(attPic), 0, pre) + miniRow(T('부속품', 'Accessories'), acc.map(attPic), 0, pre)
-        + miniRow(T('안에 든 것', 'Inside'), inside.map(it => miniPic(subTree(items, it), '', `minside|${k}|${it._id}`)), MINI_MAX, pre);
+        + miniRow(T('안에 든 것', 'Inside'), inside.map(it => withX(miniPic(subTree(items, it), '', `minside|${k}|${it._id}`), k, it, '')), MINI_MAX, pre);
     }
+    // 무기 카드에는 후보 줄: 지금 있는 다른 후보 사진 + 다른 세트에서 가져오기(2.0.8 — 오른쪽 칸을 내려야만 보이던 것)
+    if (WEAPON.has(k)) rows += altRow(k, v);
     return rows ? (pre ? rows : `<div class="at-minis">${rows}</div>`) : '';
   }
+  const altRow = (k, v) => `<div class="at-mg at-mg-alt"><small>${esc(tr(T('후보', 'Choices')))}</small><span class="at-mg-l">${(Array.isArray(v.alt) ? v.alt : []).filter(x => x && Array.isArray(x.items) && x.items[0]).map(x => miniPic(x.items, x.name || '', 'slot|' + k)).join('')}${btn('altfrom|' + k, esc(tr(T('다른 세트에서 가져오기', 'Take from another set'))), 'link')}</span></div>`;
   const WIDE = new Set(['FirstPrimaryWeapon', 'SecondPrimaryWeapon']);
   // 칸 카드(5차 후기): [칸 이름 | 고정] 상자 → 구분선 → 사진 상자(가운데·상자를 채움) → 이름 → 구분선 → 미리보기.
   // 카드는 div: 위쪽 큰 버튼이 칸 고르기, 미리보기 버튼은 따로(버튼 안 버튼 금지). 주무기 두 칸은 [사진 | 부착물] 두 단.
@@ -600,7 +610,7 @@
       main = `<span class="at-phbox"${pickAt}>${photo(v.items, 'slot') || `<span class="at-ph-n" aria-hidden="true">${esc(String(bname(root._tpl)).trim().slice(0, 2))}</span>`}</span><span class="at-pic">${esc(bname(root._tpl))}</span>${v.items.length > 1 && !WEAPON.has(k) ? `<span class="at-sub">${esc(fmt(tr(T('부품 {n}개', '{n} parts')), { n: v.items.length - 1 }))}</span>` : ''}${Array.isArray(v.alt) && v.alt.length ? `<span class="at-sub">${esc(fmt(tr(T('후보 {n}개', '{n} choices')), { n: v.alt.length + 1 }))}</span>` : ''}`;
       if (out) out.push(cardMinis(k, v, tr(label))); else minis = cardMinis(k, v);
     } else main = `<span class="at-phbox none"${pickAt}><span class="at-pic dim">${esc(tr(other ? (belt ? T('완장을 참', 'Armband worn') : T('벨트를 참', 'Belt worn')) : m === 'empty' ? T('비움', 'Empty') : T('Gravity가 조립', 'Gravity builds it')))}</span></span>`;
-    return `<div class="at-slot ${m}${WIDE.has(k) && minis ? ' wide' : ''}${ui.slot === k && (!split || beltView(k) === belt) ? ' sel' : ''}"${other ? '' : fxAttr('slot:' + k)}><button class="at-slot-b" data-at="slot|${k0}"><span class="at-top"><span class="at-lab">${esc(tr(label))}</span>${other ? '' : `<span class="at-mode">${esc(tr(MODE[m]))}</span>`}</span>${main}</button>${minis}</div>`;
+    return `<div class="at-slot ${m}${WIDE.has(k) && minis ? ' wide' : ''}${ui.slot === k && (!split || beltView(k) === belt) ? ' sel' : ''}${dropCls(k)}" data-atslot="${k}"${other ? '' : fxAttr('slot:' + k)}><button class="at-slot-b" data-at="slot|${k0}"><span class="at-top"><span class="at-lab">${esc(tr(label))}</span>${other ? '' : `<span class="at-mode">${esc(tr(MODE[m]))}</span>`}</span>${main}</button>${minis}</div>`;
   }
   // 장비 칸 묶음(2차 후기): 머리 4 / 완장·주머니 / 몸 3 / 무기(주무기 두 줄 + 권총·칼) / 옷. 묶음 사이 구분선.
   const SECS = [['head', [['Headwear', 'Earpiece', 'FaceCover', 'Eyewear']]], ['mid', [['ArmBand', 'Pockets']]], ['body', [['ArmorVest', 'TacticalVest', 'Backpack']]],
@@ -881,7 +891,7 @@
         : ps && ps.state === 'failed' ? `<p class="at-note">${esc(tr(T('사진 없음 — 이름 표시', 'No picture — showing the name')))}</p>${btn('photo|redo|' + ps.hash, esc(tr(T('이 사진 다시 그리기', 'Redraw this picture'))), 'link')}` : photo(v.items, 'big');
       const tree = attTree(v.items), info = ui.slotInfo[v.items[0]._tpl], pb = plateBoxes(v.items);
       const tr2 = tree || (parts && !(info && !info.loading) ? `<ul class="at-parts">${parts}</ul>` : ''), gb = gridBoard(v.items);
-      body += `<div class="at-isec"><div class="at-item">${pic}<b>${esc(name(v.items[0]._tpl))}</b><span class="at-muted">${esc(v.items[0]._tpl)}</span></div>${photoNote(k)}${altBar(v)}</div>${pb ? `<div class="at-isec">${pb}</div>` : ''}${tr2 ? `<div class="at-isec">${tr2}</div>` : ''}${gb ? `<div class="at-isec">${gb}</div>` : ''}`;
+      body += `<div class="at-isec"><div class="at-item">${pic}<b>${esc(name(v.items[0]._tpl))}</b><span class="at-muted">${esc(v.items[0]._tpl)}</span></div>${photoNote(k)}<div class="at-altbox${dropCls(k)}" data-atslot="${k}">${altBar(v, k)}</div></div>${pb ? `<div class="at-isec">${pb}</div>` : ''}${tr2 ? `<div class="at-isec">${tr2}</div>` : ''}${gb ? `<div class="at-isec">${gb}</div>` : ''}`;
     }
     if (split) body += `<p class="at-hint at-isec">${esc(tr(other ? (bv ? T('지금은 완장을 고른 세트입니다. 벨트를 고르면 완장 대신 찹니다.', 'This set wears an armband. Pick a belt to wear it instead.') : T('지금은 벨트를 고른 세트입니다. 완장을 고르면 벨트 대신 찹니다.', 'This set wears a belt. Pick an armband to wear it instead.'))
       : T('벨트와 완장은 게임에서 같은 자리라 하나만 찹니다. "비움"과 "Gravity"는 둘 다에 적용됩니다.', 'Belts and armbands share one slot in the game, so a bot wears only one. "Empty" and "Gravity" apply to both.')))}</p>`;
@@ -891,8 +901,13 @@
       const now = m !== 'fixed' && bag === 'gravity' ? 'set' : bag;
       body += `<div class="at-isec"><div class="at-sub-h">${esc(tr(T('가방 물건', 'Backpack items')))}</div><div class="at-seg at-bagm" role="group">${opt.map(([x, l]) => `<button data-at="bagm|${x}" aria-pressed="${now === x}">${esc(tr(l))}</button>`).join('')}</div><p class="at-hint">${esc(tr(now === 'empty' ? T('이 세트를 입은 봇은 가방을 늘 비우고 나옵니다.', 'Bots in this set always carry an empty backpack.') : now === 'gravity' || m !== 'fixed' ? T('장비 메뉴의 "봇 가방" 설정을 따릅니다. 아래 칸에 담은 물건은 쓰지 않습니다.', 'Follows the "Bot backpacks" setting in the Loadout menu. Items placed in the cells below are not used.') : T('아래 칸에 담은 물건이 그대로 들어갑니다. 담은 것이 없으면 장비 메뉴의 "봇 가방" 설정을 따릅니다.', 'Items placed in the cells below go in as they are. With nothing placed, the "Bot backpacks" setting in the Loadout menu applies.')))}</p></div>`; }
     const pocket = k === 'Pockets';
+    // 직접 담지 않은 물건은 어디서 오는지(2.0.8): 봇별 장비 표의 음식·음료·주머니/리그 전리품 줄
+    if ((pocket || k === 'TacticalVest') && m !== 'empty') { const own = m === 'fixed' && v.items.some(x => x.location && x.parentId === v.items[0]._id);
+      body += `<p class="at-hint at-isec">${esc(tr(own ? T('이 칸에 담은 물건만 들어갑니다. 탄창을 담지 않았으면 봇의 예비 탄창은 빈자리에 남습니다.', 'Only the items you placed here go in. If you placed no magazines, the bot keeps its own spares in the free space.')
+        : T('직접 담지 않은 물건은 봇별 아이템 표의 개수대로 들어갑니다.', 'Items you did not place follow the counts in the per-bot item table.')))}${own ? '' : ' ' + btn('loottable', esc(tr(T('표 열기', 'Open the table'))), 'link')}</p>`; }
     // 12-14 후기: 단추 + 설명을 한 묶음으로, 묶음 사이 구분선
     const act = (b, d) => `<div class="at-isec at-act"><div class="at-act-b">${b}</div><p class="at-hint">${esc(d)}</p></div>`;
+    if (m === 'gravity' && altSources(k).length) body += act(btn('altfrom|' + k, esc(tr(T('다른 세트에서 가져오기', 'Take from another set')))), tr(T('다른 세트의 이 칸을 복사해 넣기', 'Copy this slot from another set')));
     if (m !== 'empty' && !pocket) body += act(btn('pickopen', esc(tr(T('넓게 고르기', 'Browse all'))), 'primary'), tr(T('출처·티어·가격·등급으로 거르기', 'Filter by source, tier, price, class')));
     if (pocket) body += (m !== 'empty' ? pocketPicker(v) : '') + `<p class="at-hint">${esc(tr(T('주머니 종류를 고르면 봇이 그 주머니를 씁니다. "Gravity"로 두면 게임이 봇마다 정한 주머니입니다. 주머니에 넣을 탄창·약·수류탄은 칸을 누르거나 아래 "탄·약·수류탄"에서 고릅니다.', 'Pick a pocket type and bots use it. Left on "Gravity", each bot keeps the pockets the game gives it. Put magazines, meds and grenades in by clicking a cell or under "Ammo, meds, grenades".')))}</p>`;
     else if (WEAPON.has(k)) body += act(btn('panel|import', esc(tr(T('게임 빌드 가져오기', 'Import a game build')))), tr(T('무기는 부품·탄창까지 맞춘 게임 빌드를 가져와 씁니다(탄창 없는 총은 봇이 못 씀).', 'Weapons come from game builds with parts and a magazine (a gun without a magazine is skipped).')));
@@ -976,7 +991,7 @@
     const f = ui.pkf, q = f.q.trim().toLowerCase(), off = x => (bad && bad[x.id] ? 1 : 0);
     const base = (typeof ui.pk.list === 'function' ? ui.pk.list() : ui.pk.list) || (ui.cat || []).filter(x => x && x.id && ui.pk.filter(x));
     // 세트·옷 고르기(noMeta): 거르기·정렬 없이 준 순서 그대로, 이름 찾기만
-    if (ui.pk.noMeta) return { base, list: base.filter(x => (!f.tier || +x.tier === f.tier) && (!f.side || x.sideKind === f.side) && (!q || (x.ko || '').toLowerCase().includes(q) || (x.en || '').toLowerCase().includes(q))), fav: new Set() };
+    if (ui.pk.noMeta) return { base, list: base.filter(x => (!f.tier || +x.tier === f.tier) && (!f.side || x.sideKind === f.side) && (!q || (x.ko || '').toLowerCase().includes(q) || (x.en || '').toLowerCase().includes(q) || (x.sub || '').toLowerCase().includes(q))), fav: new Set() };
     let l = base.filter(x => (f.src === 'all' || (f.src === 'vanilla' ? !x.mod : x.mod && 'mod:' + (x.source || 'mod') === f.src)) && (!f.kind || kindOf(x) === f.kind)
       && (!f.tier || tierOf(x) === f.tier) && (!f.cls || (+x.armorClass || 0) >= f.cls)
       && (f.pmin === '' || (+x.price || 0) >= +f.pmin) && (f.pmax === '' || (+x.price || 0) <= +f.pmax)
@@ -991,7 +1006,7 @@
   function pop() {
     if (!ui.pk) return '';
     if (!ui.cat && !ui.pk.noMeta) { loadCatalog(); return ''; }
-    const bad = ui.pk.clashSlot ? clashMap(cur(), ui.pk.clashSlot) : ui.pk.bad || null;
+    const bad = ui.pk.clashSlot ? clashMap(cur(), ui.pk.clashSlot) : (typeof ui.pk.bad === 'function' ? ui.pk.bad() : ui.pk.bad) || null;
     const f = ui.pkf, { base, list, fav } = pkList(bad);
     const mods = [...new Set(base.filter(x => x.mod).map(x => x.source || 'mod'))].sort();
     const seg = (key, opts) => `<div class="at-seg">${opts.map(([v, l]) => `<button data-at="pkf|${key}|${esc(v)}" aria-pressed="${String(f[key]) === String(v)}">${esc(l)}</button>`).join('')}</div>`;
@@ -1028,7 +1043,7 @@
     }
     const BL = ui.pk.noMeta ? new Set() : blIds(), allowBl = new Set((cur() || {}).allowBlocked || []);
     const cards = shown.map(x => { const why = bad && bad[x.id], bl = BL.has(x.id); return `<li><button class="at-card${(ui.pk.isSel ? ui.pk.isSel(x.id) : ui.pk.cur === x.id) ? ' sel' : ''}${why ? ' off' : ''}"${ui.pk.multi ? ` aria-pressed="${!!ui.pk.isSel(x.id)}"` : ''}${why ? ` disabled title="${esc(clashText(why))}"` : ` data-at="pkpick|${esc(x.id)}"`}>${ui.pk.photoOf ? ui.pk.photoOf(x.id) : cardPhoto(x.id, 'card')}<b title="${esc(tr(T(x.ko || x.en || x.id, x.en || x.ko || x.id)))}">${esc(tr(T(x.ko || x.en || x.id, x.en || x.ko || x.id)))}</b>
-        ${ui.pk.noMeta ? '' : `<span class="at-card-m">${tierOf(x) ? `<em class="t${tierOf(x)}">T${tierOf(x)}</em>` : ''}${+x.armorClass > 0 ? `<em>${esc(tr(T('등급', 'Class')))} ${+x.armorClass}</em>` : ''}<span class="at-num">₽${won(x.price)}</span></span>`}
+        ${ui.pk.noMeta ? (x.sub ? `<span class="at-card-s">${esc(x.sub)}</span>` : '') : `<span class="at-card-m">${tierOf(x) ? `<em class="t${tierOf(x)}">T${tierOf(x)}</em>` : ''}${+x.armorClass > 0 ? `<em>${esc(tr(T('등급', 'Class')))} ${+x.armorClass}</em>` : ''}<span class="at-num">₽${won(x.price)}</span></span>`}
         ${why ? `<span class="at-card-x">${esc(clashText(why))}</span>` : ui.pk.noMeta ? (x.tier ? `<span class="at-card-m"><em class="t${+x.tier}">T${+x.tier}</em></span>` : '') : `<span class="at-card-s">${esc(x.mod ? x.source || 'mod' : tr(T('바닐라', 'Vanilla')))}</span>`}${bl ? `<span class="at-card-bl">${esc(tr(allowBl.has(x.id) ? T('블랙리스트 · 이 세트 예외', 'Blacklisted · allowed here') : T('블랙리스트', 'Blacklisted')))}</span>` : ''}</button>
         ${ui.pk.noMeta ? '' : `<button class="at-fav" data-at="pkfav|${esc(x.id)}" aria-pressed="${fav.has(x.id)}" aria-label="${esc(tr(T('즐겨찾기', 'Favorite')))}">${STAR}</button>`}</li>`; }).join('');
     const q0 = f.q.trim().toLowerCase(), inBase = ui.pk.only && q0 ? new Set(base.map(x => x.id)) : null;
@@ -1037,7 +1052,7 @@
     return `<div class="at-pop" role="dialog" aria-modal="true" aria-label="${esc(ui.pk.title)}"><div class="at-pop-back" data-at="pkclose"></div>
       <div class="at-pop-box"><header><b>${esc(ui.pk.title)}</b><input type="search" value="${esc(f.q)}" placeholder="${esc(tr(T('이름으로 찾기', 'Search by name')))}" data-at-in="pkf|q" aria-label="${esc(tr(T('이름으로 찾기', 'Search by name')))}">
         <span class="at-muted at-num">${esc(fmt(tr(T('{n}개', '{n} items')), { n: list.length }))}</span><span class="at-sp"></span>${btn('pkclose', esc(tr(T('닫기', 'Close'))))}</header>
-      ${ui.pk.only ? `<p class="at-pop-only">${esc(ui.pk.only)}</p>` : ''}
+      ${ui.pk.only ? `<p class="at-pop-only">${esc(ui.pk.only)}</p>` : ''}${ui.pk.note ? `<p class="at-pop-only at-pop-note" role="status">${esc(ui.pk.note())}</p>` : ''}
       ${ui.pk.noMeta && ui.pk.tiers ? `<div class="at-pop-tbar"><span class="at-muted">${esc(tr(T('티어', 'Tier')))}</span><div class="at-seg">${[1, 2, 3, 4, 5, 6, 7].map(t => `<button data-at="pkf|tier|${t}" aria-pressed="${f.tier === t}">T${t}</button>`).join('')}</div><span class="at-muted">${esc(tr(T('Gravity 옷 레벨 티어 기준', 'By Gravity outfit level tiers')))}</span></div>` : ''}
       ${ui.pk.noMeta && ui.pk.sides ? `<div class="at-pop-tbar"><span class="at-muted">${esc(tr(T('진영', 'Side')))}</span><div class="at-seg">${CLOTH_SIDES.map(([k2, l]) => `<button data-at="pkf|side|${k2}" aria-pressed="${f.side === k2}">${esc(tr(l))}</button>`).join('')}</div></div>` : ''}
       <div class="at-pop-body${ui.pk.noMeta ? ' one' : ''}">${ui.pk.noMeta ? '' : side}<div class="at-pop-main">${cards || refused ? `<ul class="at-cards">${cards}${refused}</ul>` : `<p class="at-empty">${esc(tr(T('맞는 아이템이 없습니다 — 거르기를 줄여 보세요', 'No matching items — loosen the filters')))}</p>`}
@@ -1097,9 +1112,11 @@
     const s = curEdit(); if (!s) return; s.slots = s.slots || {};
     const t = treeOf(id), items = t ? reId(t) : [{ _id: newId(), _tpl: id }], old = s.slots[k];
     // 8차: 조끼·가방을 바꾸면 안에 넣어 둔 물건(자동 탄창 줄 것 빼고)을 새 칸으로 옮긴다 — 전에는 다 사라졌음
+    snapshot(old); // 고른 것이 바뀌면 그 후보의 이름·탄 지정은 뜻을 잃으므로 뺀다
     const oldItems = old && Array.isArray(old.items) ? old.items : [], oldRoot = oldItems[0];
     const inside = oldRoot ? oldItems.filter(x => x.parentId === oldRoot._id && x.location && !x.mr) : [];
     s.slots[k] = old && typeof old === 'object' ? Object.assign({}, old, { items }) : { items };
+    for (const f of ALT_KEYS) delete s.slots[k][f];
     fx('slot:' + k, 'in');
     done(s.id);
     if (inside.length) await carryInside(s.id, k, items[0]._id, oldItems, inside);
@@ -1171,35 +1188,115 @@
     return ui.clash.bad;
   }
   // 7차 후기: 부품끼리는 {att: tpl} — '같이 못 다는 부품'
-  const clashText = w => w && w.att ? fmt(tr(T('{n}와(과) 같이 못 다는 부품', 'Cannot be fitted with {n}')), { n: bname(w.att) }) : fmt(tr(T('{n}와(과) 같이 못 입음', 'Cannot be worn with {n}')), { n: bname(w) });
+  const clashText = w => w && w.txt ? w.txt : w && w.att ? fmt(tr(T('{n}와(과) 같이 못 다는 부품', 'Cannot be fitted with {n}')), { n: bname(w.att) }) : fmt(tr(T('{n}와(과) 같이 못 입음', 'Cannot be worn with {n}')), { n: bname(w) });
 
   /* ---------- 칸 후보 여러 개 + 확률 ---------- */
   // 칸 값 {items, w, alt:[{items, w}]}. 지금 편집하는 후보가 늘 items(맨 앞) — 다른 후보를 누르면 서로 바꿔 끼운다.
   // Gravity는 맨 앞과 후보를 가중치로만 고르므로(LoadoutSet.Resolve) 바꿔 끼워도 뜻이 같다.
   const reId = items => { const m = new Map(items.map(it => [it._id, newId()])); return items.map(it => Object.assign(JSON.parse(JSON.stringify(it)), { _id: m.get(it._id), parentId: it.parentId && m.has(it.parentId) ? m.get(it.parentId) : it.parentId })); };
-  function altBar(v) {
-    const alts = Array.isArray(v.alt) ? v.alt : [], all = [v].concat(alts), ws = all.map(wOf);
-    // 줄마다: 이름(누르면 그 후보를 편집) + 값 슬라이더(0~100, 서로 깎이지 않음) + 실제 %
+  // 후보마다 따로 갖는 것(2.0.8): 이름, 탄·탄창 지정(없으면 세트의 "탄·약·수류탄"을 따르고, 빈 글자면 "세트 그대로")
+  const ALT_KEYS = ['name', 'ammo', 'mag'], ALT_MAX = 8;
+  const altOf = v => { const o = { items: v.items, w: wOf(v) }; for (const f of ALT_KEYS) if (v[f] != null) o[f] = v[f]; return o; };
+  const altInto = (v, o) => { v.items = o.items; v.w = wOf(o); for (const f of ALT_KEYS) if (o[f] != null) v[f] = o[f]; else delete v[f]; };
+  function altBar(v, k) {
+    const alts = Array.isArray(v.alt) ? v.alt : [], all = [v].concat(alts);
+    // 줄마다: 사진 + 이름(누르면 그 후보를 편집) + 값 슬라이더(0~100, 서로 깎이지 않음) + 실제 %. 지금 편집 중인 줄은 이름을 고칠 수 있다.
     const rows = all.map((x, i) => {
-      const nm = x.items && x.items[0] ? bname(x.items[0]._tpl) : '?';
-      const head = i === 0 ? `<b title="${esc(nm + ' — ' + tr(T('지금 편집 중', 'editing now')))}">${esc(nm)}</b>` : `<button class="at-alt-n" data-at="alt|${i}" title="${esc(nm + ' — ' + tr(T('눌러서 이 후보 편집', 'click to edit this choice')))}">${esc(nm)}</button>`;
+      const gun = x.items && x.items[0] ? bname(x.items[0]._tpl) : '?', nm = x.name || gun, pic = x.items && x.items[0] ? miniPic(x.items, x.name ? x.name : '', '') : '';
+      const head = i === 0 ? `${pic}<input class="at-alt-name" value="${esc(x.name || '')}" placeholder="${esc(gun)}" maxlength="40" data-at-in="altname" title="${esc(gun + ' — ' + tr(T('지금 편집 중', 'editing now')))}" aria-label="${esc(tr(T('이 후보 이름', 'Name of this choice')))}">`
+        : `<button class="at-alt-n" data-at="alt|${i}" title="${esc(nm + ' — ' + tr(T('눌러서 이 후보 편집', 'click to edit this choice')))}">${pic}<span class="at-alt-t"><b>${esc(nm)}</b>${x.name ? `<small>${esc(gun)}</small>` : ''}</span></button>`;
       return `<div class="at-alt${i === 0 ? ' cur' : ''}">${head}${slider('altw|' + i, wOf(x), fmt(tr(T('{n} 값', '{n} value')), { n: nm }), realPct(all, i))}</div>`;
     }).join('');
     return `<div class="at-sub-h">${esc(tr(T('후보 (봇마다 확률로 하나)', 'Choices (each bot gets one by chance)')))}</div>${alts.length ? `<div class="at-alt-list">${rows}</div>` : ''}<div class="at-alts">
-      ${alts.length < 8 ? btn('altadd', esc(tr(T('후보 추가', 'Add a choice'))), 'link') : ''}${alts.length ? btn('altdel', esc(tr(T('이 후보 지우기', 'Delete this choice'))), 'link') : ''}</div>`;
+      ${alts.length < ALT_MAX ? btn('altadd', esc(tr(T('지금 것 복사해 추가', 'Add a copy of this'))), 'link') + btn('altfrom|' + k, esc(tr(T('다른 세트에서 가져오기', 'Take from another set'))), 'link') : ''}${alts.length ? btn('altdel', esc(tr(T('이 후보 지우기', 'Delete this choice'))), 'link') : ''}</div>`;
   }
   function altAct(a, x) {
     const s = curEdit(), v = slotVal(s, ui.slot); if (!v || !Array.isArray(v.items)) return;
-    const alts = Array.isArray(v.alt) ? v.alt : (v.alt = []);
-    if (a === 'altadd') {
-      if (alts.length >= 8) return; alts.unshift({ items: v.items, w: v.w != null ? wOf(v) : 100 }); v.items = reId(v.items); v.w = 0;
-      v.w = wOf(alts[0]); // 새 후보는 복사한 것과 같은 값(서로 깎이지 않음)
-    }
-    else if (a === 'alt') { const i = +x - 1, o = alts[i]; if (!o) return; alts[i] = { items: v.items, w: wOf(v) }; v.items = o.items; v.w = wOf(o); }
-    else if (a === 'altdel') { const o = alts.shift(); if (!o) return; v.items = o.items; v.w = wOf(o); }
+    if (a === 'altadd' && Array.isArray(v.alt) && v.alt.length >= ALT_MAX) return;
+    if (a !== 'altadd' && !(Array.isArray(v.alt) && v.alt[a === 'alt' ? +x - 1 : 0])) return;
+    snapshot(v); const alts = Array.isArray(v.alt) ? v.alt : (v.alt = []);
+    if (a === 'altadd') { if (v.w == null) v.w = 100; alts.unshift(altOf(v)); v.items = reId(v.items); delete v.name; } // 새 후보는 복사한 것과 같은 값(서로 깎이지 않음)
+    else if (a === 'alt') { const o = alts[+x - 1]; alts[+x - 1] = altOf(v); altInto(v, o); }
+    else { const nm = v.name || bname(v.items[0]._tpl); altInto(v, alts.shift()); undoMsg(fmt(tr(T('후보를 지웠습니다: {n}', 'Choice deleted: {n}')), { n: nm })); }
     if (!alts.length) { delete v.alt; delete v.w; }
-    ui.gsel = null; ui.undo = []; if (ui.slot === 'ArmBand') ui.belt = isBeltVal(v);
+    ui.gsel = null; if (ui.slot === 'ArmBand') ui.belt = isBeltVal(v);
     return done(s.id);
+  }
+
+  /* ---------- 다른 세트에서 후보 가져오기(2.0.8) ---------- */
+  // 복사로 넣는다: 원래 세트를 고치거나 지워도 바뀌지 않고, 나눔 코드·장비 프리셋에도 그대로 담긴다. 주무기 1·2는 서로 받는다.
+  const PRIMARY = ['FirstPrimaryWeapon', 'SecondPrimaryWeapon'];
+  const altFromSlots = k => PRIMARY.includes(k) ? [k].concat(PRIMARY.filter(x => x !== k)) : [k];
+  // 예비 탄창 줄이 저절로 만든 물건(mr)은 원래 세트의 총에 맞춘 것이라 가져오지 않는다
+  const noAuto = items => { let l = items; for (const it of items) if (it.mr && l.includes(it)) l = dropTree(l, it._id); return l; };
+  // 똑같은 조립인지: 번호·순서와 상관없이 아이템·자리·안에 든 위치·개수로 비교
+  function treeSig(items0) {
+    const items = noAuto(items0), kids = {}, num = x => +x || 0;
+    for (const it of items.slice(1)) (kids[it.parentId] = kids[it.parentId] || []).push(it);
+    const of = (it, d) => String(it._tpl).toLowerCase() + (it.location ? `@${num(it.location.x)},${num(it.location.y)},${rotOf(it.location)}` : '') + (it.upd && it.upd.StackObjectsCount ? '*' + it.upd.StackObjectsCount : '')
+      + (d < 32 && kids[it._id] ? '(' + kids[it._id].map(c => (c.slotId || '') + '=' + of(c, d + 1)).sort().join(',') + ')' : '');
+    return items.length ? of(items[0], 0) : '';
+  }
+  // 이 칸에 넣을 수 있는 다른 세트의 것: 고정한 것과 그 후보 전부. from = 그 세트만.
+  function altSources(k, from) {
+    const me = (cur() || {}).id, out = [];
+    for (const s2 of sets()) {
+      if (!s2 || s2.id === me || (from && s2.id !== from)) continue;
+      for (const sk of altFromSlots(k)) { const v2 = slotVal(s2, sk); if (modeOf(v2) !== 'fixed') continue;
+        [v2].concat(Array.isArray(v2.alt) ? v2.alt : []).forEach((x, i) => { if (x && Array.isArray(x.items) && x.items[0]) out.push({ id: `${s2.id}::${sk}::${i}`, s2, sk, i, x }); }); }
+    }
+    return out;
+  }
+  const altHas = (v, x) => { if (modeOf(v) !== 'fixed') return false; const sig = treeSig(x.items); return [v].concat(Array.isArray(v.alt) ? v.alt : []).some(o => o && Array.isArray(o.items) && treeSig(o.items) === sig); };
+  // 넣기. 돌려주는 값: 새 뿌리 번호, 또는 못 넣은 까닭 'same'·'full'
+  function altTake(k, src) {
+    const s = curEdit(); s.slots = s.slots || {}; let v = s.slots[k]; const fixed = modeOf(v) === 'fixed';
+    if (altHas(v, src.x)) return 'same';
+    if (fixed && Array.isArray(v.alt) && v.alt.length >= ALT_MAX) return 'full';
+    const o = { items: reId(noAuto(src.x.items)), name: String(src.x.name || sName(src.s2)).slice(0, 40) };
+    if (WEAPON.has(k)) {
+      // 원래 세트에서 고른 탄·탄창. 그 세트가 "세트에서 자동"이면: 여기도 자동이면 그대로 두고(총에서 다시 읽음), 아니면 총에 든 것을 적는다
+      const c2 = src.s2.contents, man = !!c2 && typeof c2 === 'object', root = src.x.items[0]._id, find = f => (src.x.items.find(f) || {})._tpl || '';
+      const own = (f, g, inGun) => { if (src.x[f] != null) o[f] = src.x[f]; else if (man) o[f] = (c2[g] || {})[src.sk] || ''; else if (s.contents) o[f] = inGun(); };
+      own('ammo', 'ammo', () => find(i => /^patron_in_weapon/i.test(i.slotId || '')) || find(i => /^(cartridges|camora)/i.test(i.slotId || '')));
+      own('mag', 'mags', () => find(i => i.parentId === root && i.slotId === 'mod_magazine'));
+    }
+    snapshot(v, k);
+    if (fixed) { if (v.w == null) v.w = 100; (Array.isArray(v.alt) ? v.alt : (v.alt = [])).push(Object.assign(o, { w: wOf(v) })); } else s.slots[k] = o;
+    // 원래 세트에서 "예외로 쓰기"를 고른 블랙리스트 아이템은 그 허락도 같이 가져온다
+    const ok = new Set(src.s2.allowBlocked || []), al = o.items.map(i => i._tpl).filter(t => ok.has(t)); if (al.length) s.allowBlocked = [...new Set((s.allowBlocked || []).concat(al))];
+    fx('slot:' + k, 'in'); return o.items[0]._id;
+  }
+  function pickAltFrom(k, from) {
+    const src = altSources(k, from); if (!src.length) return H.toast(fmt(tr(T('다른 세트에 고정한 {s}이(가) 없습니다', 'No other set has a fixed {s}')), { s: slotTitle(k, slotVal(cur(), k)) }));
+    wantBriefs(src.map(e => e.x.items[0]._tpl));
+    const setId = cur().id, before = slotVal(cur(), k), got = new Map(), val = () => slotVal(edit().sets.find(x => x && x.id === setId), k);
+    const isIn = id => { const r = got.get(id), v = val(); return !!r && modeOf(v) === 'fixed' && [v].concat(v.alt || []).some(o => o.items[0]._id === r); };
+    const room = () => { const v = val(); return modeOf(v) === 'fixed' ? ALT_MAX - (v.alt || []).length : ALT_MAX + 1; };
+    openPicker({ title: fmt(tr(T('{s} 후보 — 다른 세트에서 가져오기', '{s} choices — take from another set')), { s: slotTitle(k, before) }), noMeta: true, multi: true,
+      list: () => src.map(e => ({ id: e.id, ko: e.x.name && e.i ? `${sName(e.s2)} · ${e.x.name}` : sName(e.s2), en: e.x.name && e.i ? `${sName(e.s2)} · ${e.x.name}` : sName(e.s2), sub: bname(e.x.items[0]._tpl) })),
+      photoOf: id => { const e = src.find(x => x.id === id); return e ? photo(e.x.items, 'card') || '<span class="at-ph card none" aria-hidden="true"></span>' : ''; },
+      note: () => fmt(tr(T('남은 자리 {n} · 복사해서 넣으므로 원래 세트를 고쳐도 여기는 바뀌지 않습니다', '{n} place(s) left · added as copies, so editing the other set later does not change them')), { n: room() }),
+      isSel: isIn, bad: () => { const v = val(), full = room() <= 0, m = {}; for (const e of src) if (!isIn(e.id)) { if (altHas(v, e.x)) m[e.id] = { txt: tr(T('이미 있음', 'Already here')) }; else if (full) m[e.id] = { txt: tr(T('자리 없음', 'No place left')) }; } return m; },
+      onPick: id => { const s = curEdit(), e = src.find(x => x.id === id); if (!s || s.id !== setId || !e) return;
+        if (!isIn(id)) { const r = altTake(k, e); if (r === 'same' || r === 'full') return; got.set(id, r); return done(setId); }
+        const v = s.slots[k], r = got.get(id); got.delete(id); snapshot(v, k);
+        const at = (v.alt || []).findIndex(o => o.items[0]._id === r);
+        if (at >= 0) v.alt.splice(at, 1); else if ((v.alt || []).length) altInto(v, v.alt.shift()); else if (before === undefined) delete s.slots[k]; else s.slots[k] = before;
+        if (v.alt && !v.alt.length) { delete v.alt; delete v.w; }
+        return done(setId); } });
+  }
+  // 끌어다 놓기: 왼쪽 세트를 장비 칸(또는 오른쪽 후보 상자)에 놓으면 그 세트의 같은 칸을 넣는다. 여러 개면 고르는 창.
+  const canDrop = k => !!ui.drag && ui.drag !== (cur() || {}).id && altSources(k, ui.drag).length > 0;
+  const dropCls = k => !ui.drag || ui.drag === (cur() || {}).id ? '' : canDrop(k) ? ' at-can' : ' at-cant';
+  function altDrop(k, id) {
+    const l = altSources(k, id); if (!l.length) return;
+    selSlot(k, true); if (l.length > 1) return pickAltFrom(k, id);
+    const was = modeOf(slotVal(cur(), k)) === 'fixed', r = altTake(k, l[0]);
+    if (r === 'same') { H.toast(tr(T('똑같은 것이 이미 후보에 있습니다', 'The same build is already a choice'))); return H.rerender(); }
+    if (r === 'full') { H.toast(tr(T('후보는 칸마다 9개까지입니다', 'Up to 9 choices per slot'))); return H.rerender(); }
+    selSlot(k, true); undoMsg(fmt(tr(was ? T('{s} 후보로 넣었습니다: {n}', 'Added as a {s} choice: {n}') : T('{s}에 넣었습니다: {n}', 'Put in {s}: {n}')), { s: slotTitle(k, slotVal(cur(), k)), n: sName(l[0].s2) }));
+    return done(cur().id);
   }
 
   /* ---------- 부착물 나무 ---------- */
@@ -1265,6 +1362,14 @@
   const SOFT_RX = /^(soft_armor|collar|shoulder|groin|helmet_)/i; // helmet_nape 등 헬멧 방탄 자리 전부(7차: 부속품 줄에서 빼려고 넓힘)
   const isSoft = it => !!(it && it.parentId && !/plate/i.test(it.slotId || '') && SOFT_RX.test(it.slotId || ''));
   const softSum = l => { const n = [...new Set(l.map(it => bname(it._tpl)))]; return fmt(tr(T('{n}개', '{n}')), { n: l.length }) + ' · ' + (n.length > 2 ? n.slice(0, 2).join(', ') + '…' : n.join(', ')); };
+  // 부품·물건 하나와 그 아래를 뺀다(카드의 X, 나무의 빼기). 되돌리기 알림을 함께 띄운다.
+  function removePart(k, id) {
+    const s = curEdit(), v = slotVal(s, k), it = v && Array.isArray(v.items) && id && id !== v.items[0]._id ? v.items.find(x => x._id === id) : null; if (!it) return;
+    const left = dropTree(v.items, id), more = v.items.filter(x => x !== it && !left.includes(x) && !/^(cartridges|patron_in_weapon|camora)/i.test(x.slotId || '')).length;
+    snapshot(v, k); v.items = left; if (ui.gsel && !left.some(x => x._id === ui.gsel)) ui.gsel = null;
+    undoMsg(fmt(tr(more ? T('뺐습니다: {n} 외 달린 부품 {m}개', 'Removed {n} and {m} part(s) on it') : T('뺐습니다: {n}', 'Removed {n}')), { n: bname(it._tpl), m: more }));
+    return done(s.id);
+  }
   function attTree(items) {
     const kidsOf = new Map(), parents = []; ui.attFold = ui.attFold || new Set();
     let softH = ''; const softL = [];
@@ -1321,7 +1426,7 @@
     }, () => { });
     const po = { title: `${bname(par._tpl)} · ${slotLabel(slotName)}`, cur: curKid ? curKid._tpl : '', list, bad: Object.keys(bad).length ? bad : null,
       onPick: id => { const se = curEdit(), ve = slotVal(se, ui.slot); if (!ve || !Array.isArray(ve.items)) return;
-        const old = ve.items.find(x => x.parentId === parentId && x.slotId === slotName);
+        const old = ve.items.find(x => x.parentId === parentId && x.slotId === slotName); snapshot(ve);
         // 8차: 바꾸기 전 옛 부품 아래 것(탄 등 location 있는 것 빼고) — 새 부품에 같은 자리가 있으면 옮겨 담
         const left = old ? dropTree(ve.items, old._id) : ve.items;
         const moved = old ? ve.items.filter(x => x !== old && !left.includes(x) && !x.location) : [];
@@ -1393,7 +1498,13 @@
     }
     return true;
   }
-  function snapshot(v) { ui.undo.push({ slot: ui.slot, sel: ui.sel, items: JSON.parse(JSON.stringify(v.items)) }); if (ui.undo.length > 30) ui.undo.shift(); }
+  // 되돌리기: 칸 값을 통째로(후보·이름·탄 지정까지) 기억한다. slot을 주면(카드에서 고침) 되돌려도 보던 칸을 옮기지 않는다.
+  function snapshot(v, slot) { ui.undoBar = null; ui.undo.push({ slot: slot || ui.slot, stay: !!slot, sel: (cur() || {}).id, val: v === undefined ? undefined : JSON.parse(JSON.stringify(v)) }); if (ui.undo.length > 30) ui.undo.shift(); }
+  // 방금 한 일 + 되돌리기(10초). 페이지 알림(toast)은 글만 되어 단추를 넣을 수 없다. 사라진 뒤에도 Ctrl+Z는 된다.
+  let undoT = 0;
+  const closeUndo = () => { ui.undoBar = null; try { const b = document.querySelector('.at-undo'); if (b && b.remove) b.remove(); } catch (_) { } };
+  function undoMsg(msg) { ui.undoBar = msg; clearTimeout(undoT); undoT = setTimeout(closeUndo, 10000); }
+  const undoBar = () => ui.undoBar && ui.undo.length ? `<div class="at-undo" role="status"><span>${esc(ui.undoBar)}</span>${btn('gundo', esc(tr(T('되돌리기', 'Undo'))))}<button class="at-x" data-at="undox" aria-label="${esc(tr(T('알림 닫기', 'Dismiss')))}">${XSVG}</button></div>` : '';
   // 게임 화면 배치(서버 layout: [{name,x,y}] 칸 단위) → 이름별 자리 + 전체 크기. 격자 이름이 다 맞을 때만.
   function layoutOf(gi) {
     const L = Array.isArray(gi.layout) ? gi.layout : null;
@@ -1444,9 +1555,10 @@
   function gridAct(a, x, y, z) {
     const s = curEdit(), v = slotVal(s, ui.slot);
     if (a === 'gundo') {
-      const u = ui.undo.pop(); if (!u) return;
-      const se = edit().sets.find(t => t && t.id === u.sel), vv = se && se.slots && se.slots[u.slot];
-      if (vv && typeof vv === 'object') { vv.items = u.items; ui.slot = u.slot; ui.gsel = null; return done(se.id); }
+      const u = ui.undo.pop(); if (!u) return; ui.undoBar = null;
+      const se = edit().sets.find(t => t && t.id === u.sel);
+      if (se) { se.slots = se.slots || {}; if (u.val === undefined) delete se.slots[u.slot]; else se.slots[u.slot] = u.val;
+        ui.sel = se.id; if (!u.stay) ui.slot = u.slot; ui.gsel = null; if (ui.slot === 'ArmBand') ui.belt = isBeltVal(se.slots.ArmBand); return done(se.id); }
       return H.rerender();
     }
     if (!v || !Array.isArray(v.items)) return;
@@ -1571,7 +1683,7 @@
       const v = slotVal(s, k); if (modeOf(v) !== 'fixed') continue;
       const tpl = v.items[0]._tpl, o = ui.opts[tpl]; if (!o) loadOptions(tpl);
       const sel = (kind, list, val) => `<select data-at-in="${kind}|${k}"><option value="">${esc(tr(T('세트 그대로', 'As in the set')))}</option>${(list || []).map(id => `<option value="${esc(id)}"${id === val ? ' selected' : ''}>${esc(kind === "ammo" ? ammoLabel(id) : bname(id))}</option>`).join('')}</select>`;
-      h += `<div class="at-wpn"><b>${esc(name(tpl))}</b><label>${esc(tr(T('탄', 'Ammo')))}${sel('ammo', o && o.ammo, (c.ammo || {})[k])}</label><label>${esc(tr(T('탄창', 'Magazine')))}${sel('mag', o && o.mags, (c.mags || {})[k])}</label>${magRows(s, k, o)}</div>`;
+      h += `<div class="at-wpn"><b>${esc(name(tpl))}</b><label>${esc(tr(T('탄', 'Ammo')))}${sel('ammo', o && o.ammo, v.ammo != null ? v.ammo : (c.ammo || {})[k])}</label><label>${esc(tr(T('탄창', 'Magazine')))}${sel('mag', o && o.mags, v.mag != null ? v.mag : (c.mags || {})[k])}</label>${magRows(s, k, o)}</div>`;
     }
     if (!ui.kinds) loadKinds();
     h += `<p class="at-hint">${esc(tr(T('고르지 않은 종류는 Gravity 규칙대로 넣습니다.', 'Kinds left empty follow the Gravity rules.')))}</p>`;
@@ -2416,7 +2528,7 @@
     // Gravity 첫 안내·인트로가 남아 있으면 겹치지 않게 다음에 다시 본다(닫히면 이 화면을 다시 그린다)
     if (!ui.tourChecked && !(H.tourBusy && H.tourBusy())) { ui.tourChecked = true; if (lsGet(TOUR_KEY, '') !== TOUR_VER && canTour() && !document.getElementById('gTour')) setTimeout(openTour, 500); }
     schedFx();
-    return `<div class="at${ui.photo.format === 'jpg' ? ' at-jpg' : ''}">${topBox()}${tabs()}<div class="at-tabbody" role="tabpanel">${askBar()}${body}</div>${pop()}${menuHtml()}${progPop()}</div>`;
+    return `<div class="at${ui.photo.format === 'jpg' ? ' at-jpg' : ''}">${topBox()}${tabs()}<div class="at-tabbody" role="tabpanel">${askBar()}${body}</div>${pop()}${menuHtml()}${progPop()}${undoBar()}</div>`;
   }
 
   /* ---------- 동작 ---------- */
@@ -2475,13 +2587,18 @@
         s.contents = s.contents && typeof s.contents === 'object' ? s.contents : { ammo: {}, mags: {}, meds: [], grenades: [] };
         const mr = (s.contents.magRows = s.contents.magRows || {}), list = (mr[arg] = mr[arg] || []);
         if (list.length >= 6) return H.toast(tr(T('탄창 줄은 무기마다 6줄까지', 'Up to 6 magazine rows per gun')));
-        list.push({ mag: (s.contents.mags || {})[arg] || o.mags[0], n: 2, ammo: (s.contents.ammo || {})[arg] || o.ammo[0] || '' });
+        list.push({ mag: v.mag || (s.contents.mags || {})[arg] || o.mags[0], n: 2, ammo: v.ammo || (s.contents.ammo || {})[arg] || o.ammo[0] || '' });
         return relayoutMags(s.id, arg);
       }
       case 'mrdel': { const s = curEdit(), list = s && s.contents && s.contents.magRows && s.contents.magRows[arg]; if (!list) return; list.splice(+arg2, 1); return relayoutMags(s.id, arg); }
       case 'att': return pickAtt(arg, arg2);
       case 'attfill': { const s = curEdit(), v = slotVal(s, ui.slot); if (!v || !Array.isArray(v.items)) return; for (const it of v.items.slice()) fillRequired(s.id, ui.slot, it._id); return; }
-      case 'attx': { const s = curEdit(), v = slotVal(s, ui.slot); if (!v || !Array.isArray(v.items) || !arg || arg === v.items[0]._id) return; v.items = dropTree(v.items, arg); return done(s.id); }
+      case 'attx': return removePart(ui.slot, arg);
+      case 'minix': return removePart(arg, arg2);
+      case 'minixno': return H.toast(tr(NO_X[arg] || NO_X.req));
+      case 'undox': return closeUndo();
+      case 'altfrom': selSlot(arg || ui.slot, true); return pickAltFrom(ui.slot);
+      case 'loottable': { const s = cur(), u = s ? usesOf(s.id)[0] : null; if (H.openTable) H.openTable(u ? u.r : ui.role, u && u.t !== 'any' ? +u.t : null, 'gen'); return; }
       case 'feature': setFeature(arg === 'on'); ui.tab = arg === 'on' ? 'sets' : ui.tab; return done();
       case 'on': { const x = edit(); x.on = !x.on; return done(); }
       case 'clashok': { const x = edit(); x.allowClash = !x.allowClash; for (const s of x.sets) if (s && s.id) queueCheck(s.id); return done(); }
@@ -2514,7 +2631,7 @@
         ui.sel = x.sets[0] ? x.sets[0].id : null; delete ui.checks[s.id]; return done();
       }
       case 'mode': {
-        const s = curEdit(); if (!s) return; s.slots = s.slots || {};
+        const s = curEdit(); if (!s) return; s.slots = s.slots || {}; snapshot(s.slots[ui.slot]);
         if (arg === 'empty') s.slots[ui.slot] = 'empty';
         else if (arg === 'gravity') delete s.slots[ui.slot];
         else if (modeOf(s.slots[ui.slot]) !== 'fixed') { delete s.slots[ui.slot]; ui.q = ''; if (WEAPON.has(ui.slot)) { ui.panel = 'import'; } }
@@ -2548,7 +2665,7 @@
       case 'preload': return preloadAll();
       case 'contents': {
         const s = curEdit(); if (!s) return;
-        if (arg === 'auto') delete s.contents; else if (!s.contents) s.contents = { ammo: {}, mags: {}, meds: [], grenades: [] };
+        if (arg === 'auto') { delete s.contents; for (const k of WEAPON) { const v = slotVal(s, k); if (modeOf(v) === 'fixed') for (const o of [v].concat(v.alt || [])) { delete o.ammo; delete o.mag; } } } else if (!s.contents) s.contents = { ammo: {}, mags: {}, meds: [], grenades: [] };
         return done(s.id);
       }
       case 'imp': return importBuild(arg, arg2);
@@ -2633,7 +2750,7 @@
         if (!commit) { try { const b = document.querySelector(`[data-at-pct="${k}|${arg}${arg2 != null ? '|' + arg2 : ''}"]`); if (b) b.textContent = n; } catch (_) { } return; }
         if (k === 'pw') { const p = placeEditAt(ui.role, arg), e = (p.sets || []).find(x => x && x.id === arg2); if (!e) return; e.w = n; return done(); }
         const se = curEdit(), ve = slotVal(se, ui.slot); if (!ve || !Array.isArray(ve.alt)) return;
-        const x = [ve].concat(ve.alt)[+arg]; if (!x) return; x.w = n; return done(se.id);
+        const x = [ve].concat(ve.alt)[+arg]; if (!x) return; snapshot(ve); x.w = n; return done(se.id);
       }
       case 'group': {
         if (!commit) return; const s = curEdit(); if (!s) return;
@@ -2650,9 +2767,11 @@
       if (k === 'mrn') row.n = Math.max(0, Math.min(10, Math.round(+v || 0))); else row[k === 'mrmag' ? 'mag' : 'ammo'] = String(v);
       return relayoutMags(s.id, arg);
     }
-    if (k === 'name') s.name = String(v).slice(0, 64) || s.id;
+    if (k === 'altname') { const ve = slotVal(s, ui.slot), n = String(v).trim().slice(0, 40); if (modeOf(ve) !== 'fixed' || n === (ve.name || '')) return; snapshot(ve); if (n) ve.name = n; else delete ve.name; }
+    else if (k === 'name') s.name = String(v).slice(0, 64) || s.id;
     else if (k === 'side') s.side = ['usec', 'bear'].includes(v) ? v : 'any';
     else if (k === 'body' || k === 'feet') { s.clothes = s.clothes || {}; if (v) s.clothes[k] = v; else delete s.clothes[k]; }
+    else if ((k === 'ammo' || k === 'mag') && modeOf(slotVal(s, arg)) === 'fixed' && slotVal(s, arg)[k] != null) slotVal(s, arg)[k] = String(v);
     else if (k === 'ammo' || k === 'mag') { s.contents = s.contents || { ammo: {}, mags: {}, meds: [], grenades: [] }; const m = k === 'ammo' ? (s.contents.ammo = s.contents.ammo || {}) : (s.contents.mags = s.contents.mags || {}); if (v) m[arg] = v; else delete m[arg]; }
     else if (k === 'med' || k === 'nade') {
       s.contents = s.contents || { ammo: {}, mags: {}, meds: [], grenades: [] };
@@ -2697,6 +2816,9 @@
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (ui.pv.sel >= 0 && !ui.pv.copy && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { if (e.preventDefault) e.preventDefault(); return pvAct('pvstep', e.key === 'ArrowLeft' ? '-1' : '1'); }
     try {
+      // 작은 사진에 초점을 두고 Delete = 옆의 X
+      const mw = e.key === 'Delete' && e.target && e.target.closest ? e.target.closest('.at-mw') : null, mx = mw && mw.querySelector('.at-mini-x');
+      if (mx && mx.dataset.at) { if (e.preventDefault) e.preventDefault(); const [xa, x1, x2] = mx.dataset.at.split('|'); return act(xa, x1, x2); }
       if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z' && ui.undo.length) { if (e.preventDefault) e.preventDefault(); gridAct('gundo'); }
       else if (ui.gsel && (e.key === 'r' || e.key === 'R')) gridAct('grot');
       else if (ui.gsel && e.key === 'Delete') gridAct('gdel');
@@ -2713,8 +2835,15 @@
   });
   // 세트 끌어 옮기기(3차 후기 1번): 세트 위 = 그 앞·뒤로(그 세트의 그룹으로), 그룹 머리 = 그 그룹 끝으로
   const dropAt = e => { const t = e.target; return t && t.closest ? t.closest('[data-atset]') || t.closest('[data-atgrp]') : null; };
-  const clearDrop = () => { try { document.querySelectorAll('.at-drop-b,.at-drop-a,.at-drop-g').forEach(n => n.classList.remove('at-drop-b', 'at-drop-a', 'at-drop-g')); } catch (_) { } };
-  document.addEventListener('dragstart', e => { const li = e.target && e.target.closest && e.target.closest('[data-atset]'); if (!li || !isOpen()) return; ui.drag = li.dataset.atset; try { e.dataTransfer.setData('text/plain', ui.drag); e.dataTransfer.effectAllowed = 'move'; } catch (_) { } li.classList.add('at-dragging'); });
+  const clearDrop = () => { try { document.querySelectorAll('.at-drop-b,.at-drop-a,.at-drop-g,.at-over').forEach(n => n.classList.remove('at-drop-b', 'at-drop-a', 'at-drop-g', 'at-over')); } catch (_) { } };
+  document.addEventListener('dragstart', e => { const li = e.target && e.target.closest && e.target.closest('[data-atset]'); if (!li || !isOpen()) return; ui.drag = li.dataset.atset; try { e.dataTransfer.setData('text/plain', ui.drag); e.dataTransfer.effectAllowed = 'copyMove'; } catch (_) { } li.classList.add('at-dragging'); markSlots(); });
+  // 놓을 수 있는 장비 칸 표시. 끄는 동안 화면이 다시 그려져도 slotCell이 같은 표시를 붙인다.
+  const slotAt = e => { const t = e.target; return t && t.closest ? t.closest('[data-atslot]') : null; };
+  function markSlots() { try { document.querySelectorAll('[data-atslot]').forEach(n => { const c = dropCls(n.dataset.atslot); n.classList.toggle('at-can', c === ' at-can'); n.classList.toggle('at-cant', c === ' at-cant'); }); } catch (_) { } }
+  // 끄는 중에 목록이 다시 그려지면 dragend가 문서까지 안 올라온다 → 단추를 뗀 마우스가 움직이면 끝난 것으로 본다
+  document.addEventListener('mousemove', e => { if (ui.drag && !e.buttons) { ui.drag = null; clearDrop(); markSlots(); } });
+  document.addEventListener('dragover', e => { const c = ui.drag && slotAt(e); if (!c || !canDrop(c.dataset.atslot)) return; if (e.preventDefault) e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (_) { } clearDrop(); c.classList.add('at-over'); });
+  document.addEventListener('drop', e => { const c = ui.drag && isOpen() && slotAt(e); if (!c || !canDrop(c.dataset.atslot)) return; if (e.preventDefault) e.preventDefault(); const id = ui.drag; ui.drag = null; clearDrop(); markSlots(); try { altDrop(c.dataset.atslot, id); } catch (err) { try { console.warn('appletree', err); } catch (_) { } } });
   document.addEventListener('dragover', e => {
     if (!ui.drag) return; const d = dropAt(e); if (!d) return; if (e.preventDefault) e.preventDefault();
     clearDrop(); if (d.dataset.atgrp != null) d.classList.add('at-drop-g'); else { const r = d.getBoundingClientRect(); d.classList.add(e.clientY > r.top + r.height / 2 ? 'at-drop-a' : 'at-drop-b'); }
@@ -2724,7 +2853,7 @@
     const id = ui.drag; ui.drag = null; clearDrop(); fx('set:' + id, 'flash');
     try { if (d.dataset.atgrp != null) moveSet(id, null, false, d.dataset.atgrp === '-' ? '' : d.dataset.atgrp); else { const r = d.getBoundingClientRect(); moveSet(id, d.dataset.atset, e.clientY > r.top + r.height / 2); } } catch (err) { try { console.warn('appletree', err); } catch (_) { } }
   });
-  document.addEventListener('dragend', () => { if (!ui.drag) return; ui.drag = null; clearDrop(); try { document.querySelectorAll('.at-dragging').forEach(n => n.classList.remove('at-dragging')); } catch (_) { } });
+  document.addEventListener('dragend', () => { if (!ui.drag) return; ui.drag = null; clearDrop(); markSlots(); try { document.querySelectorAll('.at-dragging').forEach(n => n.classList.remove('at-dragging')); } catch (_) { } });
   // 격자 끌어 놓기: 물건을 끌면 고른 것으로, 칸에 놓으면 그 칸 누르기와 같음
   document.addEventListener('dragstart', e => { const b = e.target && e.target.closest && e.target.closest('[data-at^="gsel|"]'); if (!b || !isOpen()) return; ui.gsel = b.dataset.at.split('|')[1]; try { e.dataTransfer.setData('text/plain', ui.gsel); } catch (_) { } });
   document.addEventListener('dragover', e => { const c = e.target && e.target.closest && e.target.closest('[data-at^="gcell|"]'); if (c && ui.gsel && e.preventDefault) e.preventDefault(); });

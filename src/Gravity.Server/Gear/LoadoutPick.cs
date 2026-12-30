@@ -13,6 +13,8 @@ public interface ILoadoutLookup
     string? CaliberOf(string tpl);
     bool IsMed(string tpl);
     bool IsGrenade(string tpl);
+    /// <summary>탄(낱알)인지 — 구경만으로는 총과 탄을 가를 수 없다.</summary>
+    bool IsAmmo(string tpl) => false;
     /// <summary>부모 아이템의 이 칸 필터가 자식을 받는지(cartridges·patron_in_weapon*·camora_* 포함, 약실 여러 개 총은 patron_in_weapon_000…).</summary>
     bool Allowed(string parentTpl, string slotId, string childTpl);
     /// <summary>장비 칸(Headwear 등)에 이 아이템이 들어가는지.</summary>
@@ -139,9 +141,9 @@ public static class LoadoutPick
                 if (next.Count == rest.Count) { foreach (var it in next) dropped.Add(it.Id); break; }
                 rest = next;
             }
-            slots[k] = kept.Count == s.Items.Count ? s : new LoadoutSlot("fixed", kept);
+            slots[k] = kept.Count == s.Items.Count ? s : new LoadoutSlot("fixed", kept) { Ammo = s.Ammo, Mag = s.Mag };
         }
-        var c = set.Contents;
+        var c = OwnContents(set.Contents, slots);
         var ammo = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (slot, tpl) in c.Ammo)
             if (WeaponTpl(slots, slot) is { } w && lk.Exists(tpl) && !Bl(set, lk, tpl, roleId, tier) && lk.CaliberOf(w) is { } cal && cal == lk.CaliberOf(tpl)) ammo[slot] = tpl;
@@ -159,6 +161,47 @@ public static class LoadoutPick
         }
         var contents = new LoadoutContents(ammo, mags, Keep(c.Meds, lk.IsMed), Keep(c.Grenades, lk.IsGrenade));
         return (set with { Slots = slots, Contents = contents }, notes);
+    }
+
+    /// <summary>무기 칸이 따로 가진 탄·탄창 지정(가져온 후보)을 세트 내용물 위에 덮는다. ""면 그 칸의 지정을 지운다.</summary>
+    private static LoadoutContents OwnContents(LoadoutContents c, IReadOnlyDictionary<string, LoadoutSlot> slots)
+    {
+        static IReadOnlyDictionary<string, string> Over(IReadOnlyDictionary<string, string> of, IEnumerable<(string Slot, string? Own)> own)
+        {
+            var d = new Dictionary<string, string>(of, StringComparer.Ordinal);
+            foreach (var (slot, t) in own) { if (t == null) continue; if (t.Length == 0) d.Remove(slot); else d[slot] = t; }
+            return d;
+        }
+        var w = slots.Where(s => WeaponSlots.Contains(s.Key) && s.Value.Mode == "fixed").ToList();
+        if (w.All(s => s.Value.Ammo == null && s.Value.Mag == null)) return c;
+        return c with { Ammo = Over(c.Ammo, w.Select(s => (s.Key, s.Value.Ammo))), Mags = Over(c.Mags, w.Select(s => (s.Key, s.Value.Mag))) };
+    }
+
+    /// <summary>
+    /// 후보가 여럿인 무기: 뽑히지 않은 총에만 맞는 예비 탄창·탄을 그릇(조끼·주머니·가방)에서 뺀다. 남겨 두면 봇의 원래 예비 탄창이 버려져
+    /// (LoadoutGrid.Place) 안 맞는 탄창만 들고 나온다. 뽑힌 총이나 그릇 안 다른 총에 맞거나, 어느 총에도 안 맞는 것(일부러 담은 것)은 둔다.
+    /// </summary>
+    private static LoadoutSet DropUnpickedSpares(LoadoutSet chosen, LoadoutSet picked, ILoadoutLookup lk)
+    {
+        if (!chosen.Slots.Any(s => WeaponSlots.Contains(s.Key) && s.Value.Alts.Count > 0)) return picked;
+        // 탄창은 총의 탄창 자리로, 낱개 탄은 구경으로 본다(쌍열총처럼 탄창이 없는 총도 맞게)
+        bool Takes(string gun, string tpl) => lk.Allowed(gun, "mod_magazine", tpl) || (lk.IsAmmo(tpl) && lk.CaliberOf(tpl) is { } cal && cal == lk.CaliberOf(gun));
+        bool Fits(LoadoutSet s, bool alts, string tpl) => s.Slots.Any(x => WeaponSlots.Contains(x.Key) && x.Value.Root != null
+            && (alts ? x.Value.Alts.Select(a => a.Items).Prepend(x.Value.Items) : [x.Value.Items]).Any(g => Takes(g[0].Tpl, tpl)));
+        // 그릇 안에 따로 넣어 둔 총(구경이 있고 탄이 아닌 것)에 맞는 것도 둔다
+        bool FitsInside(string tpl) => picked.Slots.Any(x => !WeaponSlots.Contains(x.Key) && x.Value.Root != null
+            && x.Value.Items.Any(g => g.InGrid && lk.CaliberOf(g.Tpl) != null && !lk.IsAmmo(g.Tpl) && Takes(g.Tpl, tpl)));
+        Dictionary<string, LoadoutSlot>? slots = null;
+        foreach (var (k, s) in picked.Slots)
+        {
+            if (WeaponSlots.Contains(k) || s.Root is not { } root) continue;
+            var gone = new HashSet<string>(s.Items.Where(i => i.ParentId == root.Id && i.InGrid
+                && Fits(chosen, true, i.Tpl) && !Fits(picked, false, i.Tpl) && !FitsInside(i.Tpl)).Select(i => i.Id), StringComparer.Ordinal);
+            if (gone.Count == 0) continue;
+            for (var grew = true; grew;) { grew = false; foreach (var i in s.Items) if (i.ParentId != null && gone.Contains(i.ParentId) && gone.Add(i.Id)) grew = true; }
+            (slots ??= new Dictionary<string, LoadoutSlot>(picked.Slots, StringComparer.Ordinal))[k] = s with { Items = s.Items.Where(i => !gone.Contains(i.Id)).ToList() };
+        }
+        return slots == null ? picked : picked with { Slots = slots };
     }
 
     private static string? WeaponTpl(IReadOnlyDictionary<string, LoadoutSlot> slots, string slot) =>
@@ -194,7 +237,7 @@ public static class LoadoutPick
         foreach (var (s, w) in cands) { if (roll < w) { chosen = s; break; } roll -= w; }
         // Pick slot alternatives first, then clean the picked trees: Clean rebuilds a slot when it drops a part and that dropped
         // the alternatives (a weapon alt never showed), and alternative trees were never checked at all.
-        return Clean(chosen.Resolve(rnd, lk.Exists), roleId, tierForChecks, lk).Set;
+        return Clean(DropUnpickedSpares(chosen, chosen.Resolve(rnd, lk.Exists), lk), roleId, tierForChecks, lk).Set;
     }
 }
 
