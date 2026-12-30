@@ -30,6 +30,8 @@ public static class SeasonBackport
     public static bool Present { get; private set; }
     /// <summary>깔려 있고 이 빌드가 다루는지: 새 맵·새 보스를 목록에 더한다.</summary>
     public static bool Installed { get; private set; }
+    /// <summary>이 빌드가 아무것도 바꾸지 않을 맵인지(적대 관계처럼 맵을 가리지 않고 도는 것까지 쉰다).</summary>
+    public static bool LeftAlone(string? map) => !Supported && string.Equals(map, MapId, StringComparison.OrdinalIgnoreCase);
     private static string? _data;
 
     public static void Detect(IEnumerable<SptMod> mods)

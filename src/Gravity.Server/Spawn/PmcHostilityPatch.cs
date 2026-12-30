@@ -92,7 +92,7 @@ public class PmcHostilityPatch : AbstractPatch
         __state = null;
         try
         {
-            if (Now.Mode == HostilityPlan.Off) return;
+            if (Now.Mode == HostilityPlan.Off || Gravity.Core.SeasonBackport.LeftAlone(location?.Id)) return;
             var added = PmcHostility.Fill(location, Donor?.Invoke());
             if (added.Count > 0) Say($"{GravityInfo.Tag} {location.Id}: {L.T("SPT 맵 자료에 없는 PMC 적대 항목을 채움", "added the PMC hostility entries missing from the SPT map data")} ({string.Join(", ", added)})");
             __state = PmcHostility.MapChances(location);
@@ -106,7 +106,7 @@ public class PmcHostilityPatch : AbstractPatch
         try
         {
             var plan = Now;
-            if (plan.Mode == HostilityPlan.Off) return;
+            if (plan.Mode == HostilityPlan.Off || Gravity.Core.SeasonBackport.LeftAlone(location?.Id)) return;
             var back = PmcHostility.RestoreMapChances(location, __state);
             if (back.Count > 0) Say($"{GravityInfo.Tag} {location.Id}: {L.T("PMC가 스캐브를 적으로 볼 확률을 맵 값으로 되돌림", "restored the map's chance for PMCs to be hostile to scavs")} ({string.Join(", ", back)})");
             if (!Preview && HandedOver?.Invoke() == true) return;
