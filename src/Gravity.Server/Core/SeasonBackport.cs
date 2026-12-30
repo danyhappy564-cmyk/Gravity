@@ -18,7 +18,7 @@ public static class SeasonBackport
     public static readonly string[] GearIds = ["boss_povadyr", "f_povadyr", "f_povadyr_phantom"];
 
     /// <summary>
-    /// 이 빌드가 새 맵·새 보스를 다루는지. 빼고 빌드하면(-p:SeasonBackport=off) 그 모드가 있어도 새 맵과 보스는 화면에 없고 Gravity가 손대지 않는다.
+    /// 이 빌드가 새 맵·새 보스를 다루는지. 처음 값은 다루지 않음(다루려면 -p:SeasonBackport=on). 다루지 않으면 그 모드가 있어도 새 맵과 보스는 화면에 없고 Gravity가 손대지 않는다.
     /// 원래 있던 맵을 망치지 않게 하는 것(지점이 바뀐 맵 알아보기, 클라의 시작 보스 부하)은 두 빌드 모두에 남는다.
     /// </summary>
 #if NO_SEASON_BACKPORT

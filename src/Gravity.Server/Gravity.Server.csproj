@@ -13,8 +13,8 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
-  <!-- Season Backport의 새 맵·새 보스를 다루지 않는 빌드: dotnet build -p:SeasonBackport=off -->
-  <PropertyGroup Condition="'$(SeasonBackport)'=='off'">
+  <!-- 공개판은 Season Backport의 새 맵·새 보스를 다루지 않는다(처음 값). 다루는 빌드: dotnet build -p:SeasonBackport=on -->
+  <PropertyGroup Condition="'$(SeasonBackport)'!='on'">
     <DefineConstants>$(DefineConstants);NO_SEASON_BACKPORT</DefineConstants>
   </PropertyGroup>
 
