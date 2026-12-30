@@ -13,6 +13,11 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
 
+  <!-- Season Backport의 새 맵·새 보스를 다루지 않는 빌드: dotnet build -p:SeasonBackport=off -->
+  <PropertyGroup Condition="'$(SeasonBackport)'=='off'">
+    <DefineConstants>$(DefineConstants);NO_SEASON_BACKPORT</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="SPTushonka.Common" Version="5.0.0" ExcludeAssets="runtime" />

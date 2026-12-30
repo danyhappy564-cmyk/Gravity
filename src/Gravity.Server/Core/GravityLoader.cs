@@ -261,6 +261,8 @@ public class GravityLoader(
             if (SeasonBackport.ShippedBase(sptData, SeasonBackport.MapId) == null)
                 logger.Warning($"{GravityInfo.Tag} {L.T("Season Backport의 맵 자료를 못 읽음: 일부 맵이 다른 배치로 잘못 보일 수 있습니다", "Could not read Season Backport's map files; some maps may be shown as changed by another mod")}");
         }
+        else if (SeasonBackport.Present)
+            found.Add(L.T("Season Backport(End of the Line과 포보디르는 이 판에서 손대지 않음)", "Season Backport (End of the Line and Povadyr are left alone in this version)"));
         if (detect.VariantMaps.Count > 0) found.Add(L.T("변형 맵 ", "map variants ") + string.Join(", ", detect.VariantMaps.Select(kv => $"{kv.Key}({string.Join("·", kv.Value)})")));
         if (found.Count > 0) { logger.Info($"{GravityInfo.Tag} {L.T("감지", "Detected")}: {string.Join(", ", found)}"); DiagLog.Remember("INFO", L.T("감지: ", "Detected: ") + string.Join(", ", found)); }
         if (detect.Ruaf || detect.BlackDiv)
