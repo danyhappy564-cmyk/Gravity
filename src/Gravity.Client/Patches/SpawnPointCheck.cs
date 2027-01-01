@@ -303,7 +303,7 @@ namespace Gravity.Client.Patches
         /// <summary>레이드 끝: 지난 레이드 물건을 내려놓는다.</summary>
         internal static void Forget() { Humans.Clear(); Pool.Clear(); Seen.Clear(); }
 
-        private static bool ScavRole(WildSpawnType r) =>
+        internal static bool ScavRole(WildSpawnType r) =>
             r == WildSpawnType.assault || r == WildSpawnType.assaultGroup || r == WildSpawnType.cursedAssault || r == WildSpawnType.marksman;
 
         internal static void After(SpawnSystem sys, BotCreationData data, BotZone zone, int maxCount, Vector3? perfectPos,
