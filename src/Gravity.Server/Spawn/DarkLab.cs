@@ -20,7 +20,7 @@ public sealed record DarkLabSettings(bool On = true, double Chance = 25, int Gro
 /// <summary>
 /// 랩 (연구소) → 블랙아웃 랩 바꾸기. 일반 랩의 HighLevelLocationId가 laboratory_dark라서(GZ 고레벨판과 같은 장치, kb 11.26)
 /// 클라는 랩 (연구소)을 고를 때 레벨이 랩 RequiredPlayerLevelMax를 넘으면 블랙아웃판으로 들어간다. 원래 값(99·100)이면 SPT에선 안 나온다.
-/// 클라가 레이드가 끝날 때마다 맵 목록을 다시 받으므로, 목록을 만들기 전에 굴려 두 칸을 바꾼다.
+/// 클라가 레이드가 끝날 때마다 맵 목록을 다시 받으므로, 목록을 만들기 전에 두 칸을 바꾼다. 주사위 눈은 MapRolls가 랩 판이 시작될 때까지 들고 있는다.
 /// </summary>
 public static class DarkLabGate
 {
@@ -35,7 +35,10 @@ public static class DarkLabGate
     public static bool OwnTile { get { lock (Lock) return _labHigh is { } h && h != DarkLabRaid.MapId; } }
 
     /// <summary>이번 목록의 블랙아웃 여부. 두 맵 자료 중 하나라도 없으면 아무것도 안 하고 null.</summary>
-    public static bool? Roll(LocationBase? lab, LocationBase? dark, DarkLabSettings s, Random rnd)
+    public static bool? Roll(LocationBase? lab, LocationBase? dark, DarkLabSettings s, Random rnd) => Roll(lab, dark, s, rnd.NextDouble());
+
+    /// <param name="dice">0 이상 1 미만의 눈. 확률보다 작으면 블랙아웃판.</param>
+    public static bool? Roll(LocationBase? lab, LocationBase? dark, DarkLabSettings s, double dice)
     {
         if (lab == null || dark == null) return null;
         lock (Lock)
@@ -43,7 +46,7 @@ public static class DarkLabGate
             _labMax ??= lab.RequiredPlayerLevelMax;
             _darkMin ??= dark.RequiredPlayerLevelMin;
             _labHigh ??= lab.HighLevelLocationId; // 처음 본 값(좀비 랩이 나중에 잠깐 바꾼다)
-            var on = !OwnTile && s.On && s.Chance > 0 && rnd.NextDouble() * 100 < s.Chance;
+            var on = !OwnTile && s.On && s.Chance > 0 && dice * 100 < s.Chance;
             lab.RequiredPlayerLevelMax = on ? 0 : _labMax.Value;
             dark.RequiredPlayerLevelMin = on ? 0 : _darkMin.Value;
             return on;

@@ -21,7 +21,13 @@ public static class ZombieMapGate
     /// <param name="darkOn">이번 랩 (연구소) 굴림이 블랙아웃판이면 true — 랩 좀비판은 굴리지 않는다.</param>
     /// <returns>(공장 좀비판, 랩 (연구소) 좀비판). 맵 자료가 없으면 그 칸은 null.</returns>
     public static (bool? Factory, bool? Lab) Roll(LocationBase? fac, LocationBase? facEv, LocationBase? lab, LocationBase? labEv,
-        double facChance, double labChance, bool active, bool darkOn, Random rnd)
+        double facChance, double labChance, bool active, bool darkOn, Random rnd) =>
+        Roll(fac, facEv, lab, labEv, facChance, labChance, active, darkOn, rnd.NextDouble(), rnd.NextDouble());
+
+    /// <param name="facDice">공장 눈(0 이상 1 미만).</param>
+    /// <param name="labDice">랩 (연구소) 눈(0 이상 1 미만).</param>
+    public static (bool? Factory, bool? Lab) Roll(LocationBase? fac, LocationBase? facEv, LocationBase? lab, LocationBase? labEv,
+        double facChance, double labChance, bool active, bool darkOn, double facDice, double labDice)
     {
         lock (Lock)
         {
@@ -29,7 +35,7 @@ public static class ZombieMapGate
             if (fac != null && facEv != null)
             {
                 _fac ??= new Orig(fac.HighLevelLocationId, fac.RequiredPlayerLevelMax, facEv.Enabled);
-                var on = active && facChance > 0 && rnd.NextDouble() * 100 < facChance;
+                var on = active && facChance > 0 && facDice * 100 < facChance;
                 Set(fac, facEv, _fac, on, null);
                 f = on;
             }
@@ -37,7 +43,7 @@ public static class ZombieMapGate
             {
                 // 랩 (연구소)의 원래 연결은 블랙아웃판(laboratory_dark). 최대 레벨은 DarkLabGate가 방금 정했으므로 손대지 않는다(좀비판일 때만 0).
                 _lab ??= new Orig(lab.HighLevelLocationId, null, labEv.Enabled);
-                var on = active && !darkOn && labChance > 0 && rnd.NextDouble() * 100 < labChance;
+                var on = active && !darkOn && labChance > 0 && labDice * 100 < labChance;
                 Set(lab, labEv, _lab, on, darkOn ? 0 : null);
                 l = on;
             }

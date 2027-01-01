@@ -41,6 +41,7 @@ public class RaidStartPatch : AbstractPatch
     {
         var session = _session;
         _session = null;
+        GravityRuntime.Instance?.Rolls.Played(name); // 이 맵에 쓴 주사위 눈은 다 썼다 → 다음 목록부터 새 눈
         if (!generateLoot || __result is null || string.Equals(name, "hideout", StringComparison.OrdinalIgnoreCase))
         {
             // 손대지 않는 판에 지난 판의 클라 설정이 남지 않게 지운다(클라는 Unmanaged를 받는다).

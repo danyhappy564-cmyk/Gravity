@@ -544,13 +544,16 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
         return gr.Allowed != null ? L.T($"장비: 모드 아이템 무기 {gr.Weapons}·장비 {gr.Equipment}·부품 {gr.Attachments}", $"gear: mod items {gr.Weapons} weapons · {gr.Equipment} gear · {gr.Attachments} attachments") : L.T("장비: Gravity", "gear: Gravity");
     }
 
-    /// <summary>2.0.0 맵 목록을 보내기 전에 블랙아웃 랩 (연구소) 여부를 굴린다(DarkLabPatch). 바꾼 것은 서버 DB의 랩·블랙아웃판 레벨 칸 두 개뿐.</summary>
+    /// <summary>2.0.9 블랙아웃 랩·좀비판 주사위 눈. 그 맵의 레이드가 시작되면 새로 굴린다(RaidStartPatch).</summary>
+    public Gravity.Spawn.MapRolls Rolls { get; init; } = new(Random.Shared);
+
+    /// <summary>2.0.0 맵 목록을 보내기 전에 블랙아웃 랩 (연구소) 여부를 정한다(DarkLabPatch). 바꾼 것은 서버 DB의 랩·블랙아웃판 레벨 칸 두 개뿐.</summary>
     public bool? RollDarkLab()
     {
         try
         {
             var s = Store.Current.DarkLab;
-            var r = Gravity.Spawn.DarkLabGate.Roll(CurrentBase?.Invoke("laboratory"), CurrentBase?.Invoke(Gravity.Spawn.DarkLabRaid.MapId), s, Random.Shared);
+            var r = Gravity.Spawn.DarkLabGate.Roll(CurrentBase?.Invoke("laboratory"), CurrentBase?.Invoke(Gravity.Spawn.DarkLabRaid.MapId), s, Rolls.Now.Dark);
             if (r != null && s.On && s.Chance > 0)
                 Verbose($"{GravityInfo.Tag} " + (r.Value ? L.T($"다음 랩 (연구소) 판: 블랙아웃({s.Chance:0}%)", $"next Lab raid: blackout ({s.Chance:0}%)") : L.T($"다음 랩 (연구소) 판: 평소({s.Chance:0}%)", $"next Lab raid: normal ({s.Chance:0}%)")));
             RollZombieMaps(r == true);
@@ -571,7 +574,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             if (ev == null) return;
             var active = ActiveEvents().Halloween && !Detect.SpawnLocked;
             var r = Gravity.Events.ZombieMapGate.Roll(CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Factory), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.FactoryEvent),
-                CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Lab), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.LabEvent), ev.ZFactory, ev.ZLab, active, darkOn, Random.Shared);
+                CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.Lab), CurrentBase?.Invoke(Gravity.Events.ZombieMapGate.LabEvent), ev.ZFactory, ev.ZLab, active, darkOn, Rolls.Now.FactoryZombie, Rolls.Now.LabZombie);
             LastZombieRoll = r;
             if (active)
                 Verbose($"{GravityInfo.Tag} " + L.T($"다음 판 좀비판: 공장 {(r.Factory == true ? "좀비" : "평소")}({ev.ZFactory:0}%), 랩 (연구소) {(r.Lab == true ? "좀비" : darkOn ? "블랙아웃" : "평소")}({ev.ZLab:0}%)",
