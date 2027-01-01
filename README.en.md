@@ -19,7 +19,7 @@
 
 The full changelog (184 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-019.md`](changelog/CHANGELOG-019.md)). Per-release summaries: [Releases](../../releases).
 
-# Gravity 2.0.8
+# Gravity 2.0.9
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FFDD00?logo=kofi&logoColor=black)](https://ko-fi.com/real_feels)
 
@@ -81,6 +81,12 @@ Dresses bots in complete outfits (**sets**) you put together (off by default). B
 If you open the page from another PC or a Fika/LAN address (anything other than 127.0.0.1 on the server PC), log in with an SPT web admin account using the **SPT login** button at the top before saving — the same SPT login used by SAIN and other mod web pages. Opened on the server PC at 127.0.0.1, no login is needed.
 
 Keep both server and client on **2.0.x**. Mixing with 1.3.x or older (the SPT 4.1 builds) is unsupported. Starting scavs are prepared together at the configured delay: 0 min prepares them during loading; the default delay is 4 min. Starting PMC squads prepare their members during loading, with up to 60 seconds of additional waiting. Map capacity, group limits, or unavailable spawn points can leave some bots in the existing queue and delay activation.
+
+**2.0.9:** Each gun in an AppleTree set can be set to **Attachments: Gravity picks**. The gun stays the same, while attachments and the magazine differ for each bot to match its tier. In the per-bot item tables you can change the **weights of several items at once**. Some defaults moved a little (your saved settings stay).
+
+- Fixed **only one player in a co-op group** getting the Blackout Lab or a zombie raid, and no scavs in Fika raids without a living human (neither has been tried in a real co-op raid yet).
+- Fixed **magazines of 60 rounds or more**, such as the PMAG D-60, on low-tier PMCs, T1–T3 USEC wearing almost nothing but the **PACA**, and expensive modded gear landing in T2.
+- Fixed shotgun, Mosin and revolver bots carrying **hundreds of loose rounds**.
 
 **2.0.8:** Wave PMC locations has a new choice, **Player spawns only**: PMCs that arrive during the raid use only the map's own player spawn points. In AppleTree, remove a part with the **X** on its small picture, and **take guns or gear from another set as choices**. When the choices use different calibers, bots get spare magazines that fit the gun they rolled.
 
