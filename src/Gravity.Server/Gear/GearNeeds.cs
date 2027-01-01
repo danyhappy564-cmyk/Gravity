@@ -436,11 +436,11 @@ public static class GearNeeds
         private double Price(string id) => items.Info.TryGetValue(id, out var i) ? i.Price : 0;
         private TierCaps Caps(int t) => g.Tiers[Math.Clamp(t, 0, g.Tiers.Count - 1)];
 
-        /// <summary>부품 티어 거르기(GearApply.AboveTier와 같은 범위): 부품만, 부착물 티어 켜짐일 때만, 탄창은 직접 티어가 있을 때만.</summary>
+        /// <summary>부품 티어 거르기(GearApply.AboveTier와 같은 범위): 부품만, 부착물 티어 켜짐일 때만, 탄창은 직접 티어가 있거나 대용량일 때만.</summary>
         public bool TierPass(string id, int t)
         {
             if (!items.Info.TryGetValue(id, out var i) || i.Section != "parts" || !g.PartTiers) return true;
-            if (i.Slot == "magazine" && !Manual(id)) return true;
+            if (i.Slot == "magazine" && !Manual(id) && !GearApply.BigMag(i)) return true;
             if (TablePass(id)) return true;
             return Tier(id) <= t;
         }

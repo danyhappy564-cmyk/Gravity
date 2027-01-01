@@ -300,6 +300,7 @@ public static class GearItemsBuilder
                 GunAmmo = GunAmmoOf(pr, tpls),
                 Twin = TwinKey(pr, cls.Slots, tpls),
                 TraderLevel = traderLevels?.GetValueOrDefault(id) ?? 0,
+                Rounds = cls.Section == "parts" && cls.Slot == "magazine" ? (int)(pr?.Cartridges?.FirstOrDefault()?.MaxCount ?? 0) : 0,
                 // 1.1.5(1차 하네스): 수류탄·지뢰 파편 템플릿(shrapnel_F1 등)은 구경이 9x18PM인 '탄'이라 저티어 9x18 탄으로 뽑혔다. 실제 탄이 아니므로 뺀다.
                 // KS-23 Shrapnel-10/25(patron_23x75_shrapnel_*)는 진짜 탄이라 이름이 shrapnel로 '시작'하는 것만 뺀다.
                 // 2.0.0 외부 제보 #209: 거치 무기(StationaryWeapon — AGS-30·NSV 우툐스·PKTM)는 무기 클래스 표에 없어 'special' 주무기로 떨어져

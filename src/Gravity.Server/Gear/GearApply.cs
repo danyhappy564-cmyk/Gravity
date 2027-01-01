@@ -281,6 +281,7 @@ public static class GearApply
                         addedEquipment.Add(id);
                     }
                 }
+                if (managed && slot == "ArmorVest" && pick.Pmc && pick.Tier < 3 && !(useTable && controls)) FillVests(pool, slot, c, addedEquipment);
                 if (managed && c.TierRange != "all") RangeFilter(pool, slot, table, c, useTable && controls);
                 // 1.1.5(1차 하네스 F-plate): 앞·뒤판 칸에 이 티어 등급 범위([FMin,FMax]) 판이 하나도 안 들어가는 방탄복·리그는 뺀다.
                 // 그대로 두면 판 거르기가 '가장 가까운 등급'으로 대체해 T5에 3급 판, T1에 5급 옆판이 들어간다. 다른 후보가 남을 때만 뺀다.
@@ -781,13 +782,17 @@ public static class GearApply
     /// <summary>부착물 티어(같은 종류 안 가격 순위, 직접 지정 우선). 부착물이 아니면 0.</summary>
     internal static int PartTier(string id, GearContext c) => c.Info(id) is { Section: "parts" } i ? c.TierOf("parts/" + i.Slot, id) : 0;
 
+    /// <summary>2.0.9: 티어를 지켜야 하는 대용량 탄창(드럼·4열 등, 60발 이상).</summary>
+    internal static bool BigMag(ItemInfo info) => info.Rounds >= WeaponExtras.BigMagRounds;
+
     /// <summary>부착물 티어 규칙: 봇 티어보다 높은 부착물은 뺀다. 부착물 표에 직접 허용(무게&gt;0)한 것은 직접 티어를 정한 경우에만 티어로 막는다.</summary>
     private static bool AboveTier(ItemInfo info, string id, double? weight, GearContext c)
     {
         if (!c.Settings.PartTiers || info.Section != "parts") return false;
-        // 1.1.0(#74): 탄창은 가격 티어로 빼지 않는다(대용량은 무기 화면의 대용량 탄창 제한이 맡음). 비싼 전용 탄창만 빠지면
+        // 1.1.0(#74): 보통 탄창은 가격 티어로 빼지 않는다. 비싼 전용 탄창만 빠지면
         // 그 탄창만 맞는 개머리판(M700 Hogue → Wyatt, 모신 Archangel → Promag)이 골라졌을 때 총이 탄창 없이 나왔다.
-        if (info.Slot == "magazine" && !c.Settings.ItemTier.ContainsKey(id)) return false;
+        // 2.0.9(#402): 60발 이상(D-60 등)은 티어를 본다. 그 총·개머리판에 맞는 탄창이 대용량뿐이면 아래 되살리기가 남겨 빈 총은 나오지 않는다.
+        if (info.Slot == "magazine" && !BigMag(info) && !c.Settings.ItemTier.ContainsKey(id)) return false;
         if (weight is > 0 && !c.Settings.ItemTier.ContainsKey(id)) return false;
         return c.TierOf("parts/" + info.Slot, id) > c.Pick.Tier;
     }
@@ -855,6 +860,26 @@ public static class GearApply
     /// <summary>1.1.6 #106: 표의 이 장비 칸 목록에 모드 아이템이 하나라도 있는지(무게 0 포함).</summary>
     internal static bool TableHasMod(GearTable table, string slot, GearItems items) =>
         table.Pools.Values.Any(p => p.Keys.Any(id => items.Info.TryGetValue(id, out var i) && i.Mod && i.EquipmentSlots.Contains(slot)));
+
+    /// <summary>
+    /// 2.0.9(#380): T1~T3 PMC의 방탄복 후보가 이 티어 근처에 MinVests보다 적으면 상인이 파는 같은 티어 방탄복을 더한다.
+    /// 5.0 게임 자료의 USEC 목록은 여덟 벌이 모두 T3 이상이라, 낮은 티어 USEC는 쉬움 난이도 목록에서 온 PACA와 MF-UNTAR만 입었다(T1~T3의 59~72%가 PACA).
+    /// 보스 전용·기념판처럼 상인이 안 파는 것은 더하지 않는다. 봇별 표에 방탄복을 직접 정한 봇은 부르지 않는다.
+    /// </summary>
+    internal const int MinVests = 5;
+
+    internal static void FillVests(Dictionary<MongoId, double> pool, string slot, GearContext c, HashSet<string> added)
+    {
+        int lo = c.TierRange == "all" ? Math.Max(0, c.Pick.Tier - 1) : RangeLow(c.TierRange, c.Pick.Tier, c.Role.TierDown);
+        bool Near(string id) { int t = c.TierOf(slot, id); return t >= lo && t <= c.Pick.Tier; }
+        if (pool.Count == 0 || pool.Count(kv => kv.Value > 0 && Near(kv.Key.ToString())) >= MinVests) return;
+        var w = pool.Where(kv => kv.Value > 0).Select(kv => kv.Value).DefaultIfEmpty(1).Average();
+        foreach (var id in c.Items.SoldVests)
+        {
+            if (!Near(id) || c.Blocked(id) || c.Info(id)!.ArmorClass > c.Caps.FMax) continue;
+            if (pool.TryAdd(new MongoId(id), w * Factor(c.Pick.Tier - c.TierOf(slot, id)))) added.Add(id);
+        }
+    }
 
     internal static void RangeFilter(Dictionary<MongoId, double> pool, string slot, GearTable table, GearContext c, bool onlyHere = true)
     {

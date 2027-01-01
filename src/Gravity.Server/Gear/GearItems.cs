@@ -19,6 +19,8 @@ public sealed record ItemInfo(double Price, int ArmorClass, double Pen, bool Que
     public IReadOnlySet<string>? GunAmmo { get; init; }
     /// <summary>1.1.9: 이 아이템을 파는 상인의 가장 낮은 충성도 레벨(1~4). 0 = 상인이 안 판다(모드 상인 포함, Fence 제외).</summary>
     public int TraderLevel { get; init; }
+    /// <summary>2.0.9: 탄창에 들어가는 탄 수(탄창이 아니면 0).</summary>
+    public int Rounds { get; init; }
     /// <summary>2.0.0 #176: 방어구 방호 지문(장비 칸·등급·최대 내구도·재질·무게·칸 크기). 방호가 없는 아이템은 빈 값.</summary>
     public string Twin { get; init; } = "";
 }
@@ -91,6 +93,12 @@ public sealed class GearItems
         1 => (0, 1), 2 => (1, 3), 3 => (2, 4), >= 4 => (3, 5), _ => (0, 6)
     };
 
+    /// <summary>
+    /// 2.0.9: 모드 아이템은 상인 구간을 쓰지 않는다. 모드는 거의 다 상인 1레벨에서 팔아서, 수천만 루블짜리도 T2가 상한이었다.
+    /// 모드 아이템의 상인 레벨은 세기가 아니라 '어디서 사나'일 뿐이라 가격만 본다.
+    /// </summary>
+    public static (int Lo, int Hi) Band(ItemInfo i) => Band(i.Mod ? 0 : i.TraderLevel);
+
     /// <summary>가격을 믿을 수 있는가: 0 이하나 99999·999999처럼 9로만 된 자리표시 값은 모르는 가격으로 본다.</summary>
     public static bool PriceKnown(double price)
     {
@@ -104,7 +112,7 @@ public sealed class GearItems
     /// 벨트는 따로 다루지 않는다: GearBelts가 "봇 티어 이하, 가까울수록 자주"로 티어를 쓰므로 다른 장비와 같은 규칙.</summary>
     public static string WhyOf(string group, ItemInfo i) =>
         group.StartsWith("ammo/", StringComparison.Ordinal) ? "pen"
-        : !PriceKnown(i.Price) ? "noprice" : i.TraderLevel > 0 ? "trader" : "price";
+        : !PriceKnown(i.Price) ? "noprice" : i.TraderLevel > 0 && !i.Mod ? "trader" : "price";
 
     /// <summary>1.1.9 부착물 티어 보정(웹 gear.partsShift, −3~+3): 직접 티어가 없는 부착물의 자동 티어만 옮긴다.</summary>
     public static int Shifted(int tier, ItemInfo? i, int shift) =>
@@ -126,14 +134,14 @@ public sealed class GearItems
         int n = Math.Max(1, sorted.Count);
         for (int i = 0; i < sorted.Count; i++)
         {
-            var (lo, hi) = ammo ? (0, 6) : Band(info[sorted[i]].TraderLevel);
+            var (lo, hi) = ammo ? (0, 6) : Band(info[sorted[i]]);
             d[sorted[i]] = lo + Math.Min(hi - lo, i * (hi - lo + 1) / n);
             r[sorted[i]] = (i, sorted.Count);
         }
         foreach (var id in ids)
         {
             if (d.ContainsKey(id)) continue;
-            var (lo, hi) = Band(info[id].TraderLevel);
+            var (lo, hi) = Band(info[id]);
             d[id] = (lo + hi) / 2;
             r[id] = (-1, sorted.Count);
         }
@@ -151,6 +159,11 @@ public sealed class GearItems
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _modFor = new();
     /// <summary>1.1.6 #106: 이 장비 칸에 들어가는 쓸 수 있는 모드 아이템(모드 자동 끼우기 후보).</summary>
     public string[] ModFor(string slot) => _modFor.GetOrAdd(slot, s => Info.Where(kv => kv.Value.Mod && kv.Value.Available && kv.Value.Section != "ammo" && kv.Value.EquipmentSlots.Contains(s)).Select(kv => kv.Key).Order(StringComparer.Ordinal).ToArray());
+
+    private string[]? _soldVests;
+    /// <summary>2.0.9: 상인이 파는 게임 기본 방탄복(모드 제외). PMC 낮은 티어 후보가 모자랄 때 더한다.</summary>
+    public string[] SoldVests => _soldVests ??= Info.Where(kv => kv.Value is { Mod: false, Available: true, Quest: false, TraderLevel: > 0, Section: "armor" } && kv.Value.EquipmentSlots.Contains("ArmorVest"))
+        .Select(kv => kv.Key).Order(StringComparer.Ordinal).ToArray();
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _ammoByPen = new();
     /// <summary>2.0.0 #177: 이 구경의 쓸 수 있는 탄(관통 높은 순, 같으면 비싼 순, 그다음 id).</summary>
