@@ -10,7 +10,7 @@ namespace Gravity.Spawn;
 public sealed record BossProgSettings(bool On = false, double Step = 10, double Min = 20, double Max = 100, bool Regressive = false);
 
 /// <summary>1.1.0 보스 공통 난이도 분포(웹 bossDiff, 보스별 난이도 '공통 분포'인 보스에 씀). 합이 0이면 normal.</summary>
-public sealed record BossDiffDist(double Easy = 0, double Normal = 60, double Hard = 30, double Impossible = 10)
+public sealed record BossDiffDist(double Easy = 0, double Normal = 65, double Hard = 30, double Impossible = 5)
 {
     public string Pick(Random rnd)
     {

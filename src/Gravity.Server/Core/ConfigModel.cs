@@ -551,7 +551,7 @@ public static partial class ConfigModel
             // 1.1.3: 기본 꺼짐. 판 113 전 저장본은 한 번 꺼짐(켜진 줄 모르고 쓰던 사람이 대부분, 사용자 11-25).
             BossProg = new Gravity.Spawn.BossProgSettings(ver113 && r.Bool("bossProg.on", false),
                 r.Num("bossProg.step", 10, 1, 50), r.Num("bossProg.min", 20, 0, 100), r.Num("bossProg.max", 100, 0, 100), r.Bool("bossProg.regressive", false)),
-            BossDiff = new Gravity.Spawn.BossDiffDist(r.Num("bossDiff.easy", 0, 0, 100), r.Num("bossDiff.normal", 60, 0, 100), r.Num("bossDiff.hard", 30, 0, 100), r.Num("bossDiff.imp", 10, 0, 100)),
+            BossDiff = new Gravity.Spawn.BossDiffDist(r.Num("bossDiff.easy", 0, 0, 100), r.Num("bossDiff.normal", 65, 0, 100), r.Num("bossDiff.hard", 30, 0, 100), r.Num("bossDiff.imp", 5, 0, 100)),
             SvmBossKeep = r.Str("svmOwn.boss", "gravity", "gravity", "svm") == "svm",
             Untar = untar,
             // 1.1.0: 봇 미리 만들어 두기는 판 110 전 저장본(화면 기본 6)이면 0(1.0.9처럼 안 함).
@@ -730,8 +730,8 @@ public static partial class ConfigModel
         if (squad.Sum() <= 0) squad = [100, 0, 0, 0, 0];
         var diff = new[]
         {
-            r.Num(sp + "diff.easy", 10, 0, 100), r.Num(sp + "diff.normal", 50, 0, 100),
-            r.Num(sp + "diff.hard", 30, 0, 100), r.Num(sp + "diff.imp", 10, 0, 100)
+            r.Num(sp + "diff.easy", 15, 0, 100), r.Num(sp + "diff.normal", 50, 0, 100),
+            r.Num(sp + "diff.hard", 30, 0, 100), r.Num(sp + "diff.imp", 5, 0, 100)
         };
         if (diff.Sum() <= 0) diff = [0, 100, 0, 0];
 

@@ -1453,8 +1453,8 @@ function roleDefaults(id){
   const pmc=id==='usec'||id==='bear',boss=id.startsWith('boss_'),fol=id.startsWith('f_'),fac=['ruaf','untar','blackdiv','wedge'].includes(id);
   return {on:pmc,mode:pmc?'follow':boss||fol?'fixed':'fixed',tier:boss?6:fol?5:fac?5:id==='scav'||id==='marksman'?2:id==='pscav'?3:4,offset:0,
     frontPlate:pmc?100:boss?100:fol?85:40,sidePlate:pmc?35:boss?60:fol?30:10,skipBack:true,limitClass:true,
-    topload:{on:pmc||boss||fol,chance:pmc?40:30,pct:30},bestAmmo:false,wDurMin:pmc?75:60,wDurMax:100,wMaxMin:100,wMaxMax:100,aDurMin:pmc?70:50,aDurMax:100,
-    loot:true,keys:id==='scav',quest:pmc,poverty:pmc?5:0,reroll:pmc?20:0,meds:true,tierRange:'global',tierDown:2,tierMin:3,tierMax:5};
+    topload:{on:pmc||boss||fol,chance:pmc?40:35,pct:25},bestAmmo:false,wDurMin:pmc?75:60,wDurMax:100,wMaxMin:100,wMaxMax:100,aDurMin:pmc?70:50,aDurMax:100,
+    loot:true,keys:id==='scav',quest:pmc,poverty:pmc?4:0,reroll:pmc?20:0,meds:true,tierRange:'global',tierDown:2,tierMin:3,tierMax:5};
 }
 function makeDefaults(){
   const maps={};
@@ -1474,17 +1474,17 @@ function makeDefaults(){
   factions.scourge={mode:'event',maps:Object.fromEntries(MAPS.map(m=>[m.id,m.id==='laboratory'])),chance:100,escort:4,style:'start',tMin:10,tMax:40};
   const roles={};ROLES.forEach(r=>roles[r.id]=roleDefaults(r.id));
   const allowed={};Object.entries(MODS).forEach(([k,list])=>{allowed[k]={};list.forEach(([id],i)=>{allowed[k][id]=i<2;});});
-  const tiers=[[1,10,20,15,2,3,2,60,85,2,20,1,1,5,0],[11,20,28,22,3,3,2,65,90,3,30,2,1,8,1],[21,30,35,28,3,4,3,70,95,3,40,2,2,12,2],[31,40,42,35,4,5,3,75,100,4,50,3,2,16,4],[41,50,50,42,4,5,4,80,100,4,60,3,3,20,6],[51,65,58,50,5,6,4,85,100,5,70,4,3,25,8],[66,100,65,58,5,6,5,90,100,5,80,4,4,30,12]]
+  const tiers=[[1,11,20,15,2,3,2,60,85,2,20,1,1,5,0],[12,21,28,22,3,3,2,65,90,3,30,2,1,8,1],[22,31,35,28,3,4,3,70,95,3,40,2,2,12,2],[32,41,42,35,4,5,3,75,100,4,50,3,2,16,4],[42,52,50,42,4,5,4,80,100,4,60,3,3,20,6],[53,65,58,50,5,6,4,85,100,5,70,4,3,25,8],[66,100,65,58,5,6,5,90,100,5,80,4,4,30,12]]
     .map(([min,max,pen,spare,fMin,fMax,side,dMin,dMax,mags,longScope,meds,nades,valuables,keycard])=>({min,max,pen,spare,fMin,fMax,sMin:Math.max(1,side-2),side,aMin:dMin,aMax:dMax,wMin:dMin-5,wMax:dMax,mags,longScope,helmetAcc:Math.min(90,longScope+10),meds,nades,valuables,keycard}));
   return {preset:'default',modules:{spawn:true,gear:true},
-    spawn:{botCap:0,capAutoExtra:0,capAutoFloor:false,totalCap:0,placement:'mixed',wavePoints:'pmc',hotspotShare:60,hotspotBoost:false,startPmcPct:35,startMode:'pct',startPmcMin:8,startPmcMax:12,startPlayerOnly:false,startGroup:{maxSize:4,maxCount:4},startSquad:{own:true,s1:64,s2:18,s3:12,s4:6,s5:0},firstDelay:120,interval:6,randomPct:30,minGap:60,dist:{wave:0,bots:0,smooth:true},waveMin:2,waveMax:4,
+    spawn:{botCap:0,capAutoExtra:0,capAutoFloor:false,totalCap:0,placement:'mixed',wavePoints:'pmc',hotspotShare:60,hotspotBoost:false,startPmcPct:35,startMode:'pct',startPmcMin:8,startPmcMax:12,startPlayerOnly:false,startGroup:{maxSize:4,maxCount:5},startSquad:{own:true,s1:64,s2:18,s3:12,s4:6,s5:0},firstDelay:120,interval:6,randomPct:30,minGap:60,dist:{wave:0,bots:0,smooth:true},waveMin:2,waveMax:4,
       stopBeforeEnd:10,hardStop:{mode:'percent',pmcPct:15,scavPct:5},maxRespawn:{pmc:0,scav:0},ignoreCap:{start:false,waves:false},allowPmcLabyrinth:false,allowScavLab:false,
       intensity:{early:1.2,mid:1,late:.6},protect:{on:true,sec:90,radius:120},spacing:{player:80,bots:25},killHold:45,
-      usecPct:50,squad:{s1:40,s2:30,s3:20,s4:10,s5:0},caps:{pmcReserve:0,pmcGroups:0,boss:{mode:'separate',max:0},special:{mode:'separate',max:0},faction:{mode:'separate',max:0},event:{mode:'separate',max:0}},groupCap:{on:false,scope:'raid',over:'split',rules:[{size:5,cmp:'eq',count:1},{size:3,cmp:'eq',count:1}]},diff:{easy:10,normal:50,hard:30,imp:10},diffMode:'same',diffTiers:clone(DIFF_REC),diffLevels:[],diffPerMember:false,levelMode:'relative',lvRelMin:-10,lvRelMax:15,lvFixMin:15,lvFixMax:45,
+      usecPct:50,squad:{s1:40,s2:30,s3:20,s4:10,s5:0},caps:{pmcReserve:0,pmcGroups:0,boss:{mode:'separate',max:0},special:{mode:'separate',max:0},faction:{mode:'separate',max:0},event:{mode:'separate',max:0}},groupCap:{on:false,scope:'raid',over:'split',rules:[{size:5,cmp:'eq',count:1},{size:3,cmp:'eq',count:1}]},diff:{easy:15,normal:50,hard:30,imp:5},diffMode:'same',diffTiers:clone(DIFF_REC),diffLevels:[],diffPerMember:false,levelMode:'relative',lvRelMin:-10,lvRelMax:15,lvFixMin:15,lvFixMax:45,
       scav:{curve:{early:1,mid:1,late:1},dist:{wave:0,bots:0},startOn:true,startPct:20,startMode:'pct',startMin:3,startMax:6,remainMode:'pct',remainMin:2,remainMax:4,separateStart:true,delay:4,activeMin:3,activeMax:7,quietMin:1,quietMax:3,refill:45,pending:3,softCap:18,perPlayer:20,pscavChance:10,playerScavRemain:60,startMarksman:true,lateRaiders:true}},
     near:{on:false,firstDelay:15,interval:180,botDelay:5,minDist:200,maxDist:300,spacing:15,waveMin:3,waveMax:8,slotChance:50,useDefault:true,pmcChance:30,
       custom:{on:false,t1:'raider',cap1:5,t2:'rogue',cap2:5,ratio2:50,diff:'normal'},group:{scavOff:false,chance:25,min:2,max:5},attempts:3,sight:false,sightPriority:70,stopAtCap:true},
-    maps,bosses,bossCommon:{on:false,chance:35},bossProg:{on:false,step:10,min:20,max:100,regressive:false},bossDiff:{easy:0,normal:60,hard:30,imp:10},weeklyBoss:true,stats:statDefaults(),
+    maps,bosses,bossCommon:{on:false,chance:35},bossProg:{on:false,step:10,min:20,max:100,regressive:false},bossDiff:{easy:0,normal:65,hard:30,imp:5},weeklyBoss:true,stats:statDefaults(),
     specials,factions,hostility:{mode:'spt',pairs:{},overSain:false},
     events:{halloween:{mode:'auto',zTagilla:'default',zTagillaChance:25,zFactory:25,zLab:25,nightCult:40,summon:true,gear:true,ztagT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},ritual:{peace:'table',cult:'table',revenge:'table'},zmap:{factory:{botCap:0,zas:{mode:'default',style:'waves',every:60,groups:9,start:2,chance:100,min:6,max:7,from:2,to:14,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpm:{mode:'default',style:'waves',every:60,groups:8,start:1,chance:100,min:6,max:6,from:4,to:14,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpc:{mode:'default',style:'waves',every:60,groups:4,start:4,chance:50,min:1,max:4,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}},lab:{botCap:0,zas:{mode:'default',style:'waves',every:60,groups:10,start:2,chance:100,min:6,max:6,from:2,to:19,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpm:{mode:'default',style:'waves',every:60,groups:13,start:2,chance:100,min:6,max:6,from:4,to:20,curve:{early:1,mid:1,late:1},zones:{},cap:'table'},zpc:{mode:'default',style:'waves',every:60,groups:5,start:5,chance:50,min:1,max:4,from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}}}},christmas:{mode:'auto',santa:25,gifts:true,snow:true,gear:true,santaT:{from:0,to:0,curve:{early:1,mid:1,late:1},zones:{},cap:'table'}},newyears:{mode:'auto',fireworks:true},aprilfools:{mode:'off',gnomes:true},scourge:{mode:'auto'},detect:true},
     gear:{poolVer:2,chanceVer:2,pmcLootFir:false,itemTier:{},thermalAdd:[],thermalRemove:[],tierMode:'level',tierRange:'near',mixPct:15,fixedTier:4,startTier:1,lv:lvDefaults(),splitAmmo:true,thermalsT7:true,seasonal:true,clothingLevel:true,clothingRange:'near',modClothUnlockTier:4,modClothCheap:false,partsShift:0,bagLoot:'auto',inheritTier:false,noQuest:true,pns:{on:true,pmcOnly:true,unlootable:true},tiers},
@@ -2475,7 +2475,7 @@ const QUICK=[
   {id:'flow',icon:'⌁',label:T('레이드 흐름','Raid flow'),desc:T('레이드를 셋으로 나눈 초반·중반·후반 웨이브 강도입니다.','Wave strength across the early, middle and late raid.'),
    levels:[[T('초반 몰림','Front-loaded'),qFlow(1.6,.9,.4)],[T('약간 초반','Slightly early'),qFlow(1.2,1,.6)],[T('고르게','Even'),qFlow(1,1,1)],[T('후반까지','Into the late raid'),qFlow(.8,1,1.2)]]},
   {id:'diff',icon:'◎',label:T('봇 난이도','Bot difficulty'),desc:T('봇 난이도 비율(쉬움·보통·어려움·불가능)입니다.','Bot difficulty mix (easy · normal · hard · impossible).'),
-   levels:[[T('쉬움','Easy'),qDiff(50,40,10,0)],[T('약간 쉬움','Slightly easy'),qDiff(25,55,20,0)],[T('보통','Normal'),qDiff(10,50,30,10)],[T('어려움','Hard'),qDiff(0,30,50,20)],[T('매우 어려움','Very hard'),qDiff(0,10,40,50)],[T('티어별','By tier'),()=>({'spawn.diffMode':'tier'})],[T('레벨별','By level'),()=>({'spawn.diffMode':'level'})]]},
+   levels:[[T('쉬움','Easy'),qDiff(50,40,10,0)],[T('약간 쉬움','Slightly easy'),qDiff(25,55,20,0)],[T('보통','Normal'),qDiff(15,50,30,5)],[T('어려움','Hard'),qDiff(0,30,50,20)],[T('매우 어려움','Very hard'),qDiff(0,10,40,50)],[T('티어별','By tier'),()=>({'spawn.diffMode':'tier'})],[T('레벨별','By level'),()=>({'spawn.diffMode':'level'})]]},
   {id:'gear',icon:'◇',label:T('봇 장비 수준','Bot gear level'),desc:T('티어마다 플레이어 레벨 구간을 넓히거나 좁힙니다. 좋게 하면 같은 레벨에서 더 높은 티어 장비가 나옵니다.','Widens or narrows each tier’s player-level range. Better = higher-tier gear at the same level.'),
    levels:[[T('낮게','Low'),qGear(1.4)],[T('약간 낮게','Slightly low'),qGear(1.2)],[T('보통','Normal'),qGear(1)],[T('좋게','Good'),qGear(.8)],[T('매우 좋게','Very good'),qGear(.6)]]},
   {id:'boss',icon:'★',label:T('보스 빈도','Boss frequency'),desc:T('보스마다 등장 확률에 배율을 곱합니다. 기본 100%인 보스는 그대로입니다.','Multiplies each boss’s chance. Bosses at 100% by default stay as they are.'),
@@ -4300,8 +4300,8 @@ const tLab=(i,pre='')=>`<span style="color:${TCOL[i]}">${pre}T${i+1}</span>`;
 const LVMAX=79;
 let lvPrev=25,lvWho='pmc';
 function mixW(n1,n2){return Array.from({length:7},(_,i)=>Array.from({length:7},(_,j)=>{const d=Math.abs(i-j);return d===0?100:d===1?n1:d===2?n2:0;}));}
-function lvDefaults(){return {pick:'tier',below:10,above:5,fixMin:15,fixMax:45,
-  deltas:[[8,4],[10,5],[12,6],[15,8],[20,10],[25,12],[30,15]].map(([b,a])=>({b,a})),
+function lvDefaults(){return {pick:'tier',below:12,above:6,fixMin:15,fixMax:45,
+  deltas:[[8,4],[9,5],[12,6],[15,8],[20,10],[25,12],[30,15]].map(([b,a])=>({b,a})),
   scavSame:false,scavDeltas:[10,12,15,18,20,25,30].map(b=>({b,a:0})),weights:mixW(35,10)};}
 function tierOfLv(L){const ts=state.gear.tiers;for(let i=0;i<ts.length;i++)if(L>=ts[i].min&&L<=ts[i].max)return i;return L<ts[0].min?0:ts.length-1;}
 function lvRange(my,who){const v=state.gear.lv;if(v.pick==='fixed')return [v.fixMin,Math.max(v.fixMin,v.fixMax)];let b,a;

@@ -195,7 +195,7 @@ public static class GearDefaults
         int tier = boss ? 6 : fol ? 5 : fac ? 5 : id is "scav" or "marksman" ? 2 : id == "pscav" ? 3 : 4;
         return new RoleGear(pmc, pmc ? "follow" : "fixed", tier, 0,
             pmc ? 100 : boss ? 100 : fol ? 85 : 40, pmc ? 35 : boss ? 60 : fol ? 30 : 10,
-            pmc ? 75 : 60, 100, pmc ? 70 : 50, 100, true, pmc ? 5 : 0);
+            pmc ? 75 : 60, 100, pmc ? 70 : 50, 100, true, pmc ? 4 : 0);
     }
 
     /// <summary>1.1.0 티어별 귀중품·열쇠/카드 확률 기본값(웹 tiers 표의 마지막 두 칸).</summary>
@@ -203,9 +203,9 @@ public static class GearDefaults
 
     private static readonly int[][] TierRows =
     [
-        [1, 10, 20, 15, 2, 3, 2, 60, 85, 2, 20, 1, 1], [11, 20, 28, 22, 3, 3, 2, 65, 90, 3, 30, 2, 1],
-        [21, 30, 35, 28, 3, 4, 3, 70, 95, 3, 40, 2, 2], [31, 40, 42, 35, 4, 5, 3, 75, 100, 4, 50, 3, 2],
-        [41, 50, 50, 42, 4, 5, 4, 80, 100, 4, 60, 3, 3], [51, 65, 58, 50, 5, 6, 4, 85, 100, 5, 70, 4, 3],
+        [1, 11, 20, 15, 2, 3, 2, 60, 85, 2, 20, 1, 1], [12, 21, 28, 22, 3, 3, 2, 65, 90, 3, 30, 2, 1],
+        [22, 31, 35, 28, 3, 4, 3, 70, 95, 3, 40, 2, 2], [32, 41, 42, 35, 4, 5, 3, 75, 100, 4, 50, 3, 2],
+        [42, 52, 50, 42, 4, 5, 4, 80, 100, 4, 60, 3, 3], [53, 65, 58, 50, 5, 6, 4, 85, 100, 5, 70, 4, 3],
         [66, 100, 65, 58, 5, 6, 5, 90, 100, 5, 80, 4, 4]
     ];
 
@@ -218,8 +218,8 @@ public static class GearDefaults
     public static double[][] MixWeights(double n1, double n2) =>
         Enumerable.Range(0, 7).Select(i => Enumerable.Range(0, 7).Select(j => Math.Abs(i - j) switch { 0 => 100.0, 1 => n1, 2 => n2, _ => 0.0 }).ToArray()).ToArray();
 
-    public static LvRules Lv() => new("tier", 10, 5, 15, 45,
-        [(8, 4), (10, 5), (12, 6), (15, 8), (20, 10), (25, 12), (30, 15)], false,
+    public static LvRules Lv() => new("tier", 12, 6, 15, 45,
+        [(8, 4), (9, 5), (12, 6), (15, 8), (20, 10), (25, 12), (30, 15)], false,
         new[] { 10, 12, 15, 18, 20, 25, 30 }.Select(b => (b, 0)).ToArray(), MixWeights(35, 10));
 
     // 웹 GEN·CHSLOTS·MODCH: [티어1 값, 티어7 값]. GEN은 [최소, 최대] 쌍.
@@ -351,7 +351,7 @@ public static partial class ConfigModel
                 TopOn = v110 && r.Bool(p + "topload.on", d.On || id.StartsWith("boss_") || id.StartsWith("f_")),
                 WMaxMin = r.Num(p + "wMaxMin", 100, 1, 100),
                 WMaxMax = Math.Max(r.Num(p + "wMaxMin", 100, 1, 100), r.Num(p + "wMaxMax", 100, 1, 100)),
-                TopChance = r.Num(p + "topload.chance", d.On ? 40 : 30, 0, 100), TopPct = r.Num(p + "topload.pct", 30, 1, 100),
+                TopChance = r.Num(p + "topload.chance", d.On ? 40 : 35, 0, 100), TopPct = r.Num(p + "topload.pct", 25, 1, 100),
                 TierRange = r.Str(p + "tierRange", "global", "global", "exact", "near", "all", "down"),
                 TierDown = (int)r.Num(p + "tierDown", 2, 2, 6),
                 TierMin = Math.Min((int)r.Num(p + "tierMin", 3, 1, 7), (int)r.Num(p + "tierMax", 5, 1, 7)),
