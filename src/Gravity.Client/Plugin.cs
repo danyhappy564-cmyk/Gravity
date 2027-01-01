@@ -130,6 +130,10 @@ namespace Gravity.Client
                 Enable(new PmcPointsPatch());
                 // 1.1.1 스캐브류 지점: 길 검사·사람 거리·시야로 다시 거름(INBOX #84·#85)
                 Enable(new ScavPointFilterPatch());
+#if SPT5
+                // 2.0.9: 산 사람이 없는 레이드(Fika 관전 호스트)에서 게임이 스캐브 지점을 모두 떨어뜨리던 것
+                Enable(new SpectatorScavPatch());
+#endif
                 Enable(new PmcTrySpawnPatch());
                 Enable(new PmcCapDelayPatch());
                 // 웨이브 하나 = 무리 하나: 같은 구역·같은 진영 분대가 게임 무리 배정에서 한 무리로 합쳐지지 않게
