@@ -136,7 +136,7 @@ public static class GearRuntime
         return l;
     }
     /// <summary>세트를 골라 템플릿에 입힌다(설정이 꺼져 있으면 아무것도 안 함). tier null = 장비 적용이 꺼진 역할.</summary>
-    internal static void DressLoadout(BotType bot, Gravity.Core.GearSettings g, string roleId, int? tier, string? side, Random rnd)
+    internal static void DressLoadout(BotType bot, Gravity.Core.GearSettings g, string roleId, int? tier, string? side, Random rnd, GearContext? ctx = null)
     {
         if (!g.Loadouts.Active || LoadoutLookup(g) is not { } lk) return;
         // 봇 미리보기의 "Gravity 장비만"·"세트만"(레이드 봇은 늘 Mix)
@@ -146,7 +146,7 @@ public static class GearRuntime
         if (LoadoutPick.Decide(g.Loadouts, roleId, tier, sd, lk, rnd, kit == PreviewKit.Sets) is not { } picked) return;
         // AppleTree 칸 후보: 봇마다 가중치로 하나(없는 아이템이 든 후보는 뺌). 격자 넣기(LoadoutGrid)도 같은 결과를 쓴다.
         var set = picked.Resolve(rnd, lk.Exists);
-        LoadoutApply.ToTemplate(bot, set, sd, lk, g.Loadouts.AllowClash);
+        LoadoutApply.ToTemplate(bot, set, sd, lk, g.Loadouts.AllowClash, ctx == null ? null : gun => GearApply.PrepareParts(bot, gun, ctx));
         CurrentSet = set;
     }
 
@@ -322,7 +322,7 @@ public class GearFilterPatch : AbstractPatch
                 if (g.ForceDust) part = part.Where(kv => kv.Key != "mod_reciever").Append(new("mod_reciever", 100));
                 liveInv.ModWeights = LiveModWeights.Tune(liveInv.ModWeights, part);
             }
-            GearRuntime.DressLoadout(baseBotNode, g, id, pick.Tier, botGenerationDetails.Side, rnd);
+            GearRuntime.DressLoadout(baseBotNode, g, id, pick.Tier, botGenerationDetails.Side, rnd, ctx);
             if (GearRuntime.CurrentSet != null) GearApply.AmmoForSet(baseBotNode, ctx);
             GearRuntime.Current = ctx;
             if (preview != null) return; // 미리보기 봇은 이번 판 통계에 넣지 않는다
@@ -417,6 +417,7 @@ public class GearModPoolPatch : AbstractPatch
             }
             var have = request.Weapon?.Select(i => i.Template).ToList() ?? [];
             bool gunMag = slot.Equals("mod_magazine", StringComparison.OrdinalIgnoreCase) && have.Count > 0 && have[0] == request.ParentTemplate.Id;
+            if (gunMag && LoadoutApply.PinnedMag(GearRuntime.CurrentSet, parent) is { } pin) __result = [new MongoId(pin)];
             if (__result == null || (__result.Count == 0 && !gunMag)) return;
             var set = new HashSet<MongoId>(__result);
             var req = c.Required(parent, slot);
@@ -437,6 +438,10 @@ public class GearModPoolPatch : AbstractPatch
                     m => c.Info(m.ToString()) is not { } i || GearPools.Weight(table, i, m.ToString()) is not <= 0);
                 if (set.Any(Takes)) set.RemoveWhere(m => !Takes(m));
             }
+            // 2.0.9: 세트에서 직접 고른 탄창을 막는 부착물은 고르지 않는다(G36 기본 탄창 삽입구 + STANAG 탄창 → 탄창이 밀려났음)
+            if (!gunMag && have.Count > 0 && LoadoutApply.PinnedMag(GearRuntime.CurrentSet, have[0].ToString()) is { } keep && GearRuntime.Templates is { } tm)
+                GearApply.DropPinClash(set, req, m => GearApply.Clash(tm, m.ToString(), keep),
+                    () => GearApply.DbSlotCandidates(parent, slot).Where(m => tm.ContainsKey(m) && !c.Blocked(m.ToString())));
             GearApply.DropOddWeaponParts(set, req, request.Weapon?.Select(i => i.Template.ToString()) ?? [],
                 request.ConflictingItemTpls?.Select(m => m.ToString()) ?? [], GearApply.IsDotSight);
             __result = set;

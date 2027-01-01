@@ -891,7 +891,7 @@
         : ps && ps.state === 'failed' ? `<p class="at-note">${esc(tr(T('사진 없음 — 이름 표시', 'No picture — showing the name')))}</p>${btn('photo|redo|' + ps.hash, esc(tr(T('이 사진 다시 그리기', 'Redraw this picture'))), 'link')}` : photo(v.items, 'big');
       const tree = attTree(v.items), info = ui.slotInfo[v.items[0]._tpl], pb = plateBoxes(v.items);
       const tr2 = tree || (parts && !(info && !info.loading) ? `<ul class="at-parts">${parts}</ul>` : ''), gb = gridBoard(v.items);
-      body += `<div class="at-isec"><div class="at-item">${pic}<b>${esc(name(v.items[0]._tpl))}</b><span class="at-muted">${esc(v.items[0]._tpl)}</span></div>${photoNote(k)}<div class="at-altbox${dropCls(k)}" data-atslot="${k}">${altBar(v, k)}</div></div>${pb ? `<div class="at-isec">${pb}</div>` : ''}${tr2 ? `<div class="at-isec">${tr2}</div>` : ''}${gb ? `<div class="at-isec">${gb}</div>` : ''}`;
+      body += `<div class="at-isec"><div class="at-item">${pic}<b>${esc(name(v.items[0]._tpl))}</b><span class="at-muted">${esc(v.items[0]._tpl)}</span></div>${photoNote(k)}${WEAPON.has(k) ? partsBar(v) : ''}<div class="at-altbox${dropCls(k)}" data-atslot="${k}">${altBar(v, k)}</div></div>${pb ? `<div class="at-isec">${pb}</div>` : ''}${tr2 ? `<div class="at-isec">${tr2}</div>` : ''}${gb ? `<div class="at-isec">${gb}</div>` : ''}`;
     }
     if (split) body += `<p class="at-hint at-isec">${esc(tr(other ? (bv ? T('지금은 완장을 고른 세트입니다. 벨트를 고르면 완장 대신 찹니다.', 'This set wears an armband. Pick a belt to wear it instead.') : T('지금은 벨트를 고른 세트입니다. 완장을 고르면 벨트 대신 찹니다.', 'This set wears a belt. Pick an armband to wear it instead.'))
       : T('벨트와 완장은 게임에서 같은 자리라 하나만 찹니다. "비움"과 "Gravity"는 둘 다에 적용됩니다.', 'Belts and armbands share one slot in the game, so a bot wears only one. "Empty" and "Gravity" apply to both.')))}</p>`;
@@ -1195,7 +1195,10 @@
   // Gravity는 맨 앞과 후보를 가중치로만 고르므로(LoadoutSet.Resolve) 바꿔 끼워도 뜻이 같다.
   const reId = items => { const m = new Map(items.map(it => [it._id, newId()])); return items.map(it => Object.assign(JSON.parse(JSON.stringify(it)), { _id: m.get(it._id), parentId: it.parentId && m.has(it.parentId) ? m.get(it.parentId) : it.parentId })); };
   // 후보마다 따로 갖는 것(2.0.8): 이름, 탄·탄창 지정(없으면 세트의 "탄·약·수류탄"을 따르고, 빈 글자면 "세트 그대로")
-  const ALT_KEYS = ['name', 'ammo', 'mag'], ALT_MAX = 8;
+  const ALT_KEYS = ['name', 'ammo', 'mag', 'parts'], ALT_MAX = 8;
+  // 2.0.9: parts 'gravity' = 이 총(후보)의 부착물은 봇마다 Gravity가 고른다. 없으면 정한 그대로.
+  const freeParts = v => !!v && v.parts === 'gravity';
+  const partsBar = v => `<div class="at-parts-mode"><div class="at-sub-h">${esc(tr(T('부착물', 'Attachments')))}</div><div class="at-seg" role="group"><button data-at="gparts|fixed" aria-pressed="${!freeParts(v)}">${esc(tr(T('정한 그대로', 'As built')))}</button><button data-at="gparts|gravity" aria-pressed="${freeParts(v)}">${esc(tr(T('Gravity가 고름', 'Gravity picks')))}</button></div>${freeParts(v) ? `<p class="at-hint">${esc(tr(T('총은 이 총이고 부착물과 탄창은 봇마다 티어에 맞게 다르게 나옵니다. 탄·약·수류탄에서 탄창을 직접 고르면 그 탄창을 씁니다. 아래 부착물은 "정한 그대로"로 돌리면 다시 쓰입니다. Gravity 장비를 끈 봇에게는 정한 그대로 나옵니다.', 'The gun stays the same, while attachments and the magazine differ for each bot to match its tier. A magazine you choose under Ammo, meds, grenades is kept. The attachments below are used again when you switch back to "As built". Bots with Gravity gear turned off get the gun as built.')))}</p>` : ''}</div>`;
   const altOf = v => { const o = { items: v.items, w: wOf(v) }; for (const f of ALT_KEYS) if (v[f] != null) o[f] = v[f]; return o; };
   const altInto = (v, o) => { v.items = o.items; v.w = wOf(o); for (const f of ALT_KEYS) if (o[f] != null) v[f] = o[f]; else delete v[f]; };
   function altBar(v, k) {
@@ -1204,7 +1207,7 @@
     const rows = all.map((x, i) => {
       const gun = x.items && x.items[0] ? bname(x.items[0]._tpl) : '?', nm = x.name || gun, pic = x.items && x.items[0] ? miniPic(x.items, x.name ? x.name : '', '') : '';
       const head = i === 0 ? `${pic}<input class="at-alt-name" value="${esc(x.name || '')}" placeholder="${esc(gun)}" maxlength="40" data-at-in="altname" title="${esc(gun + ' — ' + tr(T('지금 편집 중', 'editing now')))}" aria-label="${esc(tr(T('이 후보 이름', 'Name of this choice')))}">`
-        : `<button class="at-alt-n" data-at="alt|${i}" title="${esc(nm + ' — ' + tr(T('눌러서 이 후보 편집', 'click to edit this choice')))}">${pic}<span class="at-alt-t"><b>${esc(nm)}</b>${x.name ? `<small>${esc(gun)}</small>` : ''}</span></button>`;
+        : `<button class="at-alt-n" data-at="alt|${i}" title="${esc(nm + ' — ' + tr(T('눌러서 이 후보 편집', 'click to edit this choice')))}">${pic}<span class="at-alt-t"><b>${esc(nm)}</b>${x.name ? `<small>${esc(gun)}</small>` : ''}${freeParts(x) ? `<small>${esc(tr(T('부착물은 Gravity가 고름', 'Gravity picks attachments')))}</small>` : ''}</span></button>`;
       return `<div class="at-alt${i === 0 ? ' cur' : ''}">${head}${slider('altw|' + i, wOf(x), fmt(tr(T('{n} 값', '{n} value')), { n: nm }), realPct(all, i))}</div>`;
     }).join('');
     return `<div class="at-sub-h">${esc(tr(T('후보 (봇마다 확률로 하나)', 'Choices (each bot gets one by chance)')))}</div>${alts.length ? `<div class="at-alt-list">${rows}</div>` : ''}<div class="at-alts">
@@ -1254,6 +1257,7 @@
     if (altHas(v, src.x)) return 'same';
     if (fixed && Array.isArray(v.alt) && v.alt.length >= ALT_MAX) return 'full';
     const o = { items: reId(noAuto(src.x.items)), name: String(src.x.name || sName(src.s2)).slice(0, 40) };
+    if (WEAPON.has(k) && freeParts(src.x)) o.parts = 'gravity';
     if (WEAPON.has(k)) {
       // 원래 세트에서 고른 탄·탄창. 그 세트가 "세트에서 자동"이면: 여기도 자동이면 그대로 두고(총에서 다시 읽음), 아니면 총에 든 것을 적는다
       const c2 = src.s2.contents, man = !!c2 && typeof c2 === 'object', root = src.x.items[0]._id, find = f => (src.x.items.find(f) || {})._tpl || '';
@@ -1682,7 +1686,7 @@
     for (const k of WEAPON) {
       const v = slotVal(s, k); if (modeOf(v) !== 'fixed') continue;
       const tpl = v.items[0]._tpl, o = ui.opts[tpl]; if (!o) loadOptions(tpl);
-      const sel = (kind, list, val) => `<select data-at-in="${kind}|${k}"><option value="">${esc(tr(T('세트 그대로', 'As in the set')))}</option>${(list || []).map(id => `<option value="${esc(id)}"${id === val ? ' selected' : ''}>${esc(kind === "ammo" ? ammoLabel(id) : bname(id))}</option>`).join('')}</select>`;
+      const sel = (kind, list, val) => `<select data-at-in="${kind}|${k}"><option value="">${esc(tr(kind === 'mag' && freeParts(v) ? T('Gravity가 고름', 'Gravity picks') : T('세트 그대로', 'As in the set')))}</option>${(list || []).map(id => `<option value="${esc(id)}"${id === val ? ' selected' : ''}>${esc(kind === "ammo" ? ammoLabel(id) : bname(id))}</option>`).join('')}</select>`;
       h += `<div class="at-wpn"><b>${esc(name(tpl))}</b><label>${esc(tr(T('탄', 'Ammo')))}${sel('ammo', o && o.ammo, v.ammo != null ? v.ammo : (c.ammo || {})[k])}</label><label>${esc(tr(T('탄창', 'Magazine')))}${sel('mag', o && o.mags, v.mag != null ? v.mag : (c.mags || {})[k])}</label>${magRows(s, k, o)}</div>`;
     }
     if (!ui.kinds) loadKinds();
@@ -2541,6 +2545,7 @@
     if (a === 'tagon') { const at = edit(); at.tagOn = !tagOn(); return done(); }
     if (a === 'gcell' || a === 'gsel' || a === 'grot' || a === 'gdel' || a === 'gundo') return gridAct(a, arg, arg2, arg3);
     if (a === 'alt' || a === 'altadd' || a === 'altdel') return altAct(a, arg);
+    if (a === 'gparts') { const s = curEdit(), v = slotVal(s, ui.slot); if (!WEAPON.has(ui.slot) || modeOf(v) !== 'fixed' || freeParts(v) === (arg === 'gravity')) return; snapshot(v); if (arg === 'gravity') v.parts = 'gravity'; else delete v.parts; return done(s.id); }
     if (a === 'sample') { const s = cur(); if (s) rollRaid(s); return H.rerender(); }
     if (a === 'raidat') { const s = cur(); if (!s) return; ui.raid = { set: s.id, at: arg + '|' + arg2 }; rollRaid(s); return H.rerender(); }
     switch (a) {

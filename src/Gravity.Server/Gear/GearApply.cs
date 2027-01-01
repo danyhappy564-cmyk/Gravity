@@ -453,6 +453,31 @@ public static class GearApply
     }
 
     /// <summary>
+    /// 2.0.9: AppleTree 세트의 총에 부착물을 Gravity가 고르게 할 때, 그 총의 부품 목록을 이 봇의 표에 준비한다(Apply 3단계와 같은 규칙).
+    /// 봇이 원래 안 드는 총이면 표가 없어 맨몸 총이 된다. 준비하지 못하면 거짓 = 세트의 조립을 그대로 쓴다.
+    /// </summary>
+    internal static bool PrepareParts(BotType bot, string gun, GearContext c)
+    {
+        if (bot.BotInventory is not { } inv) return false;
+        var mods = inv.Mods ??= new();
+        if (!mods.ContainsKey(new MongoId(gun)))
+        {
+            var had = mods.Keys.ToHashSet();
+            GearCompatibility.AddMissing(mods, [gun], c.Items);
+            GearCompatibility.FillHoles(mods, c.Items, c.Blocked);
+            if (c.Settings.ForceStock) GearCompatibility.AddStockSlots(mods, [gun], c.Items);
+            foreach (var (parent, slots) in mods)
+                if (slots != null && !had.Contains(parent))
+                    foreach (var (slot, set) in slots)
+                        if (set is { Count: > 0 }) FilterModSet(set, slot, c, c.Required(parent.ToString(), slot), parent.ToString());
+        }
+        if (!mods.TryGetValue(new MongoId(gun), out var own) || own == null || !own.Values.Any(v => v is { Count: > 0 })) return false;
+        bool Empty(string slot) => own.GetValueOrDefault(slot) is not { Count: > 0 };
+        return !(c.Items.CompatibleMods.GetValueOrDefault(gun)?.ContainsKey("mod_magazine") == true && Empty("mod_magazine"))
+            && c.Info(gun)?.RequiredSlots?.Any(Empty) != true;
+    }
+
+    /// <summary>
     /// 부품 칸 하나 거르기(봇 목록과 SPT 동적 목록 공통). 막힌 것·방탄판 등급·열화상·배율 조준경을 뺀다.
     /// 다 빠지면: 막힌 것은 빼고 방탄판은 가장 가까운 등급, 조준경·야투경은 열화상 아닌 것만 되살린다(판정 51). 되살릴 게 없으면 비워 둔다. 반환: (뺀 수, 되살림 여부).
     /// 단 필수 칸(required)은 절대 비우지 않는다(1.0 인게임: 묶음 밖 모드 방어구 내장 부품이 다 막혀 SPT가 "Nullable object must have a value"로 봇 생성 실패).
@@ -665,6 +690,20 @@ public static class GearApply
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GearItems, System.Collections.Concurrent.ConcurrentDictionary<(string Gun, string Part), bool>> GunDeadCache = new();
+
+    /// <summary>2.0.9: 직접 고른 탄창과 같이 못 다는 부품(clash)을 뺀다. 다 걸리면 그 칸이 받는 다른 부품(others)으로, 그것도 없으면 필수 칸만 그대로 둔다.</summary>
+    internal static void DropPinClash(HashSet<MongoId> set, bool required, Func<MongoId, bool> clash, Func<IEnumerable<MongoId>> others)
+    {
+        var bad = set.Where(clash).ToList();
+        if (bad.Count == 0) return;
+        if (bad.Count == set.Count)
+        {
+            var alt = others().Where(m => !clash(m)).ToList();
+            if (alt.Count == 0 && required) return;   // 필수 칸을 비우면 총이 깨진다 → 탄창이 밀려나는 쪽이 낫다
+            set.UnionWith(alt);
+        }
+        set.ExceptWith(bad);
+    }
 
     /// <summary>
     /// 2.0.0: 총 안쪽 부품 X(위 총몸 등)를 고르면 총의 필수 칸(노리쇠 등)에 맞는 부품이 하나도 없게 되는 경우 X를 뺀다.

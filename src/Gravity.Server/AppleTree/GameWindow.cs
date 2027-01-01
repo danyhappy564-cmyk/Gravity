@@ -148,6 +148,7 @@ public static class GameWindow
                 var ammo = all.Where(i => LoadoutPick.IsAmmoSlot(S(i["slotId"]))).Select(i => S(i["_tpl"])).OfType<string>().Distinct().Select(brief).OfType<ItemBrief>().ToList();
                 if (ammo.Count > 0) o["ammo"] = Name(string.Join(", ", ammo.Select(x => x.Ko)), string.Join(", ", ammo.Select(x => x.En)));
                 o["parts"] = all.Skip(1).Count(i => !LoadoutPick.IsAmmoSlot(S(i["slotId"])));
+                if (S((v as JsonObject)?["parts"]) == "gravity") o["freeParts"] = true;
             }
             else
             {
@@ -229,7 +230,16 @@ public static class GameWindow
             if (built is null) return ("nobuild", null);
             var same = SetsOf(next).FirstOrDefault(s => S(s["source"]) == key);
             if (same != null && how is not ("replace" or "new")) return ("choose", S(same["id"]));
-            if (same != null && how == "replace") { set = same; set["slots"] = built["slots"]?.DeepClone() ?? new JsonObject(); }
+            if (same != null && how == "replace")
+            {
+                set = same;
+                var old = set["slots"] as JsonObject;
+                var fresh = built["slots"]?.DeepClone() as JsonObject ?? new JsonObject();
+                // 같은 총이면 웹에서 정한 "부착물은 Gravity가 고름"을 지킨다
+                foreach (var k in LoadoutPick.WeaponSlots)
+                    if (old?[k] is JsonObject was && fresh[k] is JsonObject now && S(was["parts"]) == "gravity" && S(was["items"]?[0]?["_tpl"]) == S(now["items"]?[0]?["_tpl"])) now["parts"] = "gravity";
+                set["slots"] = fresh;
+            }
             else
             {
                 if (sets.Count >= MaxSets) return ("full", null);

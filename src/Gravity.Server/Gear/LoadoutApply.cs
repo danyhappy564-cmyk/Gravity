@@ -34,7 +34,8 @@ public static class LoadoutApply
     }
 
     /// <param name="allowClash">참이면 세트 밖 칸의 충돌 후보를 빼지 않는다(사용자가 같이 입기를 허용).</param>
-    public static void ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk, bool allowClash = false)
+    /// <param name="partsReady">2.0.9 부착물을 Gravity가 고르는 총: 이 봇의 부품 목록에 그 총을 준비하고, 쓸 수 있으면 참. null(장비 적용이 꺼진 봇)이거나 거짓이면 정한 조립 그대로.</param>
+    public static void ToTemplate(BotType bot, LoadoutSet set, string botSide, ILoadoutLookup lk, bool allowClash = false, Func<string, bool>? partsReady = null)
     {
         var inv = bot.BotInventory;
         if (inv == null) return;
@@ -50,6 +51,11 @@ public static class LoadoutApply
             pool[new MongoId(root.Tpl)] = 1;
             if (chances != null) chances[slot] = 100;
             bool weapon = LoadoutPick.WeaponSlots.Contains(slot);
+            if (weapon && s.FreeParts && partsReady?.Invoke(root.Tpl) == true)
+            {
+                if (set.Contents.Mags.TryGetValue(slot, out var pin) && inv.Mods?.GetValueOrDefault(new MongoId(root.Tpl)) is { } own) own["mod_magazine"] = [new MongoId(pin)];
+                continue;
+            }
             var build = Build(s.Items, weapon ? set.Contents.Mags.GetValueOrDefault(slot) : null);
             // 부품 없는 빌드는 넣지 않는다(빌드가 있으면 SPT가 부품 고르기를 건너뛰어 맨몸 총·헬멧이 된다). 총은 탄창이 있어야 빌드로 쓴다.
             if (build.Count < 2 || (weapon && !build.Any(i => i.SlotId == "mod_magazine"))) continue;
@@ -116,6 +122,10 @@ public static class LoadoutApply
             if (w > 0 && MongoId.IsValidMongoId(tpl)) d[new MongoId(tpl)] = d.GetValueOrDefault(new MongoId(tpl)) + w;
         return d.Count > 0 ? d : null;
     }
+
+    /// <summary>부착물을 Gravity에 맡긴 총에 따로 지정한 탄창(없으면 null). SPT가 후보를 게임 자료에서 새로 만들 때도 지키게 한다.</summary>
+    public static string? PinnedMag(LoadoutSet? set, string gunTpl) => set?.Slots.Where(s => s.Value.FreeParts && s.Value.Root?.Tpl == gunTpl)
+        .Select(s => set.Contents.Mags.GetValueOrDefault(s.Key)).FirstOrDefault(m => m != null);
 
     /// <summary>세트가 이 탄을 골랐는지(그러면 Gravity 예비 탄·상탄 바꾸기가 손대지 않는다).</summary>
     public static bool AmmoPinned(LoadoutSet? set, string ammoTpl) => set != null && set.Contents.Ammo.Values.Contains(ammoTpl);

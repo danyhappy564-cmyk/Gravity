@@ -141,7 +141,7 @@ public static class LoadoutPick
                 if (next.Count == rest.Count) { foreach (var it in next) dropped.Add(it.Id); break; }
                 rest = next;
             }
-            slots[k] = kept.Count == s.Items.Count ? s : new LoadoutSlot("fixed", kept) { Ammo = s.Ammo, Mag = s.Mag };
+            slots[k] = kept.Count == s.Items.Count ? s : new LoadoutSlot("fixed", kept) { Ammo = s.Ammo, Mag = s.Mag, FreeParts = s.FreeParts };
         }
         var c = OwnContents(set.Contents, slots);
         var ammo = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -367,7 +367,8 @@ public static class LoadoutAuto
             if (s.Root is not { } root) continue;
             if (LoadoutPick.WeaponSlots.Contains(slot))
             {
-                if (s.Items.FirstOrDefault(i => i.ParentId == root.Id && i.SlotId == "mod_magazine") is { } mag) mags[slot] = mag.Tpl;
+                // 부착물을 Gravity에 맡긴 총은 끼워 둔 탄창도 지정으로 보지 않는다(탄창을 따로 고르면 지킨다)
+                if (!s.FreeParts && s.Items.FirstOrDefault(i => i.ParentId == root.Id && i.SlotId == "mod_magazine") is { } mag) mags[slot] = mag.Tpl;
                 // 약실 탄 → 탄창 탄 순서로 첫 탄
                 var round = s.Items.FirstOrDefault(i => i.SlotId?.StartsWith("patron_in_weapon", StringComparison.Ordinal) == true) ?? s.Items.FirstOrDefault(i => LoadoutPick.IsAmmoSlot(i.SlotId));
                 if (round != null) ammo[slot] = round.Tpl;

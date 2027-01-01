@@ -581,7 +581,8 @@ namespace Gravity.Client.AppleTree
             if (_big)
             {
                 if (s.Ammo != null) extra.Add(L("탄약 ", "Ammo ") + L(s.Ammo));
-                if (s.Parts > 0) extra.Add(L($"부착물 {s.Parts}개", s.Parts == 1 ? "1 attachment" : s.Parts + " attachments"));
+                if (s.FreeParts) extra.Add(L("부착물은 Gravity가 고름", "Gravity picks attachments"));
+                else if (s.Parts > 0) extra.Add(L($"부착물 {s.Parts}개", s.Parts == 1 ? "1 attachment" : s.Parts + " attachments"));
                 if (s.Inside > 0) extra.Add(L($"안에 든 것 {s.Inside}개", s.Inside == 1 ? "1 item inside" : s.Inside + " items inside"));
                 if (s.Alts > 0) extra.Add(L($"바꿔 입는 후보 {s.Alts}개", s.Alts == 1 ? "1 alternative" : s.Alts + " alternatives"));
             }

@@ -23,6 +23,8 @@ public sealed record LoadoutSlot(string Mode, IReadOnlyList<LoadoutItem> Items)
     /// <summary>이 후보만의 탄·탄창 지정(무기 칸). null = 세트 내용물을 따름, "" = 지정 없음(세트 내용물도 쓰지 않음).</summary>
     public string? Ammo { get; init; }
     public string? Mag { get; init; }
+    /// <summary>2.0.9: 이 총의 부착물은 정한 조립 대신 Gravity가 봇마다 고른다(총·지정한 탄·탄창은 지킨다). 무기 칸만.</summary>
+    public bool FreeParts { get; init; }
 }
 
 /// <summary>칸 후보 하나: 다른 아이템 트리와 가중치.</summary>
@@ -31,6 +33,7 @@ public sealed record LoadoutAlt(IReadOnlyList<LoadoutItem> Items, double W)
     /// <summary>LoadoutSlot.Ammo와 같은 뜻 — 이 후보가 뽑히면 쓴다.</summary>
     public string? Ammo { get; init; }
     public string? Mag { get; init; }
+    public bool FreeParts { get; init; }
 }
 
 /// <summary>
@@ -64,13 +67,13 @@ public sealed record LoadoutSet(string Id, string Name, string Side, IReadOnlyDi
         {
             if (s.Alts.Count == 0) { slots[k] = s; continue; }
             var opts = new List<LoadoutAlt>();
-            if (s.W > 0) opts.Add(new LoadoutAlt(s.Items, s.W) { Ammo = s.Ammo, Mag = s.Mag });
+            if (s.W > 0) opts.Add(new LoadoutAlt(s.Items, s.W) { Ammo = s.Ammo, Mag = s.Mag, FreeParts = s.FreeParts });
             foreach (var a in s.Alts) if (a.W > 0 && a.Items.All(i => exists(i.Tpl))) opts.Add(a);
             if (opts.Count == 0) { slots[k] = s with { Alts = [] }; continue; }
             var roll = rnd.NextDouble() * opts.Sum(o => o.W);
             var pick = opts[^1];
             foreach (var o in opts) { if (roll < o.W) { pick = o; break; } roll -= o.W; }
-            slots[k] = new LoadoutSlot("fixed", pick.Items) { Ammo = pick.Ammo, Mag = pick.Mag };
+            slots[k] = new LoadoutSlot("fixed", pick.Items) { Ammo = pick.Ammo, Mag = pick.Mag, FreeParts = pick.FreeParts };
         }
         return this with { Slots = slots };
     }
@@ -162,8 +165,8 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
                     if (io["alt"] is JsonArray aa)
                         foreach (var an in aa.Take(8))
                             if (an is JsonObject ao && ao["items"] is JsonArray ai && ParseItems(ai, $"appletree.sets.{id}.slots.{k}.alt", clamped) is { Count: > 0 } altItems)
-                                alts.Add(new LoadoutAlt(altItems, Math.Clamp(Num(ao["w"], 1), 0, 1000)) { Ammo = Str(ao["ammo"]), Mag = Str(ao["mag"]) });
-                    slots[k] = new LoadoutSlot("fixed", items) { W = Math.Clamp(Num(io["w"], 1), 0, 1000), Alts = alts, Ammo = Str(io["ammo"]), Mag = Str(io["mag"]) };
+                                alts.Add(new LoadoutAlt(altItems, Math.Clamp(Num(ao["w"], 1), 0, 1000)) { Ammo = Str(ao["ammo"]), Mag = Str(ao["mag"]), FreeParts = Free(k, ao) });
+                    slots[k] = new LoadoutSlot("fixed", items) { W = Math.Clamp(Num(io["w"], 1), 0, 1000), Alts = alts, Ammo = Str(io["ammo"]), Mag = Str(io["mag"]), FreeParts = Free(k, io) };
                 }
             }
         string? body = null, feet = null;
@@ -175,6 +178,9 @@ public sealed record LoadoutConfig(bool On, IReadOnlyList<LoadoutSet> Sets, IRea
                 if (Str(x) is { } t && SPTarkov.Server.Core.Models.Common.MongoId.IsValidMongoId(t)) allow.Add(t);
         return new LoadoutSet(id, name, side, slots, body, feet, contents) { AllowBlocked = allow, Bag = Str(o["bag"]) is "empty" or "gravity" ? Str(o["bag"])! : "set" };
     }
+
+    /// <summary>parts: "gravity" = 부착물은 Gravity가 고름(무기 칸만). 없으면 정한 그대로.</summary>
+    private static bool Free(string slot, JsonObject o) => LoadoutPick.WeaponSlots.Contains(slot) && Str(o["parts"]) == "gravity";
 
     private static LoadoutContents ParseContents(JsonObject c)
     {

@@ -95,7 +95,7 @@ namespace Gravity.Client.AppleTree
     {
         public string K { get; set; } = ""; public string Ko { get; set; } = ""; public string En { get; set; } = ""; public string Mode { get; set; } = "gravity";
         public NameDto? Name { get; set; } public NameDto? Ammo { get; set; }
-        public int Parts { get; set; } public int Ac { get; set; } public int Inside { get; set; } public int Alts { get; set; }
+        public int Parts { get; set; } public int Ac { get; set; } public int Inside { get; set; } public int Alts { get; set; } public bool FreeParts { get; set; }
         public List<int[]>? Grids { get; set; }
         public string? Img { get; set; } public bool Wait { get; set; }
         public ClothDto? Set { get; set; } public ClothDto? Own { get; set; }
