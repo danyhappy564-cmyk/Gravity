@@ -26,20 +26,26 @@ namespace Gravity.Client
         public StartupPreparation Startup { get; }
         internal Action? ResumeSpawnTimers;
 
-        internal bool IsStartupWave(BossLocationSpawn wave)
+        private static bool TryWaveIndex(BossLocationSpawn wave, out int index)
         {
+            index = -1;
             if (!Gravity.Shared.WaveMark.Is(wave.TriggerId, wave.TriggerName)) return false;
-            int colon = wave.TriggerId.LastIndexOf(':');
-            return colon >= 0 && int.TryParse(wave.TriggerId.Substring(colon + 1), out var index)
-                && Startup.ContainsWave(index);
+            var id = wave.TriggerId;
+            int colon = id.LastIndexOf(':');
+            return colon >= 0 && int.TryParse(id.Substring(colon + 1), out index);
         }
+
+        internal bool IsStartupWave(BossLocationSpawn wave) => TryWaveIndex(wave, out var index) && Startup.ContainsWave(index);
 
         internal void MarkStartBody(BossLocationSpawn wave, string profileId)
         {
-            if (!Gravity.Shared.WaveMark.Is(wave.TriggerId, wave.TriggerName)) return;
-            var id = wave.TriggerId;
-            int colon = id.LastIndexOf(':');
-            if (colon >= 0 && int.TryParse(id.Substring(colon + 1), out var index)) Startup.Mark(index, profileId);
+            if (TryWaveIndex(wave, out var index)) Startup.Mark(index, profileId);
+        }
+
+        /// <summary>시작 분대가 로딩 중에 설 자리를 못 찾음 → 레이드 시작 뒤 게임 대기열이 다시 시도한다(로딩은 더 기다리지 않음).</summary>
+        internal void MarkStartNoPlace(BossLocationSpawn wave)
+        {
+            if (TryWaveIndex(wave, out var index)) Startup.MarkNoPlace(index);
         }
 
         /// <summary>레이드 시작 시각(Time.time). 만들 때 한 번, OnGameStarted 때 다시 맞춘다.</summary>

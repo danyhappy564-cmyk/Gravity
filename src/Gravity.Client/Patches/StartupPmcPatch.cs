@@ -83,6 +83,8 @@ namespace Gravity.Client.Patches
                 if (!Cast.Same(RaidContext.Current, c)) return;
                 if (c.Startup.Prepared >= c.Startup.Expected)
                     Log.Info($"{c.S.MapId} 시작 PMC 준비 {c.Startup.Prepared}/{c.Startup.Expected}명: 추가 로딩 {timer.Elapsed.TotalSeconds:0.0}초");
+                else if (c.Startup.Prepared + c.Startup.NoPlace >= c.Startup.Expected)
+                    Log.Info($"{c.S.MapId} 시작 PMC 준비 {c.Startup.Prepared}/{c.Startup.Expected}명, 지금 설 자리가 없는 {c.Startup.NoPlace}명은 레이드 시작 뒤에 나옴: 추가 로딩 {timer.Elapsed.TotalSeconds:0.0}초");
                 else Log.Warn($"{c.S.MapId} 시작 PMC 준비 대기 종료 {c.Startup.Prepared}/{c.Startup.Expected}명({timer.Elapsed.TotalSeconds:0.0}초): 남은 생성은 기존 대기열로 진행");
             }
             catch (Exception ex)

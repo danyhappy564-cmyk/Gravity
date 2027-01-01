@@ -237,7 +237,7 @@ public sealed class GravityRuntime(GravityConfigStore store, MapCatalog catalog,
             facNote = (facNote != null ? facNote + " / " : "") + scNote;
         var gs = BotCfg?.GoonSpawnSystem;
         var goonsAway = GoonRotation.AwayHere(gs?.Enabled ?? false, gs?.LocationPool, id, loc);
-        RaidSpawnApplier.ApplyBosses(loc, cfg, id, s, raidSec - simStart, Catalog.BossTemplates, Weekly, realRaid ? BossProgress : null, goonsAway);
+        RaidSpawnApplier.ApplyBosses(loc, cfg, id, s, raidSec - simStart, Catalog.BossTemplates, Weekly, realRaid ? BossProgress : null, goonsAway, hasClient);
         if (realRaid && cfg.BossProg.On) BossProgress.Save();
         // 1.0.6: 트리거 스폰(레버·탈출구·게임 이벤트) 조절은 BlackDiv 게이트·특수 봇 처리 뒤에 남은 항목에만.
         var trigChanged = RaidSpawnApplier.ApplyTriggers(loc, cfg, id, Detect.BlackDiv, new Random(s ^ 0x7A19));

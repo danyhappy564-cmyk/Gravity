@@ -187,7 +187,7 @@ public sealed class MapCatalog
             var roster = b.BossLocationSpawn.Where(e => e.BossName is { Length: > 0 } && !IsPmc(e))
                 .GroupBy(e => e.BossName!, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.Max(e => e.BossChance ?? 0), StringComparer.OrdinalIgnoreCase);
-            if (b.Waves?.Any(w => w.WildSpawnType == WildSpawnType.marksman) == true) roster["marksman"] = 100;
+            if (HasSniperSpot(b)) roster["marksman"] = 100;
             _meta.Add(new MapMeta(id, raidSec / 60, cap, basePmc, baseScav, pmcZones, scavZones, bosses, bossZones, Roster: roster,
                 Entries: EntriesOf(b.BossLocationSpawn), ExtraZones: info.ExtraZones, LairZones: info.LairZones));
         }
@@ -312,6 +312,15 @@ public sealed class MapCatalog
         if (withBoss == null) return zones;
         var keep = zones.Where(withBoss.Contains).ToArray();
         return keep.Length > 0 ? keep : zones;
+    }
+
+    /// <summary>2.0.9 #412: 저격 웨이브가 있고 그 구역에 실제 지점도 있는가. 등대는 웨이브(Zone_SniperPeak)만 있고 지점이 없어 확률을 올려도 나오지 않는다.</summary>
+    internal static bool HasSniperSpot(LocationBase b)
+    {
+        var zones = (b.Waves ?? []).Where(w => w.WildSpawnType == WildSpawnType.marksman).Select(w => w.SpawnPoints ?? "").ToArray();
+        if (zones.Length == 0) return false;
+        var sp = b.SpawnPointParams;
+        return sp == null || !sp.Any() || zones.Any(z => z.Length == 0 || sp.Any(p => p.BotZoneName == z));
     }
 
     /// <summary>2.0.0: Boss 분류 스폰 지점이 있는 구역 이름. 맵에 스폰 지점 자료가 없으면 null(판단 못 함 — 거르지 않는다).</summary>

@@ -6,7 +6,7 @@ using SPT.Reflection.Patching;
 
 namespace Gravity.Client.Patches
 {
-    /// <summary>게임의 봇 양 변환 뒤 Gravity 표식이 있는 시작 스캐브만 원래 인원과 단일 구역으로 돌립니다.</summary>
+    /// <summary>게임의 봇 양 변환 뒤 Gravity 표식이 있는 시작 스캐브·저격 스캐브만 원래 인원과 단일 구역으로 돌립니다.</summary>
     internal sealed class ScavWaveSettingsPatch : ModulePatch
     {
 #if SPT5
@@ -41,17 +41,19 @@ namespace Gravity.Client.Patches
 #endif
         {
             if (list == null) return;
-            int count = 0, waves = 0;
+            int count = 0, waves = 0, snipers = 0;
             foreach (var wave in list)
             {
                 if (wave == null || !ScavWaveMark.TryDecode(wave.SpawnPoints, out var min, out var max, out var zone)) continue;
                 wave.slots_min = min;
                 wave.slots_max = max;
                 wave.SpawnPoints = zone;
+                if (wave.WildSpawnType == WildSpawnType.marksman) { snipers++; continue; }
                 count += max;
                 waves++;
             }
             if (waves > 0) Log.Info($"시작 스캐브 {count}명({waves}개 웨이브): 설정 인원·단일 구역 유지");
+            if (snipers > 0) Log.Info($"저격 스캐브 자리 {snipers}곳: 설정 인원 유지");
         }
     }
 }

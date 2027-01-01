@@ -215,7 +215,7 @@ namespace Gravity.Client.Patches
                 }
 
                 // 시작 전(로딩 중) 실패는 만료 시계에 넣지 않는다: 시계가 OnGameStarted 때 0으로 돌아가므로 시작 뒤부터 센다.
-                if (!c.Started) return;
+                if (!c.Started) { c.MarkStartNoPlace(wave); return; }
                 var first = c.FirstFail.GetValue(wave, _ => new StrongBox<float>(now));
                 if (!SpawnExpiry.Expired(first.Value, now, c.Elapsed, c.S.HardStopPmcSec)) return;
 

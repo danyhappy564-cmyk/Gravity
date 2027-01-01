@@ -150,6 +150,39 @@ public static class RaidSpawnApplier
     /// 구역은 이 맵 보스 항목에 실제로 있는 이름만 남기고(웹 목업 id 등 모르는 이름은 버림), 다 버려지면 바닐라 구역.
     /// </summary>
     /// <param name="templates">보스 역할 → 다른 맵 DB 항목(MapCatalog.BossTemplates). 웹에서 원래 없던 맵을 켠 보스는 이걸 복제해 넣는다(0.4).</param>
+    /// <summary>
+    /// 2.0.9 #412: 저격 웨이브 인원. 게임은 레이드 설정의 봇 양으로 인원을 다시 셈해(AsOnline: 0.5 + 1.4 × (최대 - 최소) / 2, 버림)
+    /// 최소와 최대가 같으면 늘 0명이 된다 → 시작 스캐브와 같은 표식에 인원을 적고 클라가 되돌린다. 클라가 없으면 0명이 안 되게 폭만 벌린다.
+    /// 확률로 뽑힌 웨이브는 최소 1명, 한 구역에는 실제 저격 자리 수까지만(게임은 모자란 자리를 겹쳐 쓴다).
+    /// </summary>
+    internal static Wave SniperSlots(LocationBase loc, Wave w, SpecialSettings sn, bool chosen, bool hasClient)
+    {
+        if (!chosen && sn.Max == 0) return w; // 정한 것이 없으면 원래 게임 그대로
+        int min = Math.Max(1, sn.Max > 0 ? sn.Min : w.SlotsMin), max = Math.Max(min, sn.Max > 0 ? sn.Max : w.SlotsMax);
+        var zone = w.SpawnPoints ?? "";
+        if (zone.Length > 0 && loc.SpawnPointParams is { } all && all.Any())
+        {
+            var spots = SniperSpots(all, zone);
+            if (spots == 0) return w; // 맵 자료에 자리가 없는 구역(등대 꼭대기·세관 검문소 3): 게임도 못 세운다
+            max = Math.Min(max, spots); min = Math.Min(min, max);
+        }
+        if (!hasClient) return w with { SlotsMin = Math.Min(min, max - 1), SlotsMax = max };
+        return w with { SlotsMin = min, SlotsMax = max, SpawnPoints = Gravity.Shared.ScavWaveMark.Encode(min, max, zone) };
+    }
+
+    /// <summary>구역의 저격 자리 수. 3m 안에 붙은 지점은 한 자리로 센다(해안선 벙커는 1m 옆 두 지점).</summary>
+    private static int SniperSpots(IEnumerable<SpawnPointParam> points, string zone)
+    {
+        var spots = new List<Vector3>();
+        foreach (var p in points)
+        {
+            if (p.BotZoneName != zone || p.Categories?.Contains("Bot") != true) continue;
+            var at = p.Position;
+            if (!spots.Any(s => Math.Pow(s.X - at.X, 2) + Math.Pow(s.Y - at.Y, 2) + Math.Pow(s.Z - at.Z, 2) < 9)) spots.Add(at);
+        }
+        return spots.Count;
+    }
+
     /// <summary>1.0.5: 이 맵에서 보스 등장 확률. 꺼짐·맵 꺼짐 = 0, 맵별 값 > 보스 공통(즈랴치 제외) > 보스 기본.</summary>
     internal static double BossChanceFor(GravityConfig cfg, string id, BossSettings b, string mapId)
     {
@@ -161,7 +194,7 @@ public static class RaidSpawnApplier
     /// <param name="progress">1.1.0 보스 점증·점감 상태. 실제 레이드 시작 때만 넘긴다(그 판 출현을 미리 굴려 기록). null = 원래 확률 그대로(미리 보기).</param>
     public static void ApplyBosses(LocationBase loc, GravityConfig cfg, string mapId, int seed = 1, int raidSec = 0,
         IReadOnlyDictionary<string, BossLocationSpawn>? templates = null, WeeklyBoss.Pick? weekly = null, BossProgress? progress = null,
-        bool goonsAway = false)
+        bool goonsAway = false, bool hasClient = false)
     {
         var rolled = new HashSet<string>(StringComparer.Ordinal);
         var replaced = new HashSet<string>(StringComparer.Ordinal);
@@ -292,8 +325,9 @@ public static class RaidSpawnApplier
             {
                 if (w.WildSpawnType != WildSpawnType.marksman) { waves.Add(w); continue; }
                 if (!sn.On) continue;
-                if (sn.Chance.TryGetValue(mapId, out var sc) && rnd.NextDouble() * 100 >= sc) continue;
-                var nw = sn.Max > 0 ? w with { SlotsMin = Math.Max(0, sn.Min), SlotsMax = sn.Max } : w;
+                var chosen = sn.Chance.TryGetValue(mapId, out var sc);
+                if (chosen && rnd.NextDouble() * 100 >= sc) continue;
+                var nw = SniperSlots(loc, w, sn, chosen, hasClient);
                 if (sn.TTo > 0)
                 {
                     int lo = (int)Math.Round(sn.TFrom * 60), hi = (int)Math.Round(sn.TTo * 60);
