@@ -1393,7 +1393,7 @@
         if (depth === 0 && ch && isSoft(ch)) { softH += li; softL.push(ch); } else h += li;
       }
       for (const c of kids) if (!c.location && !known.some(sl => sl.name === c.slotId))
-        h += `<li class="at-att"><div class="at-att-r"><span class="at-att-s">${esc(slotLabel(c.slotId))}</span><b>${esc(bname(c._tpl))}</b>${btn('attx|' + c._id, esc(tr(T('빼기', 'Remove'))), 'link')}</div>${sub(c)}</li>`;
+        h += `<li class="at-att"><div class="at-att-r"><i class="at-att-f0" aria-hidden="true"></i><span class="at-att-s">${esc(slotLabel(c.slotId))}</span><b>${esc(bname(c._tpl))}</b>${btn('attx|' + c._id, esc(tr(T('빼기', 'Remove'))), 'link')}</div>${sub(c)}</li>`;
       return h;
     };
     const root = items[0], info = root && ui.slotInfo[root._tpl];

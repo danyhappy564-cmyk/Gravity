@@ -1225,3 +1225,6 @@ img.at-ph{filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 0 4px 
  .at .at-pop-box>header{flex-wrap:wrap}.at .at-pop-box>header input[type=search]{order:9;flex:1 1 100%;min-width:0}}
 /* 왼쪽 세트 목록도 스크롤을 따라옴: 아래쪽 무기 칸까지 끌어다 놓을 수 있게(오른쪽 칸과 같은 방식) */
 @media (min-width:761px){.at .at-work>.at-sets{position:sticky;top:calc(var(--appbar,56px) + var(--at-sb,0px) + 12px);max-height:calc(100vh - var(--appbar,56px) - var(--at-sb,0px) - 24px);overflow:auto;overscroll-behavior:contain}}
+/* 2.0.9: 깊게 달린 부품(3단부터)은 들여쓰기를 줄이고 이름을 두 줄까지 — 영어에서 이름 칸이 35px로 눌렸다 */
+.at .at-tree ul ul ul{margin-left:4px;padding-left:5px}
+.at .at-tree ul ul .at-att-r>b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.35}
