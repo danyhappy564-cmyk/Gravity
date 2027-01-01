@@ -32,7 +32,7 @@ h1,h2,h3,p{margin:0}
 .mock{font-size:10px;letter-spacing:1px;color:var(--gold);border:1px solid #e8b04b55;background:#e8b04b12;border-radius:5px;padding:2px 6px;margin-left:4px}
 .tools{margin-left:auto;display:flex;align-items:center;gap:14px}
 .tool{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
-select{background:#0c1119;border:1px solid var(--line-2);border-radius:8px;padding:6px 10px;outline:none}
+select{background:#0c1119;border:1px solid var(--line-2);border-radius:8px;padding:6px 10px;outline:none;max-width:100%}
 select:focus{border-color:var(--primary)}
 .seg{display:inline-flex;background:#0a0e14;border:1px solid #222b39;border-radius:9px;padding:3px;gap:2px}
 .seg button{border:0;background:none;color:var(--muted);font-size:12px;padding:5px 11px;border-radius:6px;white-space:nowrap}
@@ -928,6 +928,8 @@ details.card.how>.howmore>summary,details.card.how>.howmore[open]>summary{margin
 .apply-table td+td,.apply-table th+th{border-left:1px solid var(--line)}
 .apply-table tbody tr:last-child td{border-bottom:0}
 .apply-table td:first-child,.apply-table td:nth-child(2){padding:10px 14px}
+/* 2.0.9: 휴대폰 폭에서 셋째 칸이 몇 px로 눌려 줄이 170px까지 늘어났다 → 이름·상태 한 줄, 설명은 그 아래 */
+@media(max-width:600px){.apply-table thead{display:none}.apply-table,.apply-table tbody{display:block}.apply-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:10px 12px;border-bottom:1px solid var(--line)}.apply-table tbody tr:last-child{border-bottom:0}.apply-table tbody td{display:block;width:auto!important;padding:0!important;border:0!important;text-align:left!important;white-space:normal!important}.apply-table td:nth-child(3){grid-column:1/-1}}
 .rolesw .sw{width:100%;gap:12px}
 .rolesw .rsname{min-width:72px;font-size:14px}
 .rolesw .rsname::after{content:'';display:inline-block;width:1px;height:14px;background:var(--line-2);margin-left:12px;vertical-align:-2px}
@@ -5543,7 +5545,7 @@ function applyTable(){
     [T('특수 봇','Special bots'),'on',T('레이더·로그·컬티스트·저격 스캐브의 확률과 인원','Chance and size of raiders, rogues, cultists and marksmen')],
     [T('팩션','Factions'),'on',T('켜 둔 게임 팩션·스커지와 Gravity가 관리하도록 고른 팩션 모드만','Game factions and Scourge you turned on, and faction mods set to Gravity')],
     [T('시즌 이벤트','Seasonal events'),'restart',T('할로윈·크리스마스 등. 등장 확률은 다음 판부터, 이벤트 켜고 끄기는 서버를 다시 켠 뒤','Halloween, Christmas and others. Chances apply next raid; turning events on/off needs a server restart')],
-    [T('레이드 중 직접 넣어 보기','Spawning bots during a raid'),'todo',T('다음 판에서 추가 예정','Planned for a later version')]];
+    [T('레이드 중 직접 넣어 보기','Spawning bots during a raid'),'client',T('고급 설정의 호환 · 진단 → 개발 · 확인에서 PMC 웨이브·스캐브·보스·팩션을 바로 넣어 봄','Add a PMC wave, scav, boss or faction right away in Compatibility → Dev & testing')]];
   const rows=R.map(([n,k,t])=>{const s=ST[off&&k!=='todo'?'off':k];return {n,s,t};}),count=rows.filter(r=>r.s[1]==='good'||r.s[1]==='gold').length,open=readLocal('gravity.applyInfo.spawn')==='1';
   return `<details class="apply-info" data-apply-info="spawn" ${open?'open':''}><summary>${fmt(tr(T('Gravity가 지금 바꾸는 것 {n}가지','{n} things Gravity changes now')),{n:count})} <span class="muted">· ${tr(T('펼쳐 보기 ▾','Show ▾'))}</span></summary>${off?notice(T('스폰 관리가 꺼져 있거나 다른 스폰 모드가 맡고 있어 아래 항목은 쓰이지 않습니다.','Spawn management is off or another spawn mod is in charge, so nothing below is used.'),'warn'):''}<div class="tw"><table class="apply-table"><thead><tr><th>${tr(T('무엇을','What'))}</th><th>${tr(T('지금 상태','Status'))}</th><th>${tr(T('쉽게 말하면','In plain words'))}</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(tr(r.n))}</b></td><td>${pill(tr(r.s[0]),r.s[1])}</td><td class="muted">${esc(tr(r.t))}</td></tr>`).join('')}</tbody></table></div>${ready?'':`<p class="small muted" style="margin:10px 2px 0">${esc(tr(link==='never'?T('"게임 연결 대기" 항목은 게임을 메인 메뉴까지 켜서 게임 쪽 Gravity 플러그인(BepInEx/plugins/Gravity)이 서버에 연결되면 자동으로 적용됩니다.','"Waiting for the game" items apply automatically once the game reaches the main menu and the in-game Gravity plugin (BepInEx/plugins/Gravity) connects.'):T('"플러그인 판 다름" 항목은 게임 쪽과 서버 쪽 Gravity를 같은 판으로 맞추면 적용됩니다.','"Plugin version differs" items apply once the game-side and server-side Gravity are the same version.')))}</p>`}</details>`;
 }

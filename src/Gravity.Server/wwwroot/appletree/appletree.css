@@ -372,7 +372,7 @@ img.at-ph{filter:drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 0 4px 
 @media (max-width:760px){
  .at-topbox{grid-template-columns:minmax(0,1fr)}
  .at-topsw+.at-topsw{border-left:0;border-top:1px solid var(--line)}
- .at-tabs{overflow-x:auto}
+ .at-tabs{overflow-x:auto;overflow-y:hidden}
  .at-tabs button{padding:10px 12px;flex:none}
  .at-srow.c4{grid-template-columns:repeat(2,minmax(0,1fr))}
  .at-srow.c3{grid-template-columns:repeat(2,minmax(0,1fr))}
